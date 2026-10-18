@@ -9,6 +9,7 @@ import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
+import { payrollVersionOrder } from '../version-order.js'
 
 type PayrollDifferenceWriteContext = WriteContext & { scope: ScopeContext }
 
@@ -52,9 +53,17 @@ export async function listPayrollTransmittedDifferences(
                 AND old_run.pay_cycle_id = d.pay_cycle_id)
             )
        ) subject_scope ON true
-      LEFT JOIN payslip_line component
-         ON component.payroll_transmitted_difference_id = d.id
-        AND component.adjustment_status IS DISTINCT FROM 'cancelled'
+      LEFT JOIN LATERAL (
+        SELECT linked_component.id
+          FROM payslip_line linked_component
+          JOIN payslip linked_slip ON linked_slip.id = linked_component.payslip_id
+          JOIN payroll_run linked_run ON linked_run.id = linked_slip.payroll_run_id
+         WHERE linked_component.payroll_transmitted_difference_id = d.id
+           AND linked_component.adjustment_status IS DISTINCT FROM 'cancelled'
+         ORDER BY ${payrollVersionOrder('linked_run')}, linked_component.sequence DESC,
+                  linked_component.id DESC
+         LIMIT 1
+      ) component ON true
       ) AS visible_differences WHERE TRUE`,
     values: [] as unknown[],
   }

@@ -496,7 +496,7 @@ export async function readOutdatedFrozenState(
     const eventsById = page.getByTestId('p2-input-change-event')
     const events = await eventsById.count()
       ? await eventsById.evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
-      : await page.getByText(/^(?:تصحيح إجازة معتمدة|تغيير بدل) ·/).evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
+      : await page.getByText(/^(?:تصحيح إجازة معتمدة|بدل في العقد|تغيير بدل) ·/).evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
     const remedy = calloutVisible
       ? `${(await callout.innerText()).replace(/\s+/g, ' ').trim()} ${(await recoveryCopy.innerText().catch(() => '')).replace(/\s+/g, ' ').trim()}`.trim()
       : ''

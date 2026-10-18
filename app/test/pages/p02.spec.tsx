@@ -17,6 +17,7 @@ import type {
 import P02PayrollRun from '../../src/pages/payroll/P02PayrollRun'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { TESTIDS } from '../../src/testids'
+import { fmtDateTime } from '../../src/lib/format'
 
 /**
  * P-2 «تشغيل الرواتب» — the wired screen (`P02PayrollRun.tsx`).
@@ -322,13 +323,14 @@ function serveP2PaymentFreeze() {
         id: '01INPUTEVENT00000000000001',
         source_kind: 'allowance',
         source_table: 'contract_allowance',
-        source_id: '01ALLOWANCE00000000000001',
+        source_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
         operation: 'update',
         employment_contract_id: '01CONTRACT0000000000000001',
         period_ref: '2026-05',
         changed_from: '2026-05-01',
         changed_to: null,
-        actor_id: null,
+        actor_id: '01ARZ3NDEKTSV4RRFFQ69G5FAW',
+        actor_name: 'سمر المحاسبة',
         recorded_at: LEDGER,
       } satisfies PayrollRunInputChangeEvent,
     ] : [],
@@ -565,8 +567,16 @@ describe('P-2 blocks stale allowance results and starts a fresh sequence', () =>
     expect(screen.getByTestId(TESTIDS.p2.outdatedFrozenRow).textContent).toContain('تغيّرت المدخلات بعد التجميد')
     expect(notice.textContent).toContain('نسخة دفع جديدة')
     expect(notice.textContent).toContain('لا تعدّل النسخة المجمّدة')
-    expect(screen.getByTestId(TESTIDS.p2.inputChangeEvent).textContent).toContain('contract_allowance')
-    expect(screen.getByTestId(TESTIDS.p2.inputChangeEvent).textContent).toContain('01ALLOWANCE00000000000001')
+    const eventLine = screen.getByTestId(TESTIDS.p2.inputChangeEvent)
+    expect(eventLine.textContent).toContain('بدل في العقد')
+    expect(eventLine.textContent).toContain('تعديل')
+    expect(eventLine.textContent).toContain('سمر المحاسبة')
+    expect(eventLine.textContent).toContain('01/05/2026')
+    expect(eventLine.textContent).toContain(fmtDateTime(LEDGER))
+    expect(eventLine.textContent).not.toContain('01ARZ3NDEKTSV4RRFFQ69G5FAV')
+    expect(eventLine.textContent).not.toContain('01ARZ3NDEKTSV4RRFFQ69G5FAW')
+    expect(eventLine.textContent).not.toMatch(/contract_allowance|leave_correction|update|cancel|replace/i)
+    expect(eventLine.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}T/)
     expect(screen.getByTestId(TESTIDS.p2.recomputeAllowance)).toBeTruthy()
     expect(screen.queryByTestId(TESTIDS.p2.freeze)).toBeNull()
     expect(notice.textContent).not.toMatch(/P-\d+/)

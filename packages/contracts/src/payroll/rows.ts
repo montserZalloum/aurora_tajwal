@@ -178,6 +178,7 @@ export const payrollRunInputChangeEventSchema = z.strictObject({
   changed_from: dateString,
   changed_to: dateString.nullable(),
   actor_id: id.nullable(),
+  actor_name: z.string().nullable(),
   recorded_at: instantString,
 })
 export type PayrollRunInputChangeEvent = z.infer<typeof payrollRunInputChangeEventSchema>

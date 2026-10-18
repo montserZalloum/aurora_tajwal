@@ -2,8 +2,6 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
-  PeriodClosed,
-  PeriodProposed,
   SameActor,
   type CreateLeaveCorrectionInput,
   type DecideLeaveCorrectionInput,
@@ -19,7 +17,6 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { onCommit, withTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
-import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import {
   classificationRequestHooks,
   enqueueClassificationRequestScopes,
@@ -222,27 +219,49 @@ async function affectedContractIds(
   return [...new Set(rows.map((row) => row.id))]
 }
 
-async function lockAndGuardPeriods(tx: Tx, contractIds: readonly string[], from: string, to: string): Promise<void> {
-  const { rows: departments } = await tx.query<{ id: string }>(
-    `SELECT DISTINCT department_id AS id FROM employment_contract
-      WHERE id = ANY($1::text[]) AND department_id IS NOT NULL ORDER BY department_id`,
-    [[...contractIds]],
+async function guardChangedDatePeriods(tx: Tx, entityId: string, contractIds: readonly string[], changedDates: readonly string[]): Promise<void> {
+  if (changedDates.length === 0 || contractIds.length === 0) return
+  const { rows } = await tx.query<{
+    id: string
+    year_month: string
+    status: 'proposed' | 'closed'
+  }>(
+    `WITH changed_dates AS MATERIALIZED (
+       SELECT DISTINCT changed_date::date AS changed_date
+         FROM unnest($3::text[]) AS input(changed_date)
+     )
+     SELECT DISTINCT ap.id, trim(ap.year_month) AS year_month, ap.status,
+            CASE ap.status WHEN 'proposed' THEN 0 ELSE 1 END AS status_priority
+       FROM changed_dates changed
+       JOIN employment_contract ec
+         ON ec.legal_entity_id = $1
+        AND ec.id = ANY($2::text[])
+        AND ec.department_id IS NOT NULL
+        AND ec.effective_from <= changed.changed_date
+        AND (ec.effective_to IS NULL OR changed.changed_date < ec.effective_to)
+       JOIN accounting_period ap
+         ON ap.legal_entity_id = $1
+        AND ap.department_id = ec.department_id
+        AND trim(ap.year_month) = to_char(changed.changed_date, 'YYYY-MM')
+        AND ap.status IN ('proposed', 'closed')
+      ORDER BY year_month, status_priority, ap.id
+      LIMIT 1`,
+    [entityId, [...contractIds], [...changedDates]],
   )
-  const departmentIds = departments.map((row) => row.id)
-  await tx.query(
-    `SELECT ap.id
-       FROM accounting_period ap
-      WHERE ap.department_id = ANY($1::text[])
-        AND trim(ap.year_month) BETWEEN to_char($2::date, 'YYYY-MM') AND to_char($3::date, 'YYYY-MM')
-      ORDER BY ap.legal_entity_id, ap.department_id, trim(ap.year_month), ap.id
-      FOR UPDATE OF ap`,
-    [departmentIds, from, to],
-  )
-  const frozen = await findFrozenPeriods(tx, { contractIds, from, to })
-  const first = frozen[0]
+  const first = rows[0]
   if (!first) return
-  if (first.status === 'proposed') throw new PeriodProposed({ periodId: first.id, yearMonth: first.yearMonth })
-  throw new PeriodClosed({ periodId: first.id, yearMonth: first.yearMonth, status: 'closed' })
+  const proposed = first.status === 'proposed'
+  throw new DomainError({
+    code: proposed ? DOMAIN_ERROR_CODES.PeriodProposed : DOMAIN_ERROR_CODES.PeriodClosed,
+    status: 409,
+    messageAr: proposed
+      ? `لا يمكن حذف أيام الإجازة من الفترة ${first.year_month} لأنها مقترحة للإقفال. اسحب اقتراح الإقفال ثم أعد المحاولة.`
+      : `لا يمكن حذف أيام الإجازة من الفترة ${first.year_month} لأنها مقفلة. اطلب من المحاسبة إعادة فتح الفترة ثم أعد المحاولة.`,
+    messageEn: proposed
+      ? `leave days in ${first.year_month} cannot be removed while the close proposal is active; withdraw the proposal and retry`
+      : `leave days in ${first.year_month} cannot be removed while it is closed; request that the month be reopened and retry`,
+    details: { period_id: first.id, year_month: first.year_month, status: first.status },
+  })
 }
 
 async function validateReason(tx: Tx, entityId: string, reasonCodeId: string): Promise<void> {
@@ -261,12 +280,11 @@ async function validateReason(tx: Tx, entityId: string, reasonCodeId: string): P
   }
 }
 
-async function validateRangesAndAttendance(
-  tx: Tx,
+function removedDatesForCorrection(
   request: RequestForCorrection,
   kind: 'cancel' | 'replace',
   ranges: readonly CorrectionRange[],
-): Promise<{ removedDates: string[]; attendedDates: string[] }> {
+): string[] {
   const originalDates = dateRange(request.from_date, request.to_date)
   const originalSet = new Set(originalDates)
   const retainedDates = ranges.flatMap((range) => dateRange(range.from_date, range.to_date))
@@ -297,6 +315,17 @@ async function validateRangesAndAttendance(
   if (removedDates.length === 0) {
     throw correctionValidation('يجب إزالة يوم حضور واحد على الأقل لأن سبب التصحيح هو عمل الموظف', 'at least one removed date must have positive payroll attendance')
   }
+  return removedDates
+}
+
+async function validateRangesAndAttendance(
+  tx: Tx,
+  request: RequestForCorrection,
+  kind: 'cancel' | 'replace',
+  ranges: readonly CorrectionRange[],
+): Promise<{ removedDates: string[]; attendedDates: string[] }> {
+  const removedDates = removedDatesForCorrection(request, kind, ranges)
+  const retainedDates = ranges.flatMap((range) => dateRange(range.from_date, range.to_date))
   const attendedDates = await sickAttendanceConflictDatesForApproval(tx, {
     legalEntityId: request.legal_entity_id,
     personId: request.person_id,
@@ -533,8 +562,7 @@ async function invalidatePayrollForLeaveCorrection(
   input: {
     legalEntityId: string
     contractIds: readonly string[]
-    from: string
-    to: string
+    changedDates: readonly string[]
     correctionId: string
     operation: 'cancel' | 'replace'
     actorId: string | null
@@ -543,32 +571,71 @@ async function invalidatePayrollForLeaveCorrection(
   // Approval acquired the shared period → cycle → contract lock set before leave rows.
   // The helper repeats those locks re-entrantly while marking runs and never takes the
   // payroll start/compute subject advisory lock.
-  await markPayrollRunsForInputChange(tx, {
-    legalEntityId: input.legalEntityId,
-    contractIds: input.contractIds,
-    from: input.from,
-    to: input.to,
-    source: {
-      kind: 'leave_correction',
-      id: input.correctionId,
-      operation: input.operation,
-    },
-    actorId: input.actorId,
-  })
+  const datesByMonth = new Map<string, string[]>()
+  for (const date of input.changedDates) {
+    const month = date.slice(0, 7)
+    datesByMonth.set(month, [...(datesByMonth.get(month) ?? []), date])
+  }
+  for (const dates of datesByMonth.values()) {
+    const ordered = [...dates].toSorted()
+    await markPayrollRunsForInputChange(tx, {
+      legalEntityId: input.legalEntityId,
+      contractIds: input.contractIds,
+      from: ordered[0]!,
+      to: ordered.at(-1)!,
+      source: {
+        kind: 'leave_correction',
+        id: input.correctionId,
+        operation: input.operation,
+      },
+      actorId: input.actorId,
+    })
+  }
 }
 
 function monthsBetween(from: string, to: string): string[] {
   return [...new Set(dateRange(from, to).map((date) => date.slice(0, 7)))].sort()
 }
 
-async function remeasureAfterCommit(legalEntityId: string, personId: string, from: string, to: string): Promise<void> {
-  for (const period of monthsBetween(from, to)) {
+function monthsForDates(dates: readonly string[]): string[] {
+  return [...new Set(dates.map((date) => date.slice(0, 7)))].sort()
+}
+
+async function remeasureAfterCommit(
+  legalEntityId: string,
+  personId: string,
+  from: string,
+  to: string,
+  changedMonths?: readonly string[],
+): Promise<void> {
+  for (const period of changedMonths ?? monthsBetween(from, to)) {
     await recheckQueueItems({
       kinds: [LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND],
       legalEntityId,
       personIds: [personId],
       period,
     })
+  }
+}
+
+function correctionTransactionError(error: unknown): unknown {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+  if (code !== '40P01' && code !== '55P03' && code !== '40001') return error
+  console.error('leave correction transaction aborted', error)
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 503,
+    messageAr: 'تعذر إكمال تصحيح الإجازة بسبب تعارض مؤقت. أعد المحاولة.',
+    messageEn: 'Leave correction could not finish because of a temporary conflict. Retry the request.',
+    details: { retryable: true },
+  })
+}
+
+async function withCorrectionTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+  try {
+    return await withTransaction(work)
+  } catch (error) {
+    throw correctionTransactionError(error)
   }
 }
 
@@ -782,8 +849,9 @@ export function createLeaveCorrectionService(options: LeaveCorrectionServiceOpti
       input: CreateLeaveCorrectionInput,
       ctx: CorrectionContext,
     ): Promise<{ correction: LeaveCorrectionRow }> {
-      return await withTransaction(async (tx) => {
+      return await withCorrectionTransaction(async (tx) => {
         const initial = await readRequest(tx, leaveRequestId, ctx.legalEntityId)
+        const changedDates = removedDatesForCorrection(initial, input.kind, input.ranges)
         await lockPersonSegments(tx, initial.person_id)
         const contracts = await affectedContractIds(tx, ctx.legalEntityId, initial.person_id, initial.from_date, initial.to_date, initial.employment_contract_id)
         await lockPayrollInputChangeSubjects(tx, {
@@ -792,7 +860,7 @@ export function createLeaveCorrectionService(options: LeaveCorrectionServiceOpti
           from: initial.from_date,
           to: initial.to_date,
         })
-        await lockAndGuardPeriods(tx, contracts, initial.from_date, initial.to_date)
+        await guardChangedDatePeriods(tx, ctx.legalEntityId, contracts, changedDates)
         const request = await readRequest(tx, leaveRequestId, ctx.legalEntityId, true)
         if (request.status !== 'approved') {
           throw correctionConflict('لا يمكن تصحيح إلا إجازة معتمدة', 'only an approved leave request can be corrected', { leave_request_id: leaveRequestId, status: request.status })
@@ -852,10 +920,13 @@ export function createLeaveCorrectionService(options: LeaveCorrectionServiceOpti
       ctx: CorrectionContext,
       decision: 'approve' | 'reject' | 'withdraw',
     ): Promise<{ correction: LeaveCorrectionRow }> {
-      const result = await withTransaction(async (tx) => {
+      const result = await withCorrectionTransaction(async (tx) => {
         const initial = await readCorrection(tx, correctionId, ctx.legalEntityId)
         await lockPersonSegments(tx, initial.person_id)
         const contracts = await affectedContractIds(tx, ctx.legalEntityId, initial.person_id, initial.from_date, initial.to_date, initial.employment_contract_id)
+        const changedDates = decision === 'approve'
+          ? removedDatesForCorrection(initial, initial.kind, initial.ranges)
+          : []
         if (decision === 'approve') {
           await lockPayrollInputChangeSubjects(tx, {
             legalEntityId: ctx.legalEntityId,
@@ -863,7 +934,7 @@ export function createLeaveCorrectionService(options: LeaveCorrectionServiceOpti
             from: initial.from_date,
             to: initial.to_date,
           })
-          await lockAndGuardPeriods(tx, contracts, initial.from_date, initial.to_date)
+          await guardChangedDatePeriods(tx, ctx.legalEntityId, contracts, changedDates)
         }
         const original = await readRequest(tx, initial.original_leave_request_id, ctx.legalEntityId, true)
         const correction = await readCorrection(tx, correctionId, ctx.legalEntityId, true)
@@ -968,7 +1039,7 @@ export function createLeaveCorrectionService(options: LeaveCorrectionServiceOpti
           }, correction.reason_code_id, input.decision_note ?? correction.note)
           await auditCorrectionMovements(tx, correctionId, ctx, correction.reason_code_id, correction.note)
 
-          for (const period of monthsBetween(original.from_date, original.to_date)) {
+          for (const period of monthsForDates(changedDates)) {
             await enqueueClassificationRequestScopes(tx, contracts.map((contractId) => ({
               scopeKind: 'contract' as const,
               scopeRef: contractId,
@@ -984,13 +1055,19 @@ export function createLeaveCorrectionService(options: LeaveCorrectionServiceOpti
           await invalidatePayrollForLeaveCorrection(tx, {
             legalEntityId: ctx.legalEntityId,
             contractIds: contracts,
-            from: original.from_date,
-            to: original.to_date,
+            changedDates,
             correctionId,
             operation: correction.kind,
             actorId: ctx.actorId,
           })
-          return { personId: original.person_id, from: original.from_date, to: original.to_date, correctionId, correction: rowForWire(await readCorrection(tx, correctionId, ctx.legalEntityId)) }
+          return {
+            personId: original.person_id,
+            from: original.from_date,
+            to: original.to_date,
+            changedMonths: monthsForDates(changedDates),
+            correctionId,
+            correction: rowForWire(await readCorrection(tx, correctionId, ctx.legalEntityId)),
+          }
         }
 
         const status = decision === 'reject' ? 'rejected' : 'withdrawn'
@@ -1004,12 +1081,19 @@ export function createLeaveCorrectionService(options: LeaveCorrectionServiceOpti
         )
         const after = updated[0]!
         await audit(ctx, ctx.legalEntityId, 'leave_correction', correctionId, decision === 'reject' ? 'reject' : 'update', correction as unknown as Record<string, unknown>, after, correction.reason_code_id, input.decision_note ?? correction.note)
-        return { personId: original.person_id, from: original.from_date, to: original.to_date, correctionId, correction: rowForWire(await readCorrection(tx, correctionId, ctx.legalEntityId)) }
+        return {
+          personId: original.person_id,
+          from: original.from_date,
+          to: original.to_date,
+          changedMonths: [] as string[],
+          correctionId,
+          correction: rowForWire(await readCorrection(tx, correctionId, ctx.legalEntityId)),
+        }
       })
       let correction = result.correction
       if (result.correction.status === 'approved') {
         try {
-          await remeasure(ctx.legalEntityId, result.personId, result.from, result.to)
+          await remeasure(ctx.legalEntityId, result.personId, result.from, result.to, result.changedMonths)
           correction = await withTransaction((tx) => readCorrection(tx, result.correctionId, ctx.legalEntityId))
             .then(rowForWire)
         } catch (error) {

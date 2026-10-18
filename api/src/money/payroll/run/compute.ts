@@ -202,6 +202,7 @@ type CarriedSettlementComponent = {
   payable: boolean
   sourceStatus: 'transferred' | null
   leaveTypeId: string | null
+  payrollTransmittedDifferenceId: string | null
 }
 
 /**
@@ -211,9 +212,10 @@ type CarriedSettlementComponent = {
  * ids, so each new slip carries the P-7 lines of the most recent preceding version whose
  * slip for the same person, contract and period was actually computed (has lines; a
  * halted run's empty shell slip is skipped), before final-net checks. Failed versions are
- * never a source. Starting a version kind freezes the kind before it (service.ts, spec
- * §2.17), so a frozen audit/post-audit version is still a source; only a frozen PAYMENT
- * version — the close (PD-374) — is a closed history boundary nothing crosses (PD-721).
+ * never a source. An unmarked frozen PAYMENT version is the closed history boundary (PD-374),
+ * but a frozen payment run marked by an input change still has money owed in the successor
+ * sequence (PD-774). Starting a version kind freezes the kind before it (service.ts, §2.17),
+ * so frozen audit/post-audit sources remain eligible as before (PD-721).
  */
 async function carryForwardUnfrozenSettlementComponents(
   tx: Tx,
@@ -237,7 +239,7 @@ async function carryForwardUnfrozenSettlementComponents(
        SELECT id, accounting_period_id, pay_cycle_id, version_kind, sequence FROM payroll_run WHERE id = $1
      ), source AS (
        SELECT DISTINCT ON (p.person_id, p.employment_contract_id, p.period_ref)
-              p.id AS payslip_id, r.sequence, r.version_kind, r.status
+              p.id AS payslip_id, r.sequence, r.version_kind, r.status, r.input_change_at
          FROM current_run c
          JOIN payroll_run r
            ON r.accounting_period_id IS NOT DISTINCT FROM c.accounting_period_id
@@ -262,6 +264,7 @@ async function carryForwardUnfrozenSettlementComponents(
             l.settlement_category_id AS "settlementCategoryId",
             l.transfer_id AS "transferId", l.attendance_record_id AS "attendanceRecordId",
             l.payable, l.source_status AS "sourceStatus", l.leave_type_id AS "leaveTypeId",
+            l.payroll_transmitted_difference_id AS "payrollTransmittedDifferenceId",
             source.sequence AS "sourceRunSequence", source.version_kind AS "sourceVersionKind",
             l.adjustment_id AS "adjustmentId", l.adjustment_status AS "adjustmentStatus",
             l.adjustment_request AS "adjustmentRequest", l.adjustment_proposed_by AS "adjustmentProposedBy",
@@ -270,7 +273,8 @@ async function carryForwardUnfrozenSettlementComponents(
        FROM source
        JOIN payslip p ON p.id = source.payslip_id
        JOIN payslip_line l ON l.payslip_id = source.payslip_id
-      WHERE NOT (source.version_kind = 'payment' AND source.status = 'frozen')
+      WHERE NOT (source.version_kind = 'payment' AND source.status = 'frozen'
+                 AND source.input_change_at IS NULL)
         AND l.line_type = 'settlement_component'
       ORDER BY p.person_id, p.employment_contract_id, p.period_ref, l.sequence, l.id`,
     [runId],
@@ -303,7 +307,7 @@ async function carryForwardUnfrozenSettlementComponents(
               kind: 'input',
               label: 'source_run_version',
               value: `${component.sourceVersionKind} ${component.sourceRunSequence}`,
-              from: 'the most recent preceding computed, unfrozen version of this payslip',
+              from: 'the most recent preceding computed version of this payslip, including an outdated frozen payment source',
             },
           ],
           ruleSetId: sourceTrace.ruleSetId,
@@ -318,10 +322,11 @@ async function carryForwardUnfrozenSettlementComponents(
           is_override, override_id, override_reason_code_id, override_actor_id,
           settlement_category_id, transfer_id, attendance_record_id, payable, source_status,
           sequence, leave_type_id, adjustment_id, adjustment_status, adjustment_request,
-          adjustment_proposed_by, adjustment_approved_by, adjustment_reason, adjustment_suspense_balance_id)
+          adjustment_proposed_by, adjustment_approved_by, adjustment_reason, adjustment_suspense_balance_id,
+          payroll_transmitted_difference_id)
        VALUES ($1, $2, $3, 'settlement_component', $4, $5, $6::numeric, $7::numeric,
                $8::numeric, $9::numeric, $10, $11, $12, $13, $14, $15, $16, $17,
-               $18, $19, $20, $21, $22, $23, $24, $25, $26, $27::jsonb, $28, $29, $30, $31)`,
+               $18, $19, $20, $21, $22, $23, $24, $25, $26, $27::jsonb, $28, $29, $30, $31, $32)`,
       [
         lineId,
         legalEntityId,
@@ -354,6 +359,7 @@ async function carryForwardUnfrozenSettlementComponents(
         component.adjustmentApprovedBy,
         component.adjustmentReason,
         component.adjustmentSuspenseBalanceId,
+        component.payrollTransmittedDifferenceId,
       ],
     )
     const totals = await rederiveSlipTotals(tx, target.payslipId)

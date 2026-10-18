@@ -107,7 +107,10 @@ export function createSettlementService(): SettlementService {
         )
         await assertNoTransmittedDifferenceForPayrollRuns(tx, {
           runIds: slips.map((slip) => String(slip['payroll_run_id'])),
-          personId: input.person_id,
+          subjects: slips.map((slip) => ({
+            personId: String(slip['person_id']),
+            periodRef: String(slip['period_ref']).trim(),
+          })),
           screen: 'P-12',
         })
 
@@ -195,11 +198,15 @@ export function createSettlementService(): SettlementService {
         const row = await lockSettlement(tx, settlementId, scope)
         const current = mapSettlementRow(row)
 
-        const { rows: sourceRuns } = await tx.query<{ payroll_run_id: string }>(
-          `SELECT DISTINCT p.payroll_run_id
+        const { rows: sourceRuns } = await tx.query<{
+          payroll_run_id: string
+          person_id: string
+          period_ref: string
+        }>(
+          `SELECT DISTINCT p.payroll_run_id, p.person_id, trim(p.period_ref::text) AS period_ref
              FROM payslip p
             WHERE p.id = ANY($1::text[])
-            ORDER BY p.payroll_run_id`,
+            ORDER BY p.payroll_run_id, p.person_id, period_ref`,
           [current.payslip_ids],
         )
         await assertPayrollRunsAllowanceFresh(
@@ -208,7 +215,10 @@ export function createSettlementService(): SettlementService {
         )
         await assertNoTransmittedDifferenceForPayrollRuns(tx, {
           runIds: sourceRuns.map((source) => source.payroll_run_id),
-          personId: current.person_id,
+          subjects: sourceRuns.map((source) => ({
+            personId: source.person_id,
+            periodRef: source.period_ref,
+          })),
           screen: 'P-12',
         })
 
