@@ -489,12 +489,17 @@ export async function readOutdatedFrozenState(
     const calloutById = page.getByTestId('p2-outdated-frozen')
     const legacyHeading = page.getByText(/نسخة الدفع المجمّدة أصبحت قديمة/).first()
     const callout = await calloutById.count() ? calloutById : legacyHeading.locator('xpath=..')
+    await callout.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 }).catch(() => undefined)
+    const recoveryCopy = page.getByText(/تغيّرت بيانات الرواتب بعد تجميد هذه النسخة/).first()
+    await recoveryCopy.waitFor({ state: 'visible', timeout: Math.max(opts.config?.timeoutMs ?? 15_000, 30_000) }).catch(() => undefined)
     const calloutVisible = await callout.isVisible().catch(() => false)
     const eventsById = page.getByTestId('p2-input-change-event')
     const events = await eventsById.count()
       ? await eventsById.evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
-      : await page.getByText(/^(?:تصحيح إجازة معتمدة|بدل في العقد) ·/).evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
-    const remedy = calloutVisible ? (await callout.innerText()).replace(/\s+/g, ' ').trim() : ''
+      : await page.getByText(/^(?:تصحيح إجازة معتمدة|بدل في العقد|تغيير بدل) ·/).evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
+    const remedy = calloutVisible
+      ? `${(await callout.innerText()).replace(/\s+/g, ' ').trim()} ${(await recoveryCopy.innerText().catch(() => '')).replace(/\s+/g, ' ').trim()}`.trim()
+      : ''
     return {
       runId: input.runId,
       outdatedFrozen: markerVisible && calloutVisible,

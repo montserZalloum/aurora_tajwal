@@ -141,6 +141,7 @@ export async function runG82PayrollReadersSmoke(): Promise<void> {
     const ack = await p11.acknowledgeTransmittedDifference(page, {
       month: '2026-05', scope: 'Department', person: 'E01', differencePeriod: '2026-05',
       signedDelta: '2', reason: 'سبب معتمد', note: 'إقرار فرق التحويل للمعالجة اللاحقة',
+      differenceId: readiness.transmittedDifferences[0]!.id,
     }, { config })
     assert.equal(ack.acknowledged, true)
     legacy.add('p11')

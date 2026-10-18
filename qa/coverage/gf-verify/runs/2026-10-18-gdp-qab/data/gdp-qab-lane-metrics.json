@@ -1,0 +1,24 @@
+{
+  "label": "gdp-qab G-82 fixed-build recovery retest",
+  "models": "gpt-6-luna/max",
+  "wallMinutes": 169,
+  "shellCommands": 797,
+  "failedCommands": 135,
+  "scriptReruns": 22,
+  "runScriptsCreated": 14,
+  "runScriptFilesInFolder": 0,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 10,
+  "sharedActionFilesTouched": 8,
+  "sharedActionsUsed": 0,
+  "sharedActionNames": [],
+  "evidence": {
+    "screenshots": 33,
+    "traces": 11,
+    "dataFiles": 8,
+    "total": 52
+  },
+  "businessCases": 4,
+  "commandsPerCase": 199,
+  "telemetryNote": "The metric command reports the relay/event counters verbatim. Its file-prefix counters do not include the run folder’s 22 scripts, 50 SQL evidence outputs or the shared actions executed interactively; actual folder counts are stated in REPORT.md. The 135 non-zero commands include setup, diagnostics, expected refusals and harness probes, not business-case failures."
+}

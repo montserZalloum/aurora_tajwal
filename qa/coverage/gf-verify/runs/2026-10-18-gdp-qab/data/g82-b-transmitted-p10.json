@@ -1,0 +1,32 @@
+{
+  "phase": "generate",
+  "result": {
+    "differenceRefusal": {
+      "generatedVisible": false,
+      "transmittedVisible": false,
+      "remedyVisible": false
+    },
+    "visibleInstructionCount": 13,
+    "matchedAliases": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D06",
+      "D07",
+      "D08",
+      "D09",
+      "D10",
+      "D11",
+      "D12",
+      "D13"
+    ]
+  },
+  "failure": {
+    "class": "product",
+    "status": 409,
+    "code": "ValidationFailed",
+    "reason": "payroll_transmitted_difference_already_disbursed",
+    "message": "The POST request returned HTTP 409."
+  }
+}

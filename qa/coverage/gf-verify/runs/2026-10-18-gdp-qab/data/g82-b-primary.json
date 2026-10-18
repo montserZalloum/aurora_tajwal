@@ -1,0 +1,237 @@
+{
+  "case": "not-yet-settled frozen run",
+  "database": "tajwal_qa_gdpb_d1_notyet",
+  "month": "2026-05",
+  "alias": "A",
+  "controlAlias": "C",
+  "oracle": {
+    "allowance": "80.0000",
+    "source": "docs/requirements.md BR-11; personal allowances are never prorated",
+    "proration": "none",
+    "baselineNet": "300.7700",
+    "expectedNet": "380.7700",
+    "actualNet": "380.7700",
+    "expectedDelta": "80.0000",
+    "actualDelta": "80.0000",
+    "personalAllowanceLine": "80.0000",
+    "productFindings": []
+  },
+  "runs": {
+    "frozenSequence": 1,
+    "successorSequence": 2,
+    "frozenHashBefore": "3249375ea6d2d2c9c4a09b13b4c18fcd",
+    "frozenHashAfter": "3249375ea6d2d2c9c4a09b13b4c18fcd",
+    "frozenHashPreserved": true
+  },
+  "blockChecks": {
+    "p12": {
+      "class": "product",
+      "status": 409,
+      "code": "ValidationFailed",
+      "reason": "payroll_run_input_changed_after_freeze",
+      "messageAr": "تغيّرت بيانات الرواتب بعد تجميد النسخة. افتح شاشة «تجميع التسوية»: أعد احتساب نسخة دفع جديدة وجمّدها قبل المتابعة."
+    },
+    "p12Ready": {
+      "readinessVisible": true,
+      "readinessText": "إعادة احتساب الرواتب مطلوبة تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة وجمّدها قبل متابعة هذه الشاشة. تشغيل الرواتب",
+      "outdatedFrozen": true,
+      "outdatedFrozenRemedy": "إعادة احتساب الرواتب مطلوبة تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة وجمّدها قبل متابعة هذه الشاشة. تشغيل الرواتب",
+      "assembleControlPresent": true,
+      "settleControlPresent": false,
+      "assembleEnabled": false,
+      "settleEnabled": false
+    },
+    "p12ReadyAfterRecovery": {
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع، وبعدها اقترح الإقفال.",
+      "outdatedFrozen": false,
+      "outdatedFrozenRemedy": null,
+      "assembleControlPresent": true,
+      "settleControlPresent": false,
+      "assembleEnabled": true,
+      "settleEnabled": false
+    },
+    "p10Generate": {
+      "class": "product",
+      "status": 409,
+      "code": "ValidationFailed",
+      "reason": "payroll_run_input_changed_after_freeze",
+      "messageAr": "تغيّرت بيانات الرواتب بعد تجميد النسخة. افتح شاشة «الصرف وتعليمات الدفع»: أعد احتساب نسخة دفع جديدة وجمّدها قبل المتابعة."
+    },
+    "p10Transmit": {
+      "class": "product",
+      "status": 409,
+      "code": "ValidationFailed",
+      "reason": "payroll_run_input_changed_after_freeze",
+      "messageAr": "تغيّرت بيانات الرواتب بعد تجميد النسخة. افتح شاشة «الصرف وتعليمات الدفع»: أعد احتساب نسخة دفع جديدة وجمّدها قبل المتابعة."
+    },
+    "p11Propose": {
+      "status": 409,
+      "code": "ValidationFailed",
+      "reason": "payroll_run_input_changed_after_freeze",
+      "messageAr": "تغيّرت بيانات الرواتب بعد تجميد النسخة. افتح شاشة «إقفال الفترة»: أعد احتساب نسخة دفع جديدة وجمّدها قبل المتابعة."
+    },
+    "p11ReadyBeforeRecovery": {
+      "status": "مفتوح",
+      "blockers": [],
+      "approvalBlockers": [],
+      "noChainSummaryText": null,
+      "paymentRun": "تغيّرت بيانات الرواتب بعد التجميد — أعد احتساب نسخة دفع جديدة وجمّدها من\nتشغيل الرواتب\n§2.17",
+      "workflow": "الإقفال ينتظر اكتمال الصرف\nتغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة وجمّدها من تشغيل الرواتب قبل المتابعة.",
+      "transmittedDifferences": [],
+      "transmittedDifferenceSummary": null,
+      "proposeEnabled": false,
+      "approveEnabled": false
+    },
+    "p11ReadyAfterRecovery": {
+      "status": "مفتوح",
+      "blockers": [],
+      "approvalBlockers": [],
+      "noChainSummaryText": null,
+      "paymentRun": "أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر\n§2.17",
+      "workflow": "اكتملت خطوات الصرف — يمكن إقفال الشهر\nالترتيب: تجميد نسخة الدفع ← التسوية ← ملفات الصرف ← إقفال الشهر.",
+      "transmittedDifferences": [],
+      "transmittedDifferenceSummary": null,
+      "proposeEnabled": true,
+      "approveEnabled": true
+    }
+  },
+  "p2OutdatedAfterChange": {
+    "outdatedFrozen": true,
+    "markerVisible": true,
+    "calloutVisible": true,
+    "hasNewPaymentSequenceRemedy": true
+  },
+  "recovery": {
+    "p12EligibleAliases": [
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D07",
+      "D08",
+      "D09",
+      "D10",
+      "D11",
+      "D12",
+      "D13",
+      "D14"
+    ],
+    "p12EligibilityEvidence": "sql/1792337021429-g82-primary-p12-eligible-aliases.txt",
+    "p12Settlements": 13,
+    "preChangeP10InstructionCount": 1,
+    "preChangeP10Total": "462.50",
+    "recoveredP10InstructionCount": 14,
+    "recoveredP10Total": "9016.30",
+    "p10Transmitted": true,
+    "closeStatus": "مقفل",
+    "oldRunStillOutdated": true
+  },
+  "controls": {
+    "juneFresh": true,
+    "otherDepartmentRunAvailable": false,
+    "otherDepartmentFresh": null,
+    "otherDepartmentReason": "Golden May QA snapshot has only the target May department."
+  },
+  "sqlReadback": {
+    "alias": "A",
+    "trackedRuns": [
+      {
+        "checkpoint": "frozen_before_change",
+        "sequence": 1,
+        "status": "frozen",
+        "frozen": true,
+        "inputChanged": true,
+        "month": "2026-05",
+        "targetDepartment": true
+      },
+      {
+        "checkpoint": "successor",
+        "sequence": 2,
+        "status": "frozen",
+        "frozen": true,
+        "inputChanged": false,
+        "month": "2026-05",
+        "targetDepartment": true
+      }
+    ],
+    "moneyHashes": [
+      {
+        "checkpoint": "frozen_before_change",
+        "hash": "3249375ea6d2d2c9c4a09b13b4c18fcd",
+        "lineCount": 106
+      },
+      {
+        "checkpoint": "successor",
+        "hash": "080b833cd6657a1e4b35343e637c3405",
+        "lineCount": 107
+      }
+    ],
+    "allowanceAudit": [
+      {
+        "action": "create",
+        "actorRole": "hr",
+        "reasonPresent": true,
+        "scope": "personal",
+        "amount": "80.0000",
+        "validFrom": "2026-05-01",
+        "validTo": "2026-06-01"
+      }
+    ],
+    "inputEvents": [
+      {
+        "sourceKind": "allowance",
+        "sourceTable": "contract_allowance",
+        "operation": "INSERT",
+        "month": "2026-05",
+        "changedFrom": "2026-05-01",
+        "changedTo": "2026-05-31",
+        "actorPresent": true
+      }
+    ],
+    "unrelatedMarkedRuns": 0,
+    "juneControl": {
+      "present": true,
+      "sequence": 1,
+      "status": "halted",
+      "frozen": false,
+      "inputChanged": false,
+      "month": "2026-06"
+    },
+    "p10Files": [
+      {
+        "status": "voided",
+        "instructionCount": 1,
+        "total": "462.50",
+        "sha256": "562c4b343f200093e1e55683157ee88a23b14ab4f1cbc58c03d87b0595870a4d"
+      },
+      {
+        "status": "transmitted",
+        "instructionCount": 14,
+        "total": "9016.30",
+        "sha256": "aaa9f626fac27d1139decc52836e31a716d600f365c55f34d4ff21f451aad555"
+      }
+    ],
+    "periodStatus": "closed"
+  },
+  "sqlEvidence": "sql/1792337137305-g82-primary-audit-and-lifecycle-readback.txt",
+  "evidence": {
+    "trace": "traces/g82-b-primary-post-freeze-recovery.zip",
+    "screenshots": [
+      "screenshots/g82-b-primary-frozen-before-change.png",
+      "screenshots/g82-b-primary-e3-post-freeze-allowance.png",
+      "screenshots/g82-b-primary-p2-outdated-frozen.png",
+      "screenshots/g82-b-primary-p12-outdated-refusal.png",
+      "screenshots/g82-b-primary-p10-transmit-refused.png",
+      "screenshots/g82-b-primary-p10-generation-refused.png",
+      "screenshots/g82-b-primary-p11-close-block.png",
+      "screenshots/g82-b-primary-successor-frozen.png",
+      "screenshots/g82-b-primary-p12-successor-ready.png",
+      "screenshots/g82-b-primary-p10-successor-transmitted.png",
+      "screenshots/g82-b-primary-p11-closed.png",
+      "screenshots/g82-b-primary-old-run-retained.png"
+    ]
+  },
+  "result": "PASS"
+}

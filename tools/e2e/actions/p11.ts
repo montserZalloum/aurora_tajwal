@@ -30,6 +30,9 @@ async function selectPeriod(page: ActionPage, input: Period, opts: ActionOptions
     await page.waitForFunction((previous) => (document.querySelector('[data-testid="p11-period"] option') as HTMLOptionElement | null)?.value !== previous, first)
     await page.waitForLoadState('networkidle')
   }
+  // Callers that already have the department's ULID should not need it echoed in the
+  // visible option label before the historical-period deep link can use it.
+  if (!departmentId && /^[0-9A-HJKMNP-TV-Z]{26}$/i.test(input.scope)) departmentId = input.scope
   // P-11 defaults to a recent-month window. Older periods remain reachable through
   // the screen's department/period context link; use that UI route when the default
   // picker has no option for the requested month.
@@ -133,16 +136,26 @@ export async function acknowledgeTransmittedDifference(page: ActionPage, input: 
   signedDelta: string
   reason: string
   note: string
+  differenceId?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-11', 'acknowledgeTransmittedDifference', opts, async () => {
     await selectPeriod(page, input, opts)
     if (input.note.trim().length < 3) throw new HarnessError('CONFIGURATION', 'P-11 transmitted-difference acknowledgement needs a note of at least three characters.')
+    if (input.differenceId && !/^[A-Za-z0-9_-]{8,64}$/.test(input.differenceId)) {
+      throw new HarnessError('CONFIGURATION', 'P-11 transmitted-difference acknowledgement has an invalid difference key.')
+    }
     const matchingText = new RegExp(`${escapeRegExp(input.person)}.*${escapeRegExp(input.differencePeriod)}.*${escapeRegExp(input.signedDelta)}`)
     const exactRows = page.getByTestId('p11-transmitted-difference-row')
       .filter({ hasText: input.person }).filter({ hasText: input.differencePeriod }).filter({ hasText: input.signedDelta })
     const exactCount = await exactRows.count()
     if (exactCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'P-11 has more than one matching transmitted difference.')
-    const row = exactCount === 1 ? exactRows.first() : page.getByText(matchingText).first().locator('xpath=..')
+    const keyedRows = input.differenceId
+      ? page.getByTestId('p11-transmitted-difference-row').and(page.locator(`[data-row-key="${input.differenceId}"]`))
+      : null
+    if (keyedRows && await keyedRows.count() !== 1) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', 'P-11 did not render the requested transmitted-difference row key.')
+    }
+    const row = keyedRows?.first() ?? (exactCount === 1 ? exactRows.first() : page.getByText(matchingText).first().locator('xpath=..'))
     const rowKey = await row.getAttribute('data-row-key')
     if (!rowKey) throw new HarnessError('SELECTOR_NOT_FOUND', 'P-11 matching transmitted difference did not expose its row key.')
     const opener = page.getByTestId(`p11-acknowledge-difference-${rowKey}`)

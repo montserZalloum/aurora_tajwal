@@ -1,0 +1,33 @@
+{
+  "case": "allowance write dated in already-closed month",
+  "database": "tajwal_qa_gdpb_proposed",
+  "month": "2026-05",
+  "alias": "B",
+  "write": {
+    "outcome": "refused",
+    "status": 409,
+    "code": "PeriodClosed",
+    "arabic": "الفترة المحاسبية 2026-05 مقفلة — بعد الإقفال المسار هو الفروقات، لا تعديل"
+  },
+  "beforeAndAfter": {
+    "periodStatus": "closed",
+    "paymentSequence": 1,
+    "runFrozen": true,
+    "runInputChanged": false,
+    "payslipCount": 14,
+    "netSum": "8936.3553",
+    "hash": "04ac0de0b7e83284ad8b648269605110",
+    "inputChangeEvents": 0,
+    "allowanceAuditRows": 0
+  },
+  "result": {
+    "class": "PASS",
+    "summary": "closed period and frozen payslips remained unchanged"
+  },
+  "evidence": {
+    "screenshot": "screenshots/g82-b-closed-month-e3-write.png",
+    "sqlBefore": "sql/1792331500460-g82-b-closed-control-before.txt",
+    "sqlAfter": "sql/1792331504764-g82-b-closed-control-after.txt",
+    "allowanceAudit": "sql/1792331504790-g82-b-closed-control-allowance-audit.txt"
+  }
+}

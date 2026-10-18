@@ -1,0 +1,167 @@
+{
+  "case": "already-transmitted allowance change",
+  "database": "tajwal_qa_gdpb_d1_transmittedfull",
+  "alias": "B",
+  "month": "2026-05",
+  "initial": {
+    "oldSequence": 1,
+    "oldRunStatus": "مكتمل",
+    "p10File": {
+      "status": 201,
+      "count": 1,
+      "total": "876.96"
+    },
+    "oldTransfer": {
+      "status": "transmitted",
+      "sha256": "0dd1f00e7fa7fd7228f30890b3be94c8419e3acf734c1a0f7db6a5061809c931",
+      "total": "876.96",
+      "instructionCount": 1
+    }
+  },
+  "allowance": {
+    "operation": "create",
+    "amountAfter": "10.5263",
+    "independentSignedDelta": "10.0000",
+    "oracle": "BR-11 no proration; 10.5263 × (1 − 5% seeded May marginal tax) = 10.0000 net",
+    "taxRate": "0.050000",
+    "proration": "none"
+  },
+  "successor": {
+    "sequence": 2,
+    "status": "مكتمل",
+    "baselineNet": "876.9615",
+    "successorNet": "886.9615",
+    "netDelta": "10.0000",
+    "frozen": true
+  },
+  "difference": {
+    "row": {
+      "signedDelta": "10.0000",
+      "oldNet": "876.9600",
+      "newNet": "886.9615",
+      "status": "acknowledged",
+      "acknowledgedByPresent": true,
+      "notePresent": true,
+      "reasonPresent": true,
+      "oldFileStatus": "transmitted",
+      "oldFileHash": "0dd1f00e7fa7fd7228f30890b3be94c8419e3acf734c1a0f7db6a5061809c931",
+      "oldFileTotal": "876.96"
+    },
+    "openReadiness": {
+      "status": "مفتوح",
+      "transmittedDifferenceCount": 1,
+      "transmittedDifferenceSummary": null,
+      "proposeEnabled": false,
+      "paymentRun": "أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر\n§2.17",
+      "workflow": "الإقفال ينتظر اكتمال الصرف\nالتحويل السابق يبقى كما أُرسل. أقرّ فرق المبلغ مع السبب من شاشة إقفال الفترة، ثم عالجه كفروقات في فترة مفتوحة لاحقة."
+    },
+    "unauthorizedAcknowledgementStatus": 403,
+    "acknowledgement": {
+      "status": 200,
+      "acknowledged": true,
+      "reason": "إعادة فتح شهر مقفل",
+      "notePresent": true
+    },
+    "p12DifferenceRefusal": {
+      "visible": true,
+      "remedyVisible": true,
+      "expectedForAlreadyTransmittedPerson": true
+    },
+    "p12Readiness": {
+      "readinessVisible": true,
+      "readinessText": "جاهز للتسوية أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع، وبعدها اقترح الإقفال.",
+      "outdatedFrozen": false,
+      "outdatedFrozenRemedy": null,
+      "assembleControlPresent": true,
+      "settleControlPresent": false,
+      "assembleEnabled": true,
+      "settleEnabled": false
+    },
+    "recoveredP10File": {
+      "status": "transmitted",
+      "instructionCount": 13,
+      "total": "8059.34",
+      "aliasBCount": 0,
+      "otherPeopleCount": 13,
+      "eligibilityEvidence": "sql/g82-b-d1-transmittedfull-final-readback.json"
+    },
+    "closeStatus": "مقفل",
+    "outstandingForG19": true,
+    "final": {
+      "signedDelta": "10.0000",
+      "oldNet": "876.9600",
+      "newNet": "886.9615",
+      "status": "acknowledged",
+      "acknowledgedByPresent": true,
+      "notePresent": true,
+      "reasonPresent": true,
+      "oldFileStatus": "transmitted",
+      "oldFileHash": "0dd1f00e7fa7fd7228f30890b3be94c8419e3acf734c1a0f7db6a5061809c931",
+      "oldFileTotal": "876.96"
+    }
+  },
+  "audit": {
+    "allowanceWrites": [
+      {
+        "action": "create",
+        "actorRole": "hr",
+        "actorPresent": true,
+        "reasonPresent": true,
+        "beforeAmount": null,
+        "afterAmount": "10.5263"
+      }
+    ],
+    "inputChangeEvents": [
+      {
+        "operation": "INSERT",
+        "actorPresent": true,
+        "sourceTable": "contract_allowance",
+        "period": "2026-05"
+      },
+      {
+        "operation": "INSERT",
+        "actorPresent": true,
+        "sourceTable": "contract_allowance",
+        "period": "2026-05"
+      },
+      {
+        "operation": "INSERT",
+        "actorPresent": true,
+        "sourceTable": "contract_allowance",
+        "period": "2026-05"
+      }
+    ],
+    "acknowledgement": {
+      "status": "acknowledged",
+      "actor_present": true,
+      "reason_present": true,
+      "note_present": true
+    }
+  },
+  "sqlEvidence": "sql/1792337963096-g82-b-transmitted-audit-readback.txt",
+  "evidence": {
+    "trace": "traces/g82-b-transmitted-post-freeze-money-path.zip",
+    "screenshots": [
+      "screenshots/g82-b-transmitted-frozen.png",
+      "screenshots/g82-b-transmitted-old-transfer.png",
+      "screenshots/g82-b-transmitted-e3-change.png",
+      "screenshots/g82-b-transmitted-successor-frozen.png",
+      "screenshots/g82-b-transmitted-open-difference.png",
+      "screenshots/g82-b-transmitted-recovery.png",
+      "screenshots/g82-b-transmitted-closed.png"
+    ],
+    "traces": [
+      "traces/g82-b-transmitted-post-freeze-money-path.zip",
+      "traces/g82-b-transmitted-acknowledgement-recovery-payroll.zip",
+      "traces/g82-b-transmitted-acknowledgement-recovery-hr.zip"
+    ]
+  },
+  "result": {
+    "verdict": "PASS",
+    "classification": "environment/data-shape note",
+    "expectedOtherPeople": 12,
+    "observedOtherPeople": 13,
+    "note": "Golden May target sequence contains 14 positive payslips including B; after excluding transmitted B, 13 other people remained eligible. B was not refiled. The recovery completed and close was approved by the second user.",
+    "postCloseHarnessIssue": "The recovery runner initially threw while formatting transmitted.status(); the property access was corrected after the closed state was independently verified in SQL."
+  }
+}

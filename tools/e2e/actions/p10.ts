@@ -3,7 +3,8 @@ import path from 'node:path'
 import { clickAndWaitForApi } from '../act.js'
 import { loadConfig } from '../config.js'
 import { HarnessError, ProductError } from '../errors.js'
-import { businessRow, onScreen, readTable } from './_ui.js'
+import { businessRow, onScreen, readTable, withEvidence } from './_ui.js'
+import { gotoScreen } from '../nav.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 export type Channel = 'bank' | 'cash' | 'wallet' | 'exchange'
@@ -89,12 +90,29 @@ export async function transmit(page: ActionPage, input: { scope: string; channel
 
 /** Read the P-10 refusal shown after a frozen payment run's inputs changed. */
 export async function readOutdatedFrozenRefusal(page: ActionPage, input: { scope: string; channel: Channel }, opts: ActionOptions = {}) {
-  return onScreen(page, 'P-10', 'readOutdatedFrozenRefusal', opts, async () => {
-    await enter(page, input.scope, input.channel)
+  return withEvidence(page, opts, {
+    name: 'readOutdatedFrozenRefusal',
+    screen: 'P-10',
+    expected: 'the generated or transmitted refusal retains the Arabic new-sequence recovery copy',
+  }, async () => {
+    const screen = page.getByTestId('screen-p10')
+    if (!await screen.count()) await gotoScreen(page, 'P-10', {}, { config: opts.config })
+    const scope = page.getByTestId('p10-scope')
+    await scope.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+    const tab = page.getByTestId('p10-channel-tab').filter({ hasText: labels[input.channel] }).first()
+    const currentScope = await scope.inputValue()
+    const activeTab = (await tab.getAttribute('class') ?? '').includes('border-blue-600')
+    if (currentScope !== input.scope || !activeTab) await enter(page, input.scope, input.channel)
+
     const generated = page.getByTestId('p10-outdated-frozen-refusal')
       .or(page.getByText(/تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع/)).first()
     const transmitted = page.getByTestId('p10-outdated-frozen-transmit-refusal')
       .or(page.getByText(/تغيّرت بيانات الرواتب بعد تجميد النسخة/)).first()
+    await page.waitForFunction(() => {
+      const generatedText = document.querySelector('[data-testid="p10-outdated-frozen-refusal"]')?.textContent ?? ''
+      const transmittedText = document.querySelector('[data-testid="p10-outdated-frozen-transmit-refusal"]')?.textContent ?? ''
+      return generatedText.includes('نسخة دفع جديدة') || transmittedText.includes('نسخة دفع جديدة')
+    }, undefined, { timeout: opts.config?.timeoutMs ?? 15_000 }).catch(() => undefined)
     const generatedVisible = await generated.isVisible().catch(() => false)
     const transmittedVisible = await transmitted.isVisible().catch(() => false)
     return {

@@ -1,0 +1,1 @@
+{"signedDelta": "-51.4600", "oldTransferredAmount": "876.9600", "successorNet": "825.5000", "statusAtOpenReadback": "open", "acknowledgedByPresent": false, "notePresent": false, "reasonPresent": false, "oldFileStatus": "transmitted", "oldFileHash": "0dd1f00e7fa7fd7228f30890b3be94c8419e3acf734c1a0f7db6a5061809c931", "oldFileTotal": "876.96"}

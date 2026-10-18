@@ -1,0 +1,32 @@
+{
+  "case": "allowance write while close is proposed",
+  "database": "tajwal_qa_gdpb_proposed_trace",
+  "month": "2026-05",
+  "alias": "B",
+  "write": {
+    "outcome": "refused",
+    "status": 409,
+    "code": "PeriodProposed",
+    "arabic": "الفترة المحاسبية 2026-05 مقترحة للإقفال — اسحب اقتراح الإقفال أولاً ثم أعد المحاولة"
+  },
+  "readback": {
+    "periodStatus": "proposed",
+    "approved": false,
+    "reopened": false,
+    "paymentSequence1Frozen": true,
+    "inputChanged": false,
+    "allowanceRows": 0,
+    "inputChangeEvents": 0,
+    "allowanceAuditRows": 0
+  },
+  "result": {
+    "class": "product",
+    "summary": "E-3 refuses the write before the expected P-11 approval recheck and recovery can be exercised"
+  },
+  "evidence": {
+    "payrollTrace": "traces/g82-b-proposed-payroll-money-path.zip",
+    "hrTrace": "traces/g82-b-proposed-hr-money-path.zip",
+    "screenshot": "screenshots/g82-b-proposed-e3-refused.png",
+    "sql": "sql/1792333368187-g82-b-proposed-retry-audit-lifecycle.txt"
+  }
+}

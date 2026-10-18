@@ -86,6 +86,12 @@ if (only === 'g82-payroll-readers') {
   process.exit(0)
 }
 
+if (only === 'g82-transmitted-difference-link') {
+  const { runG82TransmittedDifferenceLinkSmoke } = await import('./smoke-g82-transmitted-difference-link.js')
+  await runG82TransmittedDifferenceLinkSmoke()
+  process.exit(0)
+}
+
 if (only === 'p2-recompute-allowance') {
   const { runP2RecomputeAllowanceSmoke } = await import('./smoke-p2-recompute-allowance.js')
   await runP2RecomputeAllowanceSmoke()

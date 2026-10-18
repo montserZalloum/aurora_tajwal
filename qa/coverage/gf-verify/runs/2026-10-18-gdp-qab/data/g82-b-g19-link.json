@@ -1,0 +1,68 @@
+{
+  "case": "already-transmitted G-19 carry link",
+  "alias": "B",
+  "sourcePeriod": "2026-05",
+  "signedDelta": "10.0000",
+  "component": {
+    "category": "فروقات راتب — GOLD05 May 2026",
+    "targetPeriod": "2026-06",
+    "amount": "10.0000",
+    "status": "approved"
+  },
+  "approval": {
+    "maker": "QA-GOLD05-PAYROLL",
+    "checker": "QA-GOLD05-HR",
+    "actorCount": 2
+  },
+  "sqlReadback": {
+    "alias": "B",
+    "difference": {
+      "period": "2026-05",
+      "signedDelta": "10.0000",
+      "status": "acknowledged",
+      "acknowledgementActorPresent": true,
+      "acknowledgementNotePresent": true,
+      "linked": true
+    },
+    "component": {
+      "amount": "10.0000",
+      "status": "approved",
+      "category": "فروقات راتب — GOLD05 May 2026",
+      "targetPeriod": "2026-06",
+      "reasonPresent": true,
+      "linksDifference": true
+    },
+    "componentAudit": {
+      "actions": [
+        "create",
+        "approve"
+      ],
+      "actorCount": 2,
+      "allEventsReasoned": true
+    },
+    "differenceEvents": [
+      {
+        "action": "created",
+        "actorPresent": true,
+        "reasonPresent": false,
+        "notePresent": false
+      },
+      {
+        "action": "acknowledged",
+        "actorPresent": true,
+        "reasonPresent": true,
+        "notePresent": true
+      }
+    ]
+  },
+  "sqlEvidence": "sql/1792338200342-g82-b-g19-link-readback.txt",
+  "journeyEvidence": {
+    "screenshot": "screenshots/g82-b-p7-g19-link-after.png",
+    "trace": "traces/g82-b-p7-g19-link.zip",
+    "checkerTrace": "traces/g82-b-p7-g19-checker-approval.zip"
+  },
+  "result": {
+    "delta": "10.0000",
+    "linked": true
+  }
+}
