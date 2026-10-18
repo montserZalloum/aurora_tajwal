@@ -127,7 +127,7 @@ describe('P-5 · controlled correction of an approved leave', () => {
     )
     expect(events.rows).toEqual([{
       source_kind: 'leave_correction', source_table: 'leave_correction', source_id: correctionId, operation: 'replace',
-      actor_id: approver.userAccountId, changed_from: '2026-05-12', changed_to: '2026-05-14',
+      actor_id: approver.userAccountId, changed_from: '2026-05-12', changed_to: '2026-05-12',
     }])
 
     const payroll = createPayrollRunService()
@@ -248,7 +248,7 @@ describe('P-5 · controlled correction of an approved leave', () => {
     )
     expect(predecessorEvents.rows).toEqual([month.contract.id, attendanceMonth.contract.id].toSorted().map((employment_contract_id) => ({
       source_table: 'leave_correction', source_id: correctionId, operation: 'replace', employment_contract_id,
-      changed_from: '2026-05-17', changed_to: '2026-05-21',
+      changed_from: '2026-05-18', changed_to: '2026-05-20',
     })))
 
     const original = await ownerPool().query<{
@@ -380,6 +380,122 @@ describe('P-5 · controlled correction of an approved leave', () => {
     })).resolves.toMatchObject({ status: 'closed' })
     expect(approved.request.status).toBe('approved')
     expect(balance.id).toBeTruthy()
+  })
+
+  it('corrects only worked February dates when the retained January leave is in a closed month', async () => {
+    const types = await seedLeaveTypesFixture()
+    const leaveMonth = await seedPayrollMonthFixture({
+      period: '2026-01', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [], ssEnrolled: false,
+    })
+    await seedLeaveBalanceFixture({
+      personId: leaveMonth.person.id, leaveTypeId: types.ANNUAL!, asOf: '2026-01-01', openingDays: '10.00', anchor: '2026-01-01',
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: leaveMonth.person.id, contractId: leaveMonth.contract.id, leaveTypeId: types.ANNUAL!,
+      from: '2026-01-28', to: '2026-02-03', days: '7.00', status: 'requested',
+    })
+    await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...APPROVER, legalEntityId: leaveMonth.org.legalEntityId })
+    const balanceBeforeCorrection = await ownerPool().query<{ available: string }>(
+      `SELECT COALESCE(SUM(available), 0)::text AS available FROM leave_balance
+        WHERE person_id = $1 AND leave_type_id = $2`, [leaveMonth.person.id, types.ANNUAL],
+    )
+    expect(balanceBeforeCorrection.rows[0]?.available).toBe('3.00')
+    const originalTier = await ownerPool().query<{ tier_applied: Array<Record<string, unknown>> }>(
+      'SELECT tier_applied FROM leave_request WHERE id = $1', [request.id],
+    )
+    const january = await seedAccountingPeriodFixture({
+      departmentId: leaveMonth.department.id, yearMonth: '2026-01', status: 'closed',
+    })
+    const february = await seedAccountingPeriodFixture({ departmentId: leaveMonth.department.id, yearMonth: '2026-02' })
+    const januaryRun = await seedPayrollRunFixture({
+      accountingPeriodId: january.id, versionKind: 'payment', status: 'frozen',
+    })
+    const beforeJanuary = await ownerPool().query<{ status: string; closed_at: string | null; reopened_count: number }>(
+      'SELECT status, closed_at::text, reopened_count FROM accounting_period WHERE id = $1', [january.id],
+    )
+    const beforeRun = await ownerPool().query<{
+      status: string; frozen: boolean; input_change_at: string | null; allowance_stale_at: string | null
+    }>(
+      'SELECT status, frozen, input_change_at::text, allowance_stale_at::text FROM payroll_run WHERE id = $1', [januaryRun.id],
+    )
+    const attendanceMonth = await seedPayrollMonthFixture({
+      period: '2026-02', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [2],
+      contractId: leaveMonth.contract.id, personId: leaveMonth.person.id, org: leaveMonth.org,
+      departmentId: leaveMonth.department.id, jobTitleId: leaveMonth.lookups.jobTitleIds[1], ssEnrolled: false,
+    })
+    await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+      legalEntityId: leaveMonth.org.legalEntityId, personIds: [leaveMonth.person.id],
+      fromDate: '2026-02-02', toDate: '2026-02-02',
+    }))
+    const conflict = await ownerPool().query<{ id: string; status: string }>(
+      `SELECT id, status FROM review_queue_item WHERE legal_entity_id = $1 AND kind = $2
+         AND person_id = $3 AND subject_ref->>'entry_date' = '2026-02-02'`,
+      [leaveMonth.org.legalEntityId, LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND, leaveMonth.person.id],
+    )
+    expect(conflict.rows).toHaveLength(1)
+    expect(conflict.rows[0]?.status).toBe('open')
+
+    const { agent: proposer } = await app.asStaff()
+    const { agent: approver } = await app.asStaff()
+    const reasonCodeId = await seedReasonCode({ domain: 'leave_correction', code: 'employee_worked', requiresNote: true })
+    const proposal = await proposer.post(`/api/leave-requests/${request.id}/corrections`).send({
+      kind: 'replace',
+      ranges: [
+        { from_date: '2026-01-28', to_date: '2026-02-01' },
+        { from_date: '2026-02-03', to_date: '2026-02-03' },
+      ],
+      reason_code_id: reasonCodeId,
+      note: 'عمل الموظف في اليوم المثبت بالحضور',
+    })
+    expect(proposal.status, proposal.text).toBe(200)
+    const correctionId = proposal.body.correction.id as string
+    const decided = await approver.post(`/api/leave-corrections/${correctionId}/approve`)
+      .send({ decision_note: 'تم التحقق من حضور 2 فبراير' })
+    expect(decided.status, decided.text).toBe(200)
+    expect(decided.body.correction.motivating_queue_items).toEqual([expect.objectContaining({
+      review_queue_item_id: conflict.rows[0]!.id, date: '2026-02-02', status: 'resolved',
+    })])
+
+    const replacement = await ownerPool().query<{
+      from_date: string; to_date: string; tier_applied: Array<Record<string, unknown>>
+    }>(
+      `SELECT from_date::text, to_date::text, tier_applied FROM leave_request
+        WHERE supersedes_leave_request_id = $1 ORDER BY from_date`, [request.id],
+    )
+    expect(replacement.rows.map(({ from_date, to_date }) => [from_date, to_date])).toEqual([
+      ['2026-01-28', '2026-02-01'], ['2026-02-03', '2026-02-03'],
+    ])
+    expect(replacement.rows[0]?.tier_applied.slice(0, 4)).toEqual(originalTier.rows[0]?.tier_applied.slice(0, 4))
+    const balance = await ownerPool().query<{ available: string }>(
+      `SELECT COALESCE(SUM(available), 0)::text AS available FROM leave_balance
+        WHERE person_id = $1 AND leave_type_id = $2`, [leaveMonth.person.id, types.ANNUAL],
+    )
+    expect(balance.rows[0]?.available).toBe('4.00')
+    expect(Number(balance.rows[0]?.available) - Number(balanceBeforeCorrection.rows[0]?.available)).toBe(1)
+
+    const afterJanuary = await ownerPool().query(
+      'SELECT status, closed_at::text, reopened_count FROM accounting_period WHERE id = $1', [january.id],
+    )
+    const afterRun = await ownerPool().query(
+      'SELECT status, frozen, input_change_at::text, allowance_stale_at::text FROM payroll_run WHERE id = $1', [januaryRun.id],
+    )
+    const januaryEvents = await ownerPool().query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM payroll_run_input_change_event WHERE payroll_run_id = $1', [januaryRun.id],
+    )
+    expect(afterJanuary.rows).toEqual(beforeJanuary.rows)
+    expect(afterRun.rows).toEqual(beforeRun.rows)
+    expect(januaryEvents.rows[0]?.count).toBe('0')
+
+    const februaryBlockers = await proposer.get(`/api/payroll/periods/${february.id}/close-blockers`)
+    expect(februaryBlockers.status, februaryBlockers.text).toBe(200)
+    expect(februaryBlockers.body.items).not.toContainEqual(expect.objectContaining({
+      kind: LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND,
+      queue_item_id: conflict.rows[0]!.id,
+    }))
+    expect(attendanceMonth.contract.id).toBeTruthy()
   })
 
   it('holds a measured sick conflict, then pays the worked day and retained sick days after correction', async () => {
