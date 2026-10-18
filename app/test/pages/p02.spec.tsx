@@ -155,7 +155,9 @@ const HALTS: PayrollRunHalt[] = PAYSLIP_HALT_REASONS.map((reason, index) => ({
       }
     : {}),
   ...(reason === 'negative_net' ? { summed_net: '-59.6200' } : {}),
-  ...(reason === 'sick_leave_attendance_conflict' ? { conflict_dates: ['2026-05-12', '2026-05-13'] } : {}),
+  ...(reason === 'sick_leave_attendance_conflict'
+    ? { conflict_dates: ['2026-05-12', '2026-05-13'], conflict_leave_type_names_ar: ['إجازة سنوية'] }
+    : {}),
 }))
 
 function runResponse(status: 'running' | 'completed', done: number): PayrollRunResponse {
@@ -641,7 +643,7 @@ describe('P-2 states the results table\'s total_row_count', () => {
 // ── the halted list by reason with its queue link (spec §5 P-2; gate §3.2) ───
 
 describe('P-2 lists the halts BY REASON with their queue items', () => {
-  it('shows sick-conflict dates and the zero-pay outcome with correction guidance', async () => {
+  it('shows the paid-leave name, conflict dates and zero-pay outcome with correction guidance', async () => {
     serveP2()
     serve('GET', /^\/api\/auth\/me$/, {
       body: {
@@ -657,14 +659,15 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
     const detail = await screen.findByTestId('p2-sick-leave-attendance-conflict-details')
     expect(detail.textContent).toContain('2026-05-12، 2026-05-13')
     expect(detail.textContent).toContain('المبلغ الموقوف لهذا الشخص صفر')
-    expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة المرضية')
+    expect(detail.textContent).toContain('إجازة سنوية')
+    expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة')
     expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).toContain('المسؤول المخوّل')
     expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).toContain('شبكة الدوام الشهرية')
     expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflictT1).getAttribute('href')).toBe('/attendance/monthly-grid')
     expect(screen.getByTestId(TESTIDS.p2.sickLeaveAttendanceConflict).textContent).not.toMatch(/T-\d|P-\d/)
   })
 
-  it('keeps sick-conflict dates visible when an earlier halt reason remains primary', async () => {
+  it('keeps paid-leave conflict dates and type visible when an earlier halt reason remains primary', async () => {
     serveP2()
     const earlierHalt = HALTS.find((halt) => halt.reason === 'ss_pot_missing')
     if (!earlierHalt) throw new Error('the fixture must include the earlier ss_pot_missing halt reason')
@@ -677,6 +680,7 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
             ...earlierHalt,
             conflict_item_ids: [queueId('sick_leave_attendance_conflict')],
             conflict_dates: ['2026-05-12'],
+            conflict_leave_type_names_ar: ['إجازة سنوية'],
           }],
           counts: { ...response.counts, halted: 1 },
         },
@@ -687,7 +691,8 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
 
     const detail = await screen.findByTestId(TESTIDS.p2.sickLeaveAttendanceConflictDetails)
     expect(detail.textContent).toContain('2026-05-12')
-    expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة المرضية')
+    expect(detail.textContent).toContain('إجازة سنوية')
+    expect(detail.textContent).toContain('لا يُحتسب الأساسي ولا أجر الإجازة')
     expect(screen.getByTestId(TESTIDS.p2.queueItem).getAttribute('href')).toContain('queues?item=')
   })
 
@@ -729,7 +734,7 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
     }
     expect(screen.getAllByText('مقام المطلوب صفر لعقد الشفتات').length).toBeGreaterThan(0)
     expect(screen.getAllByTestId('p2-sick-leave-attendance-conflict').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('حضور يتداخل مع إجازة مرضية معتمدة').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('حضور يتداخل مع إجازة معتمدة').length).toBeGreaterThan(0)
     expect(screen.getByText('موظف اختبار QA-E01')).toBeTruthy()
     expect(screen.getByText('01M41G184P8K6SEV1Z0Z0400G1')).toBeTruthy()
   })

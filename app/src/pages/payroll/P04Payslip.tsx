@@ -345,7 +345,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { id: 'assembled', label: 'السلب المجمّع للشخص', icon: <Users className="w-3.5 h-3.5" /> },
   ]
 
-  const haltLabel = slip && slip.status === 'halted' && slip.halt_reason ? PAYSLIP_HALT_REASON_AR[slip.halt_reason] : null
+  const haltLabel = slip && slip.status === 'halted' && slip.halt_reason
+    ? slip.halt_reason === 'sick_leave_attendance_conflict'
+      ? PAYSLIP_HALT_REASON_AR[slip.halt_reason].replace(
+          'الإجازة المدفوعة',
+          `الإجازة ${slip.conflict_leave_type_names_ar?.map((name) => `«${name}»`).join('، ') || 'المدفوعة'}`,
+        )
+      : PAYSLIP_HALT_REASON_AR[slip.halt_reason]
+    : null
 
   if (personsQuery.isError) {
     return (

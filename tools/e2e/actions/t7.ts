@@ -322,9 +322,9 @@ export async function readResolutionControls(page: ActionPage, _input: Record<st
   )
 }
 
-/** Read the sick conflict's monthly-grid correction guidance and confirm T-7 has no manual settlement controls. */
+/** Read paid-leave conflict correction guidance and confirm T-7 has no manual settlement controls. */
 export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
-  return evidence(page, opts, 'T-7 sick leave attendance conflict guidance', async () => {
+  return evidence(page, opts, 'T-7 paid-leave attendance conflict guidance', async () => {
     const guidance = page.getByTestId('t7-sick-leave-attendance-conflict')
     await guidance.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const text = (await guidance.innerText()).replace(/\s+/g, ' ').trim()
