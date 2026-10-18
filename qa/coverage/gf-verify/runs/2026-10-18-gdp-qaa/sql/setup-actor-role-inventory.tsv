@@ -1,0 +1,9 @@
+login\trole
+QA-GOLD05-CLIENT\texternal_client_rep
+QA-GOLD05-DEPARTMENT-HEAD\tdepartment_head
+QA-GOLD05-HR\thr
+QA-GOLD05-PAYROLL\tpayroll_accountant
+QA-GOLD05-SUPERVISOR\tsite_supervisor
+U-140\tproject_manager
+U-152\tsuper_admin
+(7 rows)

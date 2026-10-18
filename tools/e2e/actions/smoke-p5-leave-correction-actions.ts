@@ -41,16 +41,16 @@ export async function runP5LeaveCorrectionActionsSmoke(): Promise<void> {
         <input data-testid="p5-person-input" />
         <button data-testid="p5-person-option">عامل التصحيح التجريبي</button>
         <table><tbody>
-          <tr data-testid="p5-request-row" data-row-key="${REQUEST_ID}">
+          <tr data-row-key="${REQUEST_ID}">
             <td>1</td><td>إجازة سنوية</td><td>11/05/2026 … 13/05/2026</td><td>3</td><td>8</td><td>استبدلت بتصحيح معتمد</td>
             <td><button data-testid="p5-correction-open-${REQUEST_ID}">تصحيح إجازة معتمدة</button></td>
           </tr>
-          <tr data-testid="p5-request-row" data-row-key="REQ-P5-CORRECTION-REPLACEMENT">
+          <tr data-row-key="REQ-P5-CORRECTION-REPLACEMENT">
             <td>2</td><td>إجازة سنوية</td><td>11/05/2026 … 11/05/2026</td><td>1</td><td>8</td><td>معتمدة</td><td></td>
           </tr>
         </tbody></table>
-        <section data-testid="dialog-p5-leave-correction" style="display:none">
-          <div data-testid="p5-correction-dialog">
+        <section role="dialog" aria-label="تصحيح إجازة معتمدة" style="display:none">
+          <div data-testid="dialog-p5-leave-correction">
             <div data-testid="p5-correction-attendance">12/05/2026</div>
             <select data-testid="p5-correction-kind"><option value="cancel">إلغاء</option><option value="replace">إبقاء فترات</option></select>
             <div id="ranges" style="display:none">
@@ -60,8 +60,8 @@ export async function runP5LeaveCorrectionActionsSmoke(): Promise<void> {
             <button data-testid="p5-correction-add-range">إضافة فترة</button>
             <select data-testid="p5-correction-reason"><option value="REASON">عمل الموظف</option></select>
             <input data-testid="p5-correction-note">
-            <button data-testid="p5-correction-submit" onclick="fetch('/api/leave-requests/${REQUEST_ID}/corrections', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({kind:'replace', ranges:[{from_date:'2026-05-11',to_date:'2026-05-11'},{from_date:'2026-05-13',to_date:'2026-05-13'}], reason_code_id:'REASON', note:'عمل الموظف'})})">إرسال</button>
           </div>
+          <footer><button data-testid="p5-correction-submit" onclick="fetch('/api/leave-requests/${REQUEST_ID}/corrections', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({kind:'replace', ranges:[{from_date:'2026-05-11',to_date:'2026-05-11'},{from_date:'2026-05-13',to_date:'2026-05-13'}], reason_code_id:'REASON', note:'عمل الموظف'})})">إرسال طلب التصحيح للمراجعة</button></footer>
         </section>
         <section data-testid="p5-pending-correction-row">
           <button data-testid="p5-correction-approve-${CORRECTION_ID}" onclick="fetch('/api/leave-corrections/${CORRECTION_ID}/approve', {method:'POST', headers:{'content-type':'application/json'}, body:'{}'})">اعتماد التصحيح</button>
@@ -74,7 +74,7 @@ export async function runP5LeaveCorrectionActionsSmoke(): Promise<void> {
           document.querySelector('[data-testid="p5-person-option"]').addEventListener('click', () => {});
           document.querySelector('[data-testid="p5-correction-open-${REQUEST_ID}"]').addEventListener('click', async () => {
             await fetch('/api/leave-requests/${REQUEST_ID}/correction-preview');
-            document.querySelector('[data-testid="dialog-p5-leave-correction"]').style.display = 'block';
+            document.querySelector('[role="dialog"]').style.display = 'block';
           });
           document.querySelector('[data-testid="p5-correction-kind"]').addEventListener('change', (event) => {
             document.querySelector('#ranges').style.display = event.target.value === 'replace' ? 'block' : 'none';

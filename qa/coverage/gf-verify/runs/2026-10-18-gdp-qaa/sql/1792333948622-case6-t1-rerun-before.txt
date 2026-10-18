@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpa_gold05_imp_after_controls", "attendanceRows" : 1, "payableSeconds" : 43200, "openConflictRows" : 1}

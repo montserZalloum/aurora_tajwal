@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpa_gold05_imp", "periodStatus" : "open", "openPaidLeaveConflicts" : 0, "stalePaymentRuns" : 1, "approvedUnpaidOverD02Attendance" : 1}

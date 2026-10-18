@@ -1,0 +1,42 @@
+{
+  "case": 5,
+  "alias": "D02",
+  "derived": true,
+  "date": "2026-05-03",
+  "leaveType": "إجازة بدون راتب — DERIVED G-93",
+  "actor": "HR-1 proposer; HR-2 distinct approver",
+  "request": {
+    "approvalStatus": 200,
+    "requestType": "unpaid",
+    "tierPayPercentage": 0
+  },
+  "preflight": {
+    "payRate": "840.0000",
+    "payRateKind": "monthly",
+    "attendanceType": "شهري",
+    "rosterSeconds": 28800,
+    "positiveAttendanceRowsBefore": 1,
+    "pendingUnpaidRowsBefore": 1,
+    "approvedUnpaidRowsBefore": 0
+  },
+  "reusedPending": true,
+  "result": {
+    "approvedUnpaidRequests": 1,
+    "openConflictItems": 0,
+    "attendance": 1
+  },
+  "financialNote": "Money recorded after recompute only; known OWNER-Q fixed-pay unpaid deduction was not filed.",
+  "traces": {
+    "proposer": "traces/case5-unpaid-proposer.zip",
+    "approver": "traces/case5-unpaid-approver.zip"
+  },
+  "screenshots": [
+    "screenshots/case5-unpaid-approved-over-attendance.png"
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332610989-case5-unpaid-attendance-preflight.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332619442-case5-unpaid-attendance-conflict-readback.txt"
+  ],
+  "verdict": "PASS",
+  "classification": null
+}

@@ -1,0 +1,1 @@
+{"alias" : "D13", "days" : [{"date" : "2026-05-07", "rosterSeconds" : 43200, "positiveAttendanceRows" : 0, "openLeaveRows" : 0}, {"date" : "2026-05-08", "rosterSeconds" : 0, "positiveAttendanceRows" : 0, "openLeaveRows" : 0}, {"date" : "2026-05-09", "rosterSeconds" : 43200, "positiveAttendanceRows" : 0, "openLeaveRows" : 0}]}

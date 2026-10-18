@@ -1,0 +1,1 @@
+{"alias" : "D06", "date" : "2026-05-03", "rosterSeconds" : 28800, "positiveAttendanceRows" : 0, "activeLeaveRows" : 0}

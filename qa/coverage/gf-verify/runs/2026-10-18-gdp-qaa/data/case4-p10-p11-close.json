@@ -1,0 +1,69 @@
+{
+  "case": 4,
+  "alias": "D06",
+  "derived": true,
+  "period": "2026-05",
+  "proposer": "QA-GDPA-PAYROLL",
+  "approver": "U-140 distinct project-manager",
+  "before": {
+    "periodStatus": "open",
+    "paymentRun": {
+      "status": "frozen",
+      "kind": "payment",
+      "frozen": true
+    },
+    "settlements": 14,
+    "instructions": 14,
+    "file": {
+      "channel": "cash",
+      "scopeRef": "2026-05",
+      "status": "generated",
+      "instructionCount": 14,
+      "total": "8827.19"
+    },
+    "filedInstructions": 14
+  },
+  "p11Before": {
+    "status": "مفتوح",
+    "blockerCount": 0,
+    "approvalBlockerCount": 0,
+    "proposeEnabled": true
+  },
+  "proposal": {
+    "httpStatus": 200,
+    "status": "proposed"
+  },
+  "approval": {
+    "httpStatus": 200,
+    "status": "closed"
+  },
+  "p11After": {
+    "status": "مقفل",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  },
+  "final": {
+    "database": "tajwal_qa_gdpa_gold05_imp",
+    "periodStatus": "closed",
+    "snapshotMatchesLatestPayment": true,
+    "distinctProposerApprover": true,
+    "frozenPaymentRun": true,
+    "settlements": 14,
+    "filedInstructions": 14
+  },
+  "screenshots": [
+    "screenshots/case4-p10-may-cash-file-generated.png",
+    "screenshots/case4-p11-close-proposed.png",
+    "screenshots/case4-p11-close-approved-distinct-user.png"
+  ],
+  "traces": {
+    "payroll": "traces/case4-p11-proposal-payroll.zip",
+    "approver": "traces/case4-p11-approval-distinct-user.zip"
+  },
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333106318-case4-p11-resume-before-guard.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333181227-case4-p11-close-final-readback.txt"
+  ],
+  "verdict": "PASS",
+  "classification": null
+}

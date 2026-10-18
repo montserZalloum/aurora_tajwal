@@ -7,7 +7,8 @@ import { a13, p5 } from '../../../../../../tools/e2e/actions/index.js'
 
 type SourcePerson = { alias: string; jobNumber: string }
 const config = loadConfig()
-if (config.expectedDb !== 'tajwal_qa_gdpa_gold05') throw new Error('Second-HR recovery requires the guarded GDP QA clone.')
+const controlClone = config.expectedDb === 'tajwal_qa_gdpa_gold05_imp_after_controls'
+if (!['tajwal_qa_gdpa_gold05_imp', 'tajwal_qa_gdpa_gold05_imp_after_controls'].includes(config.expectedDb ?? '')) throw new Error('Second-HR recovery requires a guarded imported-stage GDP QA clone.')
 const adminLogin = process.env.GDP_ADMIN_LOGIN
 const hr2Login = process.env.GDP_HR_APPROVER_LOGIN
 const hr2Password = process.env.GDP_HR2_PASSWORD
@@ -39,7 +40,7 @@ try {
     const acceptPage = acceptContext.pages()[0] ?? await acceptContext.newPage()
     acceptPage.on('request', (request) => {
       const parsed = new URL(request.url())
-      if (parsed.pathname.includes('/accept-invitation')) network.push({ method: request.method(), path: parsed.pathname })
+      if (parsed.pathname.includes('/accept-invitation')) network.push({ method: request.method(), path: '/api/users/[user]/accept-invitation' })
     })
     acceptPage.on('response', (response) => {
       const parsed = new URL(response.url())
@@ -81,7 +82,8 @@ try {
     rmSync(authStatePath(hr2Login, config), { force: true })
     const requests = await p5.readRequests(hrPage, { person: d01.jobNumber, asOf: '2026-05-31' }, { config })
     mkdirSync(path.join(config.runDir, 'data'), { recursive: true, mode: 0o700 })
-    writeFileSync(path.join(config.runDir, 'data', 'second-hr-setup.json'), `${JSON.stringify({
+    const reportFilename = controlClone ? 'control-clone-hr2-setup.json' : 'second-hr-setup.json'
+    writeFileSync(path.join(config.runDir, 'data', reportFilename), `${JSON.stringify({
       setup: 'A-13 invitation, HR role, legal-entity scope, and acceptance through the admin user screen',
       roleAlias: 'HR-2',
       role: 'hr',

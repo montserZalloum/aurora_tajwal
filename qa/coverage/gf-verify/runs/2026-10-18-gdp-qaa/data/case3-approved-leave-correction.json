@@ -1,0 +1,124 @@
+{
+  "case": 3,
+  "alias": "D13",
+  "derived": true,
+  "actor": "HR-1 proposer; HR-2 distinct approver; U-140 no correction permission",
+  "correction": {
+    "status": 200,
+    "kind": "replace",
+    "retainedRanges": [
+      {
+        "from": "2026-05-05",
+        "to": "2026-05-07"
+      }
+    ],
+    "previewAttendanceDates": [
+      "2026-05-03",
+      "2026-05-04"
+    ],
+    "reason": "employee_worked",
+    "originalStatus": "superseded",
+    "replacementStatus": "approved",
+    "originalSupersededVisibleInHistory": true,
+    "retainedReplacementVisibleInHistory": true,
+    "historyRows": [
+      { "leaveType": "إجازة سنوية", "dateRange": "05/05/2026–07/05/2026", "status": "approved" },
+      { "leaveType": "إجازة سنوية", "dateRange": "03/05/2026–07/05/2026", "status": "superseded" }
+    ],
+    "correctionHistory": [
+      {
+        "summary": "03/05/2026 … 07/05/2026 · عمل الموظف خلال الإجازة",
+        "note": "DERIVED G-93: retain clean annual dates after recording work on May 3 and 4.",
+        "retainedRanges": "الإجازة المحتفظ بها: 05/05/2026–07/05/2026",
+        "status": "تصحيح معتمد"
+      }
+    ],
+    "approvalHttpStatus": 200
+  },
+  "controls": {
+    "selfApproval": {
+      "result": "refused",
+      "kind": "VISIBLE_ERROR",
+      "status": null
+    },
+    "unauthorized": {
+      "result": "read",
+      "requestStatus": "approved",
+      "correctionActionVisible": false,
+      "buttonCount": 0
+    }
+  },
+  "balance": {
+    "beforeAvailable": 0.83,
+    "opening": "0.00",
+    "accrued": "0.00",
+    "taken": "3.00",
+    "adjusted": "0.00",
+    "afterAvailable": "-3.00",
+    "restoredDays": -3.83,
+    "independentFormula": "opening + accrued − taken + adjusted",
+    "uiAfterAvailable": "-3.00"
+  },
+  "attendance": [
+    {
+      "date": "2026-05-03",
+      "payableSeconds": 43200,
+      "source": "يدوي",
+      "voided": false
+    },
+    {
+      "date": "2026-05-04",
+      "payableSeconds": 43200,
+      "source": "يدوي",
+      "voided": false
+    }
+  ],
+  "conflicts": [
+    {
+      "date": "2026-05-03",
+      "status": "resolved",
+      "resolutionKind": "condition_cleared",
+      "resolvedBySystem": true,
+      "auditRows": 1
+    },
+    {
+      "date": "2026-05-04",
+      "status": "resolved",
+      "resolutionKind": "condition_cleared",
+      "resolvedBySystem": true,
+      "auditRows": 1
+    }
+  ],
+  "staleRuns": [
+    {
+      "versionKind": "audit",
+      "sequence": 1,
+      "status": "completed",
+      "inputChanged": true,
+      "leaveCorrectionEvents": 1
+    },
+    {
+      "versionKind": "payment",
+      "sequence": 1,
+      "status": "completed",
+      "inputChanged": true,
+      "leaveCorrectionEvents": 1
+    }
+  ],
+  "traces": {
+    "proposer": "traces/case3-correction-proposer.zip",
+    "approver": "traces/case3-correction-hr2-approval.zip",
+    "unauthorized": "traces/case3-correction-permission-denial.zip"
+  },
+  "screenshots": [
+    "screenshots/case3-self-approval-refused.png",
+    "screenshots/case3-correction-action-hidden.png",
+    "screenshots/case3-correction-history-and-balance.png"
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332020306-case3-find-approved-annual-request.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332034180-case3-correction-final-readback.txt"
+  ],
+  "verdict": "FAILED",
+  "classification": "product"
+}

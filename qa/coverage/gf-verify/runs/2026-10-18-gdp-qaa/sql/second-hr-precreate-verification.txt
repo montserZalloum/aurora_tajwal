@@ -1,0 +1,11 @@
+ existing_hr2_alias 
+--------------------
+                  0
+(1 row)
+
+ active_hr_accounts_before_hr2_setup 
+-------------------------------------
+                                   2
+(1 row)
+
+

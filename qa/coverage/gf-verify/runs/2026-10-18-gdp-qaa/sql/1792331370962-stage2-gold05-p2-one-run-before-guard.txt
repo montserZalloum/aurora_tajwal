@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpa_gold05_imp", "periodStatus" : null, "attendance" : 283, "dailySheets" : 31, "completedApprovalInstances" : 31, "payrollRuns" : 0, "payslips" : 0}

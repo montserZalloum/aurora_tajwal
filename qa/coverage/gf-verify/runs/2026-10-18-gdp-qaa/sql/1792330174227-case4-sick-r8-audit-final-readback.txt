@@ -1,0 +1,1 @@
+{"alias" : "D06", "date" : "2026-05-03", "queue" : [{"status" : "resolved", "resolutionKind" : "condition_cleared", "resolved" : true, "resolvedBySystem" : true}], "queueAutoCloseRows" : 1, "r8AdjustmentCreateRows" : 1}

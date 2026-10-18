@@ -1,0 +1,53 @@
+{
+  "alias": "D13",
+  "scope": {
+    "salary": "450.0000",
+    "payRateKind": "daily",
+    "attendanceType": "يوميات"
+  },
+  "ui": {
+    "requestRows": 1,
+    "balanceRows": 1,
+    "balances": [
+      {
+        "leaveType": "إجازة سنوية",
+        "asOf": "18/10/2026",
+        "contractYearAnchor": "01/05/2026",
+        "opening": "0.00",
+        "accrued": "5.83",
+        "taken": "0.00",
+        "adjusted": "0.00",
+        "available": "5.83",
+        "source": "تراكم"
+      }
+    ]
+  },
+  "sql": {
+    "alias": "D13",
+    "annualPolicy": {
+      "annualEntitlement": "14.00",
+      "accrualRule": "monthly_pro_rata",
+      "windowKind": "per_contract_year",
+      "balanceCap": "45.00",
+      "tierPercentages": [
+        "100.00"
+      ]
+    },
+    "hireDate": "2026-05-01",
+    "contractRate": "450.0000",
+    "payRateKind": "daily",
+    "annualLedgerRows": 0,
+    "wholeMonthsAccruedByOct": 5,
+    "cleanDates": [
+      "2026-05-03",
+      "2026-05-04",
+      "2026-05-05",
+      "2026-05-06",
+      "2026-05-07"
+    ]
+  },
+  "screenshots": [
+    "screenshots/case2-candidate-balance-preflight.png"
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792329277591-case2-annual-candidate-balance-and-policy.txt"
+}

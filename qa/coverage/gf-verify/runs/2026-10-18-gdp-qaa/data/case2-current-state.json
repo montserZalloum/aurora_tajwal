@@ -1,0 +1,38 @@
+{
+  "alias": "D13",
+  "requests": [
+    {
+      "from": "2026-05-03",
+      "to": "2026-05-07",
+      "status": "approved",
+      "leaveType": "إجازة سنوية"
+    }
+  ],
+  "attendance": [
+    {
+      "date": "2026-05-03",
+      "hours": 12,
+      "source": "يدوي",
+      "voided": false
+    },
+    {
+      "date": "2026-05-04",
+      "hours": 12,
+      "source": "يدوي",
+      "voided": false
+    }
+  ],
+  "conflicts": [
+    {
+      "date": "2026-05-03",
+      "status": "open",
+      "resolved": false
+    },
+    {
+      "date": "2026-05-04",
+      "status": "open",
+      "resolved": false
+    }
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792329566810-case2-current-state.txt"
+}

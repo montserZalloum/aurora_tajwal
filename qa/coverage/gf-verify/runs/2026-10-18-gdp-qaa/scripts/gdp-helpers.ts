@@ -12,7 +12,7 @@ export type RuntimeScope = { siteName: string; departmentName: string; siteId: s
 
 export const config: E2EConfig = loadConfig()
 assertGuardedDatabase(config)
-if (config.expectedDb !== 'tajwal_qa_gdpa_gold05' || config.apiPort !== 3761 || config.appPort !== 4961) {
+if (config.expectedDb !== 'tajwal_qa_gdpa_gold05_imp' || config.apiPort !== 3761 || config.appPort !== 4961) {
   throw new Error('GDP lane A scripts require the guarded Golden May clone and assigned ports.')
 }
 export const runDir = config.runDir
@@ -93,8 +93,8 @@ export async function maskIdentity(page: ActionPage, person: GoldenPerson): Prom
       color: transparent !important; background: #111827 !important; text-shadow: none !important;
     }
   ` }).catch(() => undefined)
-  for (const value of [person.nameAr, person.jobNumber]) {
-    const matching = page.getByText(value, { exact: true })
+  for (const value of people.flatMap((candidate) => [candidate.nameAr, candidate.jobNumber])) {
+    const matching = page.getByText(value, { exact: false })
     for (let index = 0; index < await matching.count(); index += 1) {
       await matching.nth(index).evaluate((element) => {
         const node = element as HTMLElement

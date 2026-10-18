@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpa_gold05_imp", "periodStatus" : "open", "run" : {"sequence" : 2, "kind" : "payment", "status" : "frozen", "frozen" : true}, "slips" : {"total" : 14, "held" : 0, "computed" : 14}, "openPaidLeaveConflicts" : 0, "existingSettlements" : 0}

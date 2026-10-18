@@ -1,0 +1,1 @@
+{"alias" : "D02", "contract" : {"payRate" : "840.0000", "payRateKind" : "monthly", "attendanceType" : "شهري"}, "rosterSeconds" : 28800, "attendance" : 1, "unpaidType" : {"kind" : "unpaid", "zeroTierCount" : 1}, "activeLeaveCount" : 0}

@@ -1,0 +1,33 @@
+{
+  "case": 3,
+  "alias": "D13",
+  "derived": true,
+  "oldPaymentRun": {
+    "sequence": 1,
+    "status": "completed",
+    "inputChanged": true,
+    "correctionEvents": 1
+  },
+  "freeze": {
+    "runId": "01M57MCRZAJHWSKYJAHY092QCZ",
+    "reason": "DERIVED G-93: verify the old payment run cannot freeze after approved-leave correction.",
+    "status": "refused",
+    "httpStatus": 409,
+    "refusalReason": "payroll_run_stale_leave_correction",
+    "messageAr": "صُحّحت إجازة معتمدة بعد آخر احتساب. افتح شاشة «تشغيل الرواتب» وأعد احتساب الرواتب قبل المتابعة.",
+    "response": {
+      "code": "ValidationFailed",
+      "message_ar": "صُحّحت إجازة معتمدة بعد آخر احتساب. افتح شاشة «تشغيل الرواتب» وأعد احتساب الرواتب قبل المتابعة.",
+      "message_en": "an approved leave was corrected after this payroll calculation; recompute payroll before proceeding",
+      "details": {
+        "reason": "payroll_run_stale_leave_correction",
+        "run_id": "01M57MCRZAJHWSKYJAHY092QCZ",
+        "input_change_at": "2026-10-18T14:00:29.943Z"
+      },
+      "trace_id": "01M57N6DNBWS74CX3KG4HBXMV9"
+    }
+  },
+  "trace": "traces/case3-stale-run-freeze.zip",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332213021-case3-stale-payment-run-target.txt",
+  "verdict": "PASS"
+}

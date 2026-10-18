@@ -1,0 +1,12 @@
+ alias | kind | as_of | opening_days | accrued | taken | adjusted | available 
+-------+------+-------+--------------+---------+-------+----------+-----------
+(0 rows)
+
+ alias | from_date | to_date | status | days 
+-------+-----------+---------+--------+------
+(0 rows)
+
+ alias | entry_date | payable_seconds | active 
+-------+------------+-----------------+--------
+(0 rows)
+

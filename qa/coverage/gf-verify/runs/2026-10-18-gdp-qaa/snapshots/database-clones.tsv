@@ -1,2 +1,6 @@
-tajwal_qa_gdpa_gold05	tajwal_qa_gold05_202605_snap_computed_r2	1299
-tajwal_qa_gdpa_gold05_after_setup	tajwal_qa_gdpa_gold05	1299
+database	source	migration	disposition
+tajwal_qa_gdpa_gold05	tajwal_qa_gold05_202605_snap_computed_r2	1299	abandoned after fixture ruling; do not use for G-93 verdicts
+tajwal_qa_gdpa_gold05_after_setup	tajwal_qa_gdpa_gold05	1299	abandoned computed-stage preflight snapshot
+tajwal_qa_gdpa_gold05_imp	tajwal_qa_gold05_202605_snap_imported	1299	main editable-stage G-93 world
+tajwal_qa_gdpa_gold05_imp_after_setup	tajwal_qa_gdpa_gold05_imp	1299	post-setup snapshot
+tajwal_qa_gdpa_gold05_imp_after_controls	tajwal_qa_gdpa_gold05_imp_after_setup	1299	rest-day, withdrawal, and rerun control world

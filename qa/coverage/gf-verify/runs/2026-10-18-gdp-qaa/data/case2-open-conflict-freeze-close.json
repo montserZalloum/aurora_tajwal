@@ -1,0 +1,49 @@
+{
+  "database": "tajwal_qa_gdpa_gold05_imp",
+  "actor": "QA-GOLD05-PAYROLL / scoped payroll accountant",
+  "conflictItems": [
+    {
+      "alias": "D13",
+      "date": "2026-05-03",
+      "status": "open",
+      "kind": "sick_leave_attendance_conflict"
+    },
+    {
+      "alias": "D13",
+      "date": "2026-05-04",
+      "status": "open",
+      "kind": "sick_leave_attendance_conflict"
+    }
+  ],
+  "targetRun": {
+    "sequence": 1,
+    "versionKind": "payment",
+    "status": "completed"
+  },
+  "freeze": {
+    "result": "refused",
+    "kind": "API_NON_2XX",
+    "status": 409,
+    "code": "SickLeaveAttendanceConflict",
+    "reason": "",
+    "arabicConflictGuidance": true,
+    "arabicMessage": "لا يمكن تجميد نسخة ما زالت تتضمن تعارض الحضور مع الإجازة «إجازة سنوية». إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب، ثم أعد تشغيل الرواتب. أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ)."
+  },
+  "close": {
+    "result": "disabled-by-readiness",
+    "status": "مفتوح",
+    "blockerCount": 0,
+    "conflictVisible": false,
+    "approvalBlockerCount": 0,
+    "proposeEnabled": false,
+    "approveEnabled": false,
+    "workflowRequiresFrozenRun": false,
+    "workflowRequiresSettlement": true
+  },
+  "trace": "traces/case2-open-conflict-freeze-close.zip",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792331494125-case2-open-conflict-before-freeze-close.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792331494149-case2-payment-run-freeze-target.txt"
+  ],
+  "classification": null
+}

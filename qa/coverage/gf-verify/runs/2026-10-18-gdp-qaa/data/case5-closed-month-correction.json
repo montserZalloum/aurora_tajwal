@@ -1,0 +1,31 @@
+{
+  "case": 5,
+  "alias": "D06",
+  "derived": true,
+  "period": "2026-05",
+  "requestType": "sick",
+  "periodStatusBefore": "closed",
+  "attempt": {
+    "result": "refused",
+    "kind": "API_NON_2XX",
+    "httpStatus": 409,
+    "errorName": "ProductError",
+    "message": "The POST request returned HTTP 409."
+  },
+  "requestAndAttendanceUnchanged": true,
+  "after": {
+    "database": "tajwal_qa_gdpa_gold05_imp",
+    "periodStatus": "closed",
+    "approvedRequestCount": 1,
+    "openCorrections": 0,
+    "attendanceRows": 1
+  },
+  "screenshot": "screenshots/case5-closed-month-correction-attempt.png",
+  "trace": "traces/case5-closed-period-correction.zip",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333270208-case5-closed-correction-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333273143-case5-closed-correction-after.txt"
+  ],
+  "verdict": "PASS",
+  "classification": null
+}

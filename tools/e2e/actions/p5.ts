@@ -381,7 +381,13 @@ export async function proposeLeaveCorrection(page: ActionPage, input: {
     }
     await dialog.getByTestId('p5-correction-reason').selectOption({ label: input.reason })
     await dialog.getByTestId('p5-correction-note').fill(input.note)
-    const result = await clickAndWaitForApi(dialog.getByTestId('p5-correction-submit'), {
+    // The Modal renders its footer beside the content node carrying
+    // `dialog-p5-leave-correction`, so the submit control is a sibling of
+    // `dialog`, not its descendant. Keep the stable test id first and a
+    // visible Arabic label fallback for environments that omit test ids.
+    const submit = page.getByTestId('p5-correction-submit')
+      .or(page.getByRole('button', { name: 'إرسال طلب التصحيح للمراجعة', exact: true })).first()
+    const result = await clickAndWaitForApi(submit, {
       page,
       method: 'POST',
       urlPattern: new RegExp(`/api/leave-requests/${input.requestId}/corrections(?:\\?|$)`),
@@ -454,7 +460,11 @@ export async function readLeaveHistory(page: ActionPage, input: { person: string
       await asOfInput(page).fill(input.asOf)
       await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
     }
-    const requestRows = await page.getByTestId('p5-request-row').evaluateAll(function (items) {
+    const preferredRows = page.getByTestId('p5-request-row')
+    const requestRowsLocator = await preferredRows.count()
+      ? preferredRows
+      : page.locator('main table').first().locator('tbody tr')
+    const requestRows = await requestRowsLocator.evaluateAll(function (items) {
       return Array.from(items, (item) => {
         const cells = item.querySelectorAll('td')
         const rawStatus = cells[5]?.textContent?.replace(/\s+/g, ' ').trim() ?? ''

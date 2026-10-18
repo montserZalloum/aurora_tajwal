@@ -1,0 +1,77 @@
+{
+  "case": 2,
+  "alias": "D13",
+  "derived": true,
+  "leaveType": "إجازة سنوية",
+  "attendancePath": "T-1 manual entry; no device-scoped badge mapping was available for T-5.",
+  "fixtureBeforeApproval": {
+    "dates": [
+      { "date": "2026-05-03", "rosterSeconds": 43200, "attendanceRows": 0, "activeLeaveRows": 0 },
+      { "date": "2026-05-04", "rosterSeconds": 43200, "attendanceRows": 0, "activeLeaveRows": 0 },
+      { "date": "2026-05-05", "rosterSeconds": 43200, "attendanceRows": 0, "activeLeaveRows": 0 },
+      { "date": "2026-05-06", "rosterSeconds": 43200, "attendanceRows": 0, "activeLeaveRows": 0 },
+      { "date": "2026-05-07", "rosterSeconds": 43200, "attendanceRows": 0, "activeLeaveRows": 0 }
+    ],
+    "annualBalance": { "opening": "0.00", "accrued": "5.83", "taken": "0.00", "adjusted": "0.00", "available": "5.83" },
+    "sqlEvidence": "sql/1792329826931-case2-clean-annual-days-before-request.txt",
+    "candidateBalanceEvidence": "sql/1792329277591-case2-annual-candidate-balance-and-policy.txt"
+  },
+  "request": {
+    "status": 201,
+    "reusedExisting": false,
+    "approvalStatus": 200,
+    "alreadyApproved": false,
+    "finalStatus": "approved",
+    "from": "2026-05-03",
+    "to": "2026-05-07",
+    "balanceAfterApproval": { "opening": "0.00", "accrued": "5.83", "taken": "5.00", "adjusted": "0.00", "available": "0.83" }
+  },
+  "lateAttendance": [
+    { "date": "2026-05-03", "status": 201, "reusedExisting": false, "recordKept": true, "hours": 12, "initiallyEmpty": true, "initiallyEditable": true },
+    { "date": "2026-05-04", "status": 201, "reusedExisting": false, "recordKept": true, "hours": 12, "initiallyEmpty": true, "initiallyEditable": true }
+  ],
+  "conflicts": {
+    "firstRead": { "itemCount": 2, "dates": ["2026-05-03", "2026-05-04"] },
+    "afterSameRecordRerun": { "itemCount": 2, "dates": ["2026-05-03", "2026-05-04"] },
+    "guidance": { "r8": true, "approvedLeaveCorrection": true, "manualResolveCount": 0 },
+    "sqlReadback": {
+      "attendanceRows": 2,
+      "attendanceDistinctDates": 2,
+      "conflictRows": 2,
+      "openConflicts": ["2026-05-03", "2026-05-04"]
+    }
+  },
+  "payroll": { "sequence": 1, "heldPeople": 1, "d13Status": "held", "d13Amount": "0.0000", "otherPeopleComputed": 13 },
+  "sameRecordRerun": {
+    "mainWorldAttempt": { "resultClass": "harness", "error": "No PUT API response matched the configured URL pattern; the action did not complete." },
+    "separateControlClone": "data/case6-t1-same-record-rerun.json"
+  },
+  "freeze": { "status": 409, "result": "refused", "arabicConflictGuidance": true },
+  "closeReadiness": {
+    "result": "disabled-by-readiness",
+    "status": "مفتوح",
+    "blockerCount": 0,
+    "conflictSpecificRefusal": false,
+    "proposeEnabled": false,
+    "approveEnabled": false,
+    "gatingPrerequisite": "P-11 requires settlement; settlement was unavailable before the conflict could be frozen."
+  },
+  "screenshots": [
+    "screenshots/case2-candidate-balance-preflight.png",
+    "screenshots/case2-annual-approved.png",
+    "screenshots/case2-late-attendance-t1.png",
+    "screenshots/case2-t7-annual-conflicts.png",
+    "screenshots/case2-annual-after-conflict.png"
+  ],
+  "sqlEvidence": [
+    "sql/1792329826931-case2-clean-annual-days-before-request.txt",
+    "sql/1792329868756-case2-annual-late-attendance-and-conflicts.txt"
+  ],
+  "traces": [
+    "traces/case2-annual-leave-first-hr.zip",
+    "traces/case2-annual-leave-first-attendance.zip",
+    "traces/case2-annual-leave-first-payroll.zip",
+    "traces/case2-open-conflict-freeze-close.zip"
+  ],
+  "verdict": "PASS_WITH_CLOSE_SUBCHECK_GATED"
+}

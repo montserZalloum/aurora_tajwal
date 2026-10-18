@@ -1,0 +1,44 @@
+{
+  "setup": "case5",
+  "derived": true,
+  "screen": "A-7",
+  "actor": "HR-1 with current legal-entity scope",
+  "type": {
+    "name": "إجازة بدون راتب — DERIVED G-93",
+    "kind": "unpaid",
+    "annualEntitlement": "0.00",
+    "accrualRule": "none",
+    "tiers": [
+      {
+        "from": 1,
+        "to": null,
+        "percentage": "0.00",
+        "evidenceRequired": true
+      },
+      {
+        "from": 1,
+        "to": null,
+        "percentage": "0.00",
+        "evidenceRequired": false
+      },
+      {
+        "from": 1,
+        "to": null,
+        "percentage": "0.00",
+        "evidenceRequired": false
+      }
+    ]
+  },
+  "setupNote": "Repeated A-7 tier saves during setup left duplicate 0% rows; every row pays 0%, and the first retained row requires supporting evidence.",
+  "createdStatus": "previous A-7 UI submit persisted; verify current UI list",
+  "creationActionKind": null,
+  "uiReadbackCount": 3,
+  "screenshot": "screenshots/case5-unpaid-type-created-a7.png",
+  "trace": "traces/case5-unpaid-type-setup.zip",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332605562-case5-unpaid-type-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332608026-case5-unpaid-type-after.txt"
+  ],
+  "verdict": "PASS",
+  "classification": null
+}

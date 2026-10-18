@@ -1,0 +1,226 @@
+{
+  "database": "tajwal_qa_gdpa_gold05_imp",
+  "period": "2026-05",
+  "scope": {
+    "client": {
+      "id": "01M4XVR91ZCVKBEB8SEWY44PFR",
+      "nameAr": "شركة المثلث الذهبي",
+      "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+    },
+    "site": {
+      "id": "01M4XVR9X3J7S50QV152XD7T65",
+      "nameAr": "موقع المثلث الذهبي — غير مسمى",
+      "profileId": "01M4XW1N8YJA96PD1Q4PPYY60K",
+      "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+    },
+    "department": {
+      "id": "01M4XVRAWMNHY9SFP870TVN9T1",
+      "nameAr": "عام",
+      "openedOn": "2026-05-01",
+      "createdBy": "e51d1bddc5f511ad5b96fae0c3"
+    }
+  },
+  "sqlState": {
+    "database": "tajwal_qa_gdpa_gold05_imp",
+    "client": "شركة المثلث الذهبي",
+    "site": "موقع المثلث الذهبي — غير مسمى",
+    "department": "عام",
+    "periodId": null,
+    "periodStatus": null,
+    "persons": 14,
+    "contracts": 14,
+    "attendanceRecords": 283,
+    "dailySheets": 31,
+    "completedApprovalInstances": 31,
+    "payrollRuns": 0,
+    "payslips": 0,
+    "taxBrackets": 6,
+    "ssWageBounds": 1,
+    "hireDates": [
+      {
+        "jobNumber": "90000",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90001",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90002",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90003",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90004",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90005",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90006",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90007",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90008",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90009",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90010",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90011",
+        "hireDate": "2026-01-01"
+      },
+      {
+        "jobNumber": "90012",
+        "hireDate": "2026-05-01"
+      },
+      {
+        "jobNumber": "90013",
+        "hireDate": "2026-05-01"
+      }
+    ],
+    "openingBatch": {
+      "id": "01M4XW3MCEAZJDDP4R9HNYMZEQ",
+      "status": "posted",
+      "asOf": "2026-05-01"
+    },
+    "openingPlans": 32,
+    "advanceCount": 0,
+    "advancePlans": 0,
+    "mayAdvanceInstallments": 0,
+    "mayAdvanceRecovery": "0"
+  },
+  "ui": {
+    "actor": "QA-GOLD05-PAYROLL / scoped payroll accountant",
+    "selected": {
+      "month": "2026-05",
+      "scope": "01M4XVRAWMNHY9SFP870TVN9T1",
+      "value": "01M4XVRAWMNHY9SFP870TVN9T1|2026-05"
+    },
+    "startEnabled": true,
+    "blockers": [],
+    "mainText": "بانتظار التشغيل اختر نوع الإصدار («تدقيق» عادةً) ثم اضغط «احتساب الرواتب» — التشغيل ينتج نسخة قابلة للتدقيق (§5.5.9) ويُقرأ تقدّمه بالاستقصاء حتى ينتهي. تشغيلات الرواتب §5.5.9 التسلسل النسخة الحالة بدأ في لا توجد تشغيلات محسوب عن 0 تشغيل دليل فئات الحجب — لماذا يُحجب لا يُقدَّر الفئة القاعدة لماذا يُحجب لا يُقدَّر صافي سالب BR-9e · INV-12 استقطاع مستحَق قانوناً يتجاوز مستحقات الشهر — تُحجب الكشوف وتُفتح دورة قرار (ترحيل / تحمّل صاحب العمل / إيقاف موثَّق)، ولا يُحتسَب بالسالب أبداً. خرق استمرارية BR-21 ساعات اليوم لا تُجمَع إلى إجمالي اليوم — رابط تصنيف مفقود بين البصمة والتوزيع؛ صار حاجباً صلباً بعد أن أخفى 1,185 د.أ عند JPMC. قاعدة مفقودة §4.6 مسمى أو موقع أو نوع دوام بلا قالب احتساب نشِط — التشغيل لا يخترع قيمة صفرية بديلاً. قاعدة ملتبسة §4.6 أكثر من قاعدة تنطبق على الفئة نفسها بأولوية متساوية — يُحجب حتى يُحسم الاختيار، ويُعاد التشغيل بنسخة قواعد جديدة. شرائح الضريبة مفقودة §2.10 · FR-PAY-4 لا مجموعة شرائح ضريبة فعّالة لهذه الفترة — لا يُدفع أي مبلغ بلا ضريبة افتراضاً، ويُحجب بند الضريبة حتى تُضاف الشرائح. الروستر يتجاوز اليوم الاسمي §2.5 · BR-6a ساعات الروستر أكبر من اليوم الاسمي × أيام التوظيف — نموذج «شهري» خاطئ لهذا العقد، ويُحجب بدل أن يُقدَّر. حجز ضمان معلّق §2.9 · INV-20 الفترة المحاسبية للعقد الهدف لم تُشغَّل بعد، فخرج الاشتراك بحالة حجز لا كبند مُرحَّل — يُحجب حتى تُشغَّل الفترة الهدف. انعكاس المقام INV-16 مقام العلاوة أعلى من المقام الأساسي — انعكاس في المعاملات يُحجب عند التشغيل بدل أن يُنتج مبلغاً مضلِّلاً. وعاء ضمان مفقود BR-9d شخص مشمول بالضمان بلا وعاء مسجَّل أو بلا حدّ أجور فعّال للشهر — لا اشتراك بلا وعاء، ويُحجب حتى يكتمل الإعداد. تجاوز لم يعد ينطبق §2.18 · INV-10 التجاوز المعتمد لا يجد سطر راتب مطابقاً في التشغيل الجديد — تُحجب كشوف الشخص حتى يُراجع القرار. تعليق موثّق قرار الصافي السالب أُوقف صرف هذا الشهر بقرار موثّق؛ المبلغ باقٍ للمراجعة حتى تحويله إلى ترحيل أو تحمّله من الشركة. تعارض بين الحضور المعتمد وبصمة الجهاز PD-673 R7 · L-1 وصلت بصمة جهاز تغطّي وقت حضور اعتمده المشرف. الكشف موقوف لهذا الموظف وحده حتى يُحسم التعارض في T-6؛ حضور اليوم المعتمد لم يتغيّر ولم تُزد الساعات. حضور يتداخل مع إجازة معتمدة G-93 · PD-698 لا يُحتسب الأساسي ولا أجر الإجازة لهذا الشخص حتى يُصحّح الحضور المسجّل. مقام المطلوب صفر لعقد الشفتات BR-3 لا يعرّف BR-3 مبلغاً لعقد شهري لا يحتوي جزءه من الفترة على ثوانٍ مطلوبة. راجع أيام العقد والروستر، ثم اطلب قرار قاعدة الدفع قبل إعادة التشغيل. تعذّر احتساب نموذج أجر العقد نموذج الأجر · مراجعة مطلوبة تعذّر تقييم أجر هذا العقد؛ راجع بيانات العقد وقاعدة الأجر للشخص المذكور ومعرّف العقد أدناه، ثم صحّح السبب وأعد التشغيل. يُقرأ تقدّم التشغيل بالاستقصاء من GET /payroll/runs/{id} حتى حالة نهائية (PD-292) — لا يوجد SSE في التطبيق."
+  },
+  "readinessInputs": {
+    "tax": {
+      "label": "G-28 WORKAROUND — repository Jordan-2026 income-tax values applied to the Tajwal default employing entity for Golden; values remain unconfirmed customer statutory data.",
+      "database": "tajwal_qa_gold05_202605",
+      "effectiveMayBracketCount": 6
+    },
+    "p8": {
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "ceiling": "3733.0000",
+      "floor": null,
+      "employee_rate": "0.075000",
+      "employer_rate": "0.142500",
+      "source": "P-8 manual",
+      "confirmed": false
+    },
+    "hireDates": [
+      {
+        "alias": "D01",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D02",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D03",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D04",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D05",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D06",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D07",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D08",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D09",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D10",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D11",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      },
+      {
+        "alias": "D12",
+        "requested": "2026-01-01",
+        "after": "2026-01-01",
+        "saved": true
+      }
+    ],
+    "advances": {
+      "openingBatch": {
+        "id": "01M4XW3MCEAZJDDP4R9HNYMZEQ",
+        "status": "posted",
+        "asOf": "2026-05-01",
+        "source": "customer"
+      },
+      "openingPlanCount": 20,
+      "advancePlansInE9": [],
+      "advanceCount": 0,
+      "postedAdvancePlans": 0,
+      "mayAdvanceInstallments": 0,
+      "mayAdvanceRecovery": "0"
+    }
+  },
+  "source": "One May P-2 readiness UI read by scoped payroll plus one aggregate SQL readback for tax, P-8, hire dates, sheets and advances.",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792331265966-stage2-gold05-p2-readiness-sql.txt"
+}

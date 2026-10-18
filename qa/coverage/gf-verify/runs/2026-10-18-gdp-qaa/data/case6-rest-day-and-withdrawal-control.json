@@ -1,0 +1,126 @@
+{
+  "case": 6,
+  "alias": "D13",
+  "derived": true,
+  "controlDatabase": "tajwal_qa_gdpa_gold05_imp_after_controls",
+  "annualRange": {
+    "from": "2026-05-07",
+    "to": "2026-05-09",
+    "workdayRestWorkday": [
+      {
+        "date": "2026-05-07",
+        "rosterSeconds": 43200
+      },
+      {
+        "date": "2026-05-08",
+        "rosterSeconds": 0
+      },
+      {
+        "date": "2026-05-09",
+        "rosterSeconds": 43200
+      }
+    ],
+    "approvedStatus": "approved",
+    "requestStatus": 200,
+    "balanceBefore": [
+      {
+        "leaveType": "إجازة سنوية",
+        "asOf": "18/10/2026",
+        "contractYearAnchor": "01/05/2026",
+        "opening": "0.00",
+        "accrued": "5.83",
+        "taken": "0.00",
+        "adjusted": "0.00",
+        "available": "5.83",
+        "source": "تراكم"
+      }
+    ]
+  },
+  "lateAttendance": [
+    {
+      "date": "2026-05-07",
+      "status": 201,
+      "recordKept": true,
+      "cellText": "12",
+      "rosterSeconds": null
+    },
+    {
+      "date": "2026-05-08",
+      "status": 201,
+      "recordKept": true,
+      "cellText": "0",
+      "rosterSeconds": null
+    }
+  ],
+  "t7": {
+    "count": 1,
+    "dates": [
+      "2026-05-07"
+    ]
+  },
+  "correctionPreview": {
+    "attendedDates": [
+      "2026-05-07"
+    ],
+    "nonWorkingDates": [
+      "2026-05-08"
+    ]
+  },
+  "withdrawal": {
+    "httpStatus": 200,
+    "decision": "withdrawn",
+    "finalStatus": "withdrawn",
+    "originalRequestStatus": "approved",
+    "openCorrections": 0
+  },
+  "final": {
+    "alias": "D13",
+    "attendance": [
+      {
+        "date": "2026-05-07",
+        "deviceSeconds": 43200,
+        "payableSeconds": 43200,
+        "voided": false
+      },
+      {
+        "date": "2026-05-08",
+        "deviceSeconds": 43200,
+        "payableSeconds": 0,
+        "voided": false
+      }
+    ],
+    "conflicts": [
+      {
+        "date": "2026-05-07",
+        "kind": "sick_leave_attendance_conflict",
+        "status": "open"
+      }
+    ],
+    "conflictRows": 1,
+    "correction": {
+      "status": "withdrawn",
+      "kind": "replace"
+    },
+    "openCorrections": 0,
+    "originalRequestStatus": "approved",
+    "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333693790-case6-rest-day-and-correction-withdrawal-readbac.txt"
+  },
+  "screenshots": [
+    "screenshots/case6-annual-balance-before.png",
+    "screenshots/case6-annual-range-approved.png",
+    "screenshots/case6-workday-and-rest-day-attendance.png",
+    "screenshots/case6-t7-workday-only-conflict.png",
+    "screenshots/case6-pending-correction-preview.png",
+    "screenshots/case6-own-correction-withdrawn.png"
+  ],
+  "traces": {
+    "hr": "traces/case6-hr-correction-withdrawal.zip",
+    "attendance": "traces/case6-attendance-rest-day.zip"
+  },
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333673716-case6-rest-and-workday-clean-fixture.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333693790-case6-rest-day-and-correction-withdrawal-readbac.txt"
+  ],
+  "verdict": "PASS",
+  "classification": null
+}

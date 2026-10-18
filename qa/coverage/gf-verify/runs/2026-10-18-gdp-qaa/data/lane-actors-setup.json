@@ -1,0 +1,21 @@
+{
+  "setup": "DERIVED A-13 invitations, role grants, legal-entity scopes, accepted invitations, and owning-screen visibility checks",
+  "actors": [
+    {
+      "alias": "HR-1",
+      "role": "الموارد البشرية",
+      "distinctFromSeededAlias": true
+    },
+    {
+      "alias": "PAYROLL-1",
+      "role": "محاسب رواتب",
+      "distinctFromSeededAlias": true
+    }
+  ],
+  "hr2": "HR-2 retained from separate A-13 setup",
+  "passwords": "one-time private values; not stored in run evidence",
+  "visibility": {
+    "hr1P5RequestRows": 1,
+    "payrollP2Runs": 0
+  }
+}

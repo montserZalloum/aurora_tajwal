@@ -1,0 +1,10 @@
+login\tstatus
+QA-GOLD05-HR2\tinvited
+(1 row)
+code\tvalid_from\tvalid_to
+hr\t2020-01-01\t
+(1 row)
+scope_kind\tvalid_from\tvalid_to
+legal_entity\t2020-01-01\t
+(1 row)
+

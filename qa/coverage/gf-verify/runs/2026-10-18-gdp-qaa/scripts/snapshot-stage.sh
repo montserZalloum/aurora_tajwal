@@ -3,11 +3,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUN_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
-SOURCE_DB='tajwal_qa_gdpa_gold05'
+SOURCE_DB='tajwal_qa_gdpa_gold05_imp'
 STAGE_DB="${1:-}"
 MAINTENANCE_URL='postgres://tajwal:tajwal@localhost:5433/postgres'
 case "$STAGE_DB" in
-  tajwal_qa_gdpa_gold05_after_setup|tajwal_qa_gdpa_gold05_after_annual_late|tajwal_qa_gdpa_gold05_after_correction|tajwal_qa_gdpa_gold05_after_sick_r8_freeze) ;;
+  tajwal_qa_gdpa_gold05_imp_after_setup|tajwal_qa_gdpa_gold05_imp_after_g93|tajwal_qa_gdpa_gold05_imp_after_sheets|tajwal_qa_gdpa_gold05_imp_after_audit|tajwal_qa_gdpa_gold05_imp_after_closed) ;;
   *) echo 'GDP QA snapshot refused: target stage is not allowlisted.' >&2; exit 1 ;;
 esac
 [[ -z "$(lsof -nP -t -iTCP:3761 -sTCP:LISTEN 2>/dev/null || true)" ]] || { echo 'Stop the lane API before snapshotting its database.' >&2; exit 1; }

@@ -1,0 +1,59 @@
+{
+  "database": "tajwal_qa_gdpa_gold05_imp",
+  "date": "2026-05-30",
+  "ready": false,
+  "blockers": [
+    {
+      "alias": "D06",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    },
+    {
+      "alias": "D12",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    },
+    {
+      "alias": "D11",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    },
+    {
+      "alias": "D09",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    },
+    {
+      "alias": "D13",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    },
+    {
+      "alias": "D08",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    },
+    {
+      "alias": "D05",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    },
+    {
+      "alias": "D07",
+      "kind": "out_of_roster_not_accepted",
+      "date": "2026-05-30",
+      "hasResolutionRoute": true
+    }
+  ],
+  "signControlPresent": true,
+  "signDisabled": true,
+  "sqlEvidence": null,
+  "evidence": "screenshots/stage2-t2-may30-readiness-discovery.png"
+}

@@ -1,0 +1,40 @@
+{
+  "hr1Balance": [
+    {
+      "leaveType": "إجازة سنوية",
+      "opening": "8.91",
+      "accrued": "0.00",
+      "taken": "0.00",
+      "adjusted": "0.00",
+      "available": "8.91"
+    },
+    {
+      "leaveType": "إجازة مرضية",
+      "opening": "12.00",
+      "accrued": "0.00",
+      "taken": "0.00",
+      "adjusted": "0.00",
+      "available": "12.00"
+    }
+  ],
+  "hr2Visible": [
+    {
+      "leaveType": "إجازة سنوية",
+      "dateRange": "02/05/202602/05/2026",
+      "status": "approved"
+    }
+  ],
+  "noCorrectionVisible": {
+    "p5Readable": true,
+    "rowCount": 1
+  },
+  "payrollRuns": {
+    "count": 0,
+    "statuses": []
+  },
+  "attendanceGrid": {
+    "gridVisible": true,
+    "cellHasAttendance": true
+  },
+  "closeApproverDistinct": true
+}

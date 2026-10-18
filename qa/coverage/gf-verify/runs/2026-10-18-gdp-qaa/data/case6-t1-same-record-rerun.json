@@ -1,0 +1,37 @@
+{
+  "case": 6,
+  "alias": "D13",
+  "derived": true,
+  "database": "tajwal_qa_gdpa_gold05_imp_after_controls",
+  "rerun": {
+    "status": 200,
+    "cellText": "12",
+    "expectedUpdatedHours": "12h 1m; same record key retained in T-1 action"
+  },
+  "t7After": {
+    "itemCount": 1,
+    "dates": [
+      "2026-05-07"
+    ]
+  },
+  "before": {
+    "attendanceRows": 1,
+    "payableSeconds": 43200,
+    "openConflictRows": 1
+  },
+  "after": {
+    "database": "tajwal_qa_gdpa_gold05_imp_after_controls",
+    "attendanceRows": 1,
+    "payableSeconds": 43260,
+    "conflictRows": 1,
+    "openConflictRows": 1
+  },
+  "screenshot": "screenshots/case6-t1-same-record-rerun.png",
+  "trace": "traces/case6-t1-same-record-rerun.zip",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333948622-case6-t1-rerun-before.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792333953151-case6-t1-rerun-after.txt"
+  ],
+  "verdict": "PASS",
+  "classification": null
+}

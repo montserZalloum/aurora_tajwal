@@ -4,11 +4,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RUN_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 WORKTREE="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
-TARGET_DB="${1:-tajwal_qa_gdpa_gold05}"
-SOURCE_DB='tajwal_qa_gold05_202605_snap_computed_r2'
+TARGET_DB="${1:-tajwal_qa_gdpa_gold05_imp}"
+SOURCE_DB='tajwal_qa_gold05_202605_snap_imported'
 MAINTENANCE_URL='postgres://tajwal:tajwal@localhost:5433/postgres'
 case "$TARGET_DB" in
-  tajwal_qa_gdpa_gold05) ;;
+  tajwal_qa_gdpa_gold05_imp) ;;
   *) echo 'GDP QA lane A bootstrap refused: target database is not the assigned clone.' >&2; exit 1 ;;
 esac
 . "$SCRIPT_DIR/qa-env.sh" "$TARGET_DB"
@@ -17,7 +17,7 @@ mkdir -p "$RUN_DIR/logs" "$RUN_DIR/sql" "$RUN_DIR/snapshots"
 exists="$(rtk psql "$MAINTENANCE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_database WHERE datname='${TARGET_DB}'" | tr -d '\r\n')"
 [[ "$exists" == 0 ]] || { echo 'The assigned QA clone already exists; refusing to alter it.' >&2; exit 1; }
 source_exists="$(rtk psql "$MAINTENANCE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_database WHERE datname='${SOURCE_DB}'" | tr -d '\r\n')"
-[[ "$source_exists" == 1 ]] || { echo 'The assigned Golden May snapshot is missing.' >&2; exit 1; }
+[[ "$source_exists" == 1 ]] || { echo 'The assigned imported Golden May snapshot is missing.' >&2; exit 1; }
 source_connections="$(rtk psql "$MAINTENANCE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_stat_activity WHERE datname='${SOURCE_DB}' AND pid<>pg_backend_pid()" | tr -d '\r\n')"
 [[ "$source_connections" == 0 ]] || { echo 'Golden May snapshot has active connections; clone was not created.' >&2; exit 1; }
 rtk psql "$MAINTENANCE_URL" -X -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE ${TARGET_DB} TEMPLATE ${SOURCE_DB}"

@@ -1,0 +1,1574 @@
+{
+  "database": "tajwal_qa_gdpa_gold05_imp",
+  "actors": [
+    "QA-GOLD05-SUPERVISOR",
+    "QA-GOLD05-DEPARTMENT-HEAD",
+    "QA-GOLD05-HR",
+    "QA-GOLD05-CLIENT"
+  ],
+  "ownership": "Scoped QA-GOLD05 supervisor → department head → HR → external client representative; no super-admin station.",
+  "totalSheets": 31,
+  "eligible": 31,
+  "blockedByReadiness": 0,
+  "actionsIssued": 124,
+  "failure": null,
+  "mismatches": [],
+  "outcomes": [
+    {
+      "date": "2026-05-01",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-02",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-03",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-04",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-05",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-06",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-07",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-08",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-09",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-10",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-11",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-12",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-13",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-14",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-15",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-16",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-17",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-18",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-19",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-20",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-21",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-22",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-23",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-24",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-25",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-26",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-27",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-28",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-29",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-30",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    },
+    {
+      "date": "2026-05-31",
+      "site": "موقع المثلث الذهبي — غير مسمى",
+      "department": "عام",
+      "supervisor": {
+        "httpStatus": 200,
+        "subjectStatus": null,
+        "currentStationId": null
+      },
+      "departmentHead": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8VKJ4AKC3YM4DB6S5"
+      },
+      "hr": {
+        "httpStatus": 200,
+        "subjectStatus": "at_station",
+        "currentStationId": "01M4XVRZQ8HB8QPES278DTJ084"
+      },
+      "client": {
+        "httpStatus": 200,
+        "subjectStatus": "completed",
+        "currentStationId": null
+      },
+      "result": "APPROVED"
+    }
+  ],
+  "finalStates": [
+    {
+      "date": "2026-05-01",
+      "id": "01M57KT14Q6WRSMPN4S042FB0Q",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-02",
+      "id": "01M57KT37DVGQ7EYQ8DY74AZ6V",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-03",
+      "id": "01M57KT4GH8CSRE0HFY7E2JANQ",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-04",
+      "id": "01M57KT5SEKT385EFC3ABWJXYN",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-05",
+      "id": "01M57KT72BDVTZTGWJB6WPYFY2",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-06",
+      "id": "01M57KT8B9PPBCJ6V6EBWM6DYN",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-07",
+      "id": "01M57KT9MSRDBRPYBDHKH4M1E5",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-08",
+      "id": "01M57KTAY5BSHG9KBCCC0SNAEV",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-09",
+      "id": "01M57KTC7KAXA2XQ6ZE9RK4KCA",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-10",
+      "id": "01M57KTDFVZDNFSHC2TJ7H2M64",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-11",
+      "id": "01M57KTER5K3N8MK9XJRBMPDWP",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-12",
+      "id": "01M57KTG1JD9A0E63AQDHJBNCW",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-13",
+      "id": "01M57KTH9ZMXRQSG21GQYFBFCH",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-14",
+      "id": "01M57KTJK1VPTYVRM0DMDWF7DY",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-15",
+      "id": "01M57KPQG4N21KJTWGESZT7GRN",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-16",
+      "id": "01M57KTN56N3D3SWEDTTVKRTQC",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-17",
+      "id": "01M57KTPEEFFRZGGRWD4DR899M",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-18",
+      "id": "01M57KTQQ1N52Z54G0RF074Q9J",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-19",
+      "id": "01M57KTRZG5ZY6YVMGQ06FMXJH",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-20",
+      "id": "01M57KTT88CA3PQWNBGRCEVKZE",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-21",
+      "id": "01M57KTVGZQ6VYXYN7Z10B27P8",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-22",
+      "id": "01M57KPSAEQG886FYAJFP7EM9J",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-23",
+      "id": "01M57KTY3EZWC8GKJBXDTT3VG0",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-24",
+      "id": "01M57KTZD1NP53T673MSBDT4V2",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-25",
+      "id": "01M57KQ736766ADH5H9CMBMKHS",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-26",
+      "id": "01M57KQ809F5H9M1Q4PHQS61NM",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-27",
+      "id": "01M57KQ8WN9CC7ZRCNN9YZ5R7K",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-28",
+      "id": "01M57KQ9TW9JB4RVFHWYKQDV9V",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-29",
+      "id": "01M57KPW2090WGSN8D469Q5GX4",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-30",
+      "id": "01M57KGP3EJQEVD9B7GS83SA11",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    },
+    {
+      "date": "2026-05-31",
+      "id": "01M57KV8D2CKR347KAQ9GHXXZ7",
+      "status": "supervisor_signed",
+      "instanceState": "completed",
+      "actions": [
+        {
+          "login": "QA-GOLD05-SUPERVISOR",
+          "decision": "submit"
+        },
+        {
+          "login": "QA-GOLD05-DEPARTMENT-HEAD",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-HR",
+          "decision": "approve"
+        },
+        {
+          "login": "QA-GOLD05-CLIENT",
+          "decision": "approve"
+        }
+      ]
+    }
+  ],
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792331055560-stage2-gold05-sheet-approval-preflight.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792331261925-stage2-gold05-sheet-chain-final-readback.txt"
+  ]
+}

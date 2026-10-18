@@ -1,0 +1,1 @@
+[{"date" : "2026-05-03", "status" : "open", "kind" : "sick_leave_attendance_conflict"}, {"date" : "2026-05-04", "status" : "open", "kind" : "sick_leave_attendance_conflict"}]

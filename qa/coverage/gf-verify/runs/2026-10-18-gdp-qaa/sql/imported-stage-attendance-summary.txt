@@ -1,0 +1,13 @@
+ source_flag | contract_scoped | non_voided | rows | positive_rows | first_date | last_date  
+-------------+-----------------+------------+------+---------------+------------+------------
+ آلي         | t               | f          |  278 |           228 | 2026-05-01 | 2026-05-31
+(1 row)
+
+         kind          |  status  | count 
+-----------------------+----------+-------
+ over_16h_person_day   | open     |    20
+ roster_mismatch       | open     |    21
+ roster_mismatch       | resolved |     7
+ unauthorised_overtime | open     |   109
+(4 rows)
+

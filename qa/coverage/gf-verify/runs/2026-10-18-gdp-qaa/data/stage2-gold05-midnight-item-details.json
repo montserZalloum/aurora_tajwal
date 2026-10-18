@@ -1,0 +1,595 @@
+{
+  "database": "tajwal_qa_gdpa_gold05_imp",
+  "actor": "U-140 / entity-scoped project manager",
+  "source": "T-2 readiness resolution links; each BR-5a item opened individually through the shared T-7 deep-link action.",
+  "items": [
+    {
+      "id": "01M57KQFNZJ425TVGBNV366VWH",
+      "kind": "midnight_ph_choice",
+      "alias": "D06",
+      "employeeNumber": "90005",
+      "day": "2026-05-30",
+      "href": "/attendance/queues?item=01M57KQFNZJ425TVGBNV366VWH&department=01M4XVRAWMNHY9SFP870TVN9T1&date=2026-05-30&contract=01M4XVWXPASP1N0JXZS4TXND46",
+      "detail": {
+        "id": "01M57KQFNZJ425TVGBNV366VWH",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "midnight_ph_choice",
+        "severity": "critical",
+        "subject_ref": {
+          "attendance_record_id": "01M4XXNX5HF3PVKRWGRB21MT11"
+        },
+        "subject": "ابو بكر علي كمال علي · 90005 · 2026-05 · عام",
+        "subject_key": "a545d6866ecddd58b476ef29f3cdc5be",
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 57600,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 57600
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 57600,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 57600
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computed_basic_first": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computedOvertimeFirst": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        },
+        "candidates": null,
+        "site_id": "01M4XVR9X3J7S50QV152XD7T65",
+        "site_name_ar": "موقع المثلث الذهبي — غير مسمى",
+        "department_id": "01M4XVRAWMNHY9SFP870TVN9T1",
+        "department_name_ar": "عام",
+        "person_id": "01M4XVSRSXPFKSQF56REHWPWV0",
+        "person_name_ar": "ابو بكر علي كمال علي",
+        "job_no": "90005",
+        "entry_date_label": null,
+        "import_batch_id": null,
+        "detected_at": "2026-10-18T13:37:57.896Z",
+        "aged_since": "2026-10-18T13:37:57.896Z",
+        "due_at": "2026-10-20T13:37:57.896Z",
+        "age": {
+          "seconds": 282
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4XW2P02GQDGN7MP8V4N5GA5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "defer_note": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-18T13:37:57.896Z",
+        "updated_at": "2026-10-18T13:37:57.896Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "candidate_chosen"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "اختيار منتصف الليل / العطلة\nBR-5a · PD-349\nالأولوية للعمل الإضافي\nمختار\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n0\nbasic_first\n0\nالافتراضي المطبَّق: overtime_first\nالسبب *\nتصحيح إداري\nتعديل بموجب اعتماد العميل\nخطأ إدخال — تصحيح\nعطل جهاز البصمة\nعمل خارج الموقع / مهمة خارجية\nلم تُسجَّل بصمة\nمغادرة مأذونة\nموافقة شفوية من مهندس القسم\nنسيان البصمة — إفادة المشرف\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين.\n\nاختيار منتصف الليل / العطلة\nابو بكر علي كمال علي · 90005 · 2026-05 · عام\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90005\nالاسم\nابو بكر علي كمال علي\nالموقع\nموقع المثلث الذهبي — غير مسمى\nالقسم\nعام\nالتاريخ\n18/10/2026\nالعمر\n0\nموعد الاستحقاق\n20/10/2026 16:37\nالأدلة\nمفتاح تقني: firstPass\n{\"buckets\":{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":57600}\nمفتاح تقني: first_pass\n{\"buckets\":{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":57600}\nمفتاح تقني: defaultSource\novertime_first\nمفتاح تقني: default_source\novertime_first\nمفتاح تقني: computedBasicFirst\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weightedHoursDelta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computed_basic_first\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weighted_hours_delta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computedOvertimeFirst\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: computed_overtime_first\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nGDP QA payroll\nGDP QA HR proposer\nGDP QA HR 2\nQA-GOLD05-CLIENT\nQA-GOLD05-DEPARTMENT-HEAD\nQA-GOLD05-HR\nQA-GOLD05-PAYROLL\nQA-GOLD05-SUPERVISOR\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nتأجيل مع سبب\nتصعيد"
+      },
+      "candidates": [
+        {
+          "source": "overtime_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للعمل الإضافي\nمختار\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0",
+          "checked": null
+        },
+        {
+          "source": "basic_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للأساسي\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0",
+          "checked": null
+        }
+      ],
+      "reasonOptions": [
+        {
+          "value": "a8739bb77614b42228645fc7ee",
+          "text": "تصحيح إداري"
+        },
+        {
+          "value": "9540f57fc25b5f5bca6b6a8373",
+          "text": "تعديل بموجب اعتماد العميل"
+        },
+        {
+          "value": "a1494787f147b17ca4ec5afafc",
+          "text": "خطأ إدخال — تصحيح"
+        },
+        {
+          "value": "14376b788909e99f311d6b4ed9",
+          "text": "عطل جهاز البصمة"
+        },
+        {
+          "value": "fff7397203fe112b9c4d0ae1a9",
+          "text": "عمل خارج الموقع / مهمة خارجية"
+        },
+        {
+          "value": "33c72d3b562fbb7db72f65edd7",
+          "text": "لم تُسجَّل بصمة"
+        },
+        {
+          "value": "ed630f0c0a67db0b50a4952b89",
+          "text": "مغادرة مأذونة"
+        },
+        {
+          "value": "8c5ba92a1d150fddac2db6048c",
+          "text": "موافقة شفوية من مهندس القسم"
+        },
+        {
+          "value": "476ccfa68dfe62119ab7d0d541",
+          "text": "نسيان البصمة — إفادة المشرف"
+        }
+      ]
+    },
+    {
+      "id": "01M57KQTMND4VSRH8NY26RKCMZ",
+      "kind": "midnight_ph_choice",
+      "alias": "D09",
+      "employeeNumber": "90008",
+      "day": "2026-05-30",
+      "href": "/attendance/queues?item=01M57KQTMND4VSRH8NY26RKCMZ&department=01M4XVRAWMNHY9SFP870TVN9T1&date=2026-05-30&contract=01M4XVX19E3C29RBCS5H406MV5",
+      "detail": {
+        "id": "01M57KQTMND4VSRH8NY26RKCMZ",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "midnight_ph_choice",
+        "severity": "critical",
+        "subject_ref": {
+          "attendance_record_id": "01M4XXNVT9A9XBJ344ZQA5S1EH"
+        },
+        "subject": "طراد ياسين موفق عبد ياسين · 90008 · 2026-05 · عام",
+        "subject_key": "ca2e0147a5cdca0aaf07715f78eb91cb",
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 57600,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 57600
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 57600,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 57600
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computed_basic_first": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computedOvertimeFirst": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        },
+        "candidates": null,
+        "site_id": "01M4XVR9X3J7S50QV152XD7T65",
+        "site_name_ar": "موقع المثلث الذهبي — غير مسمى",
+        "department_id": "01M4XVRAWMNHY9SFP870TVN9T1",
+        "department_name_ar": "عام",
+        "person_id": "01M4XVT6JQADFE7J6BTXC1VZ6W",
+        "person_name_ar": "طراد ياسين موفق عبد ياسين",
+        "job_no": "90008",
+        "entry_date_label": null,
+        "import_batch_id": null,
+        "detected_at": "2026-10-18T13:38:09.112Z",
+        "aged_since": "2026-10-18T13:38:09.112Z",
+        "due_at": "2026-10-20T13:38:09.112Z",
+        "age": {
+          "seconds": 272
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4XW2P02GQDGN7MP8V4N5GA5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "defer_note": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-18T13:38:09.112Z",
+        "updated_at": "2026-10-18T13:38:09.112Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "candidate_chosen"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "اختيار منتصف الليل / العطلة\nBR-5a · PD-349\nالأولوية للعمل الإضافي\nمختار\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n0\nbasic_first\n0\nالافتراضي المطبَّق: overtime_first\nالسبب *\nتصحيح إداري\nتعديل بموجب اعتماد العميل\nخطأ إدخال — تصحيح\nعطل جهاز البصمة\nعمل خارج الموقع / مهمة خارجية\nلم تُسجَّل بصمة\nمغادرة مأذونة\nموافقة شفوية من مهندس القسم\nنسيان البصمة — إفادة المشرف\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين.\n\nاختيار منتصف الليل / العطلة\nطراد ياسين موفق عبد ياسين · 90008 · 2026-05 · عام\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90008\nالاسم\nطراد ياسين موفق عبد ياسين\nالموقع\nموقع المثلث الذهبي — غير مسمى\nالقسم\nعام\nالتاريخ\n18/10/2026\nالعمر\n0\nموعد الاستحقاق\n20/10/2026 16:38\nالأدلة\nمفتاح تقني: firstPass\n{\"buckets\":{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":57600}\nمفتاح تقني: first_pass\n{\"buckets\":{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":57600}\nمفتاح تقني: defaultSource\novertime_first\nمفتاح تقني: default_source\novertime_first\nمفتاح تقني: computedBasicFirst\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weightedHoursDelta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computed_basic_first\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weighted_hours_delta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computedOvertimeFirst\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: computed_overtime_first\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nGDP QA payroll\nGDP QA HR proposer\nGDP QA HR 2\nQA-GOLD05-CLIENT\nQA-GOLD05-DEPARTMENT-HEAD\nQA-GOLD05-HR\nQA-GOLD05-PAYROLL\nQA-GOLD05-SUPERVISOR\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nتأجيل مع سبب\nتصعيد"
+      },
+      "candidates": [
+        {
+          "source": "overtime_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للعمل الإضافي\nمختار\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0",
+          "checked": null
+        },
+        {
+          "source": "basic_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للأساسي\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0",
+          "checked": null
+        }
+      ],
+      "reasonOptions": [
+        {
+          "value": "a8739bb77614b42228645fc7ee",
+          "text": "تصحيح إداري"
+        },
+        {
+          "value": "9540f57fc25b5f5bca6b6a8373",
+          "text": "تعديل بموجب اعتماد العميل"
+        },
+        {
+          "value": "a1494787f147b17ca4ec5afafc",
+          "text": "خطأ إدخال — تصحيح"
+        },
+        {
+          "value": "14376b788909e99f311d6b4ed9",
+          "text": "عطل جهاز البصمة"
+        },
+        {
+          "value": "fff7397203fe112b9c4d0ae1a9",
+          "text": "عمل خارج الموقع / مهمة خارجية"
+        },
+        {
+          "value": "33c72d3b562fbb7db72f65edd7",
+          "text": "لم تُسجَّل بصمة"
+        },
+        {
+          "value": "ed630f0c0a67db0b50a4952b89",
+          "text": "مغادرة مأذونة"
+        },
+        {
+          "value": "8c5ba92a1d150fddac2db6048c",
+          "text": "موافقة شفوية من مهندس القسم"
+        },
+        {
+          "value": "476ccfa68dfe62119ab7d0d541",
+          "text": "نسيان البصمة — إفادة المشرف"
+        }
+      ]
+    },
+    {
+      "id": "01M57KQQ038B65W816MHAZV1MB",
+      "kind": "midnight_ph_choice",
+      "alias": "D08",
+      "employeeNumber": "90007",
+      "day": "2026-05-30",
+      "href": "/attendance/queues?item=01M57KQQ038B65W816MHAZV1MB&department=01M4XVRAWMNHY9SFP870TVN9T1&date=2026-05-30&contract=01M4XVX02VN2N5CCDZBB37H185",
+      "detail": {
+        "id": "01M57KQQ038B65W816MHAZV1MB",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "midnight_ph_choice",
+        "severity": "critical",
+        "subject_ref": {
+          "attendance_record_id": "01M4XXNWKPBXZMZF7XF644JNJ6"
+        },
+        "subject": "محمد رائد ناهض ياسين · 90007 · 2026-05 · عام",
+        "subject_key": "87aa52fe21a65cfb098561f04500a0e7",
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 57600,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 57600
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 57600,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 57600
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computed_basic_first": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computedOvertimeFirst": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 0,
+            "holiday": 57600,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        },
+        "candidates": null,
+        "site_id": "01M4XVR9X3J7S50QV152XD7T65",
+        "site_name_ar": "موقع المثلث الذهبي — غير مسمى",
+        "department_id": "01M4XVRAWMNHY9SFP870TVN9T1",
+        "department_name_ar": "عام",
+        "person_id": "01M4XVT21AVXKCRGEKQ34XCSZG",
+        "person_name_ar": "محمد رائد ناهض ياسين",
+        "job_no": "90007",
+        "entry_date_label": null,
+        "import_batch_id": null,
+        "detected_at": "2026-10-18T13:38:05.379Z",
+        "aged_since": "2026-10-18T13:38:05.379Z",
+        "due_at": "2026-10-20T13:38:05.379Z",
+        "age": {
+          "seconds": 276
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "01M4XW2P02GQDGN7MP8V4N5GA5",
+        "status": "open",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "defer_note": null,
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-10-18T13:38:05.379Z",
+        "updated_at": "2026-10-18T13:38:05.379Z",
+        "period_closed": false,
+        "admissible_resolutions": [
+          "candidate_chosen"
+        ],
+        "resolution_ref_field": {
+          "paired": "punch_pair_id",
+          "discarded": null,
+          "accepted_foreign": null,
+          "returned": null,
+          "assigned_contract": "employment_contract_id",
+          "mapped_identifier": "person_identifier_id",
+          "acknowledged": null,
+          "corrected": "attendance_adjustment_id",
+          "candidate_chosen": "candidate_key",
+          "authorisation_attached": "overtime_authorization_id",
+          "accepted_unauthorised": null,
+          "server_version_kept": null,
+          "offline_version_applied": null,
+          "override_applied": "payroll_override_id",
+          "adopt_device": "punch_pair_id",
+          "keep_approved": "punch_pair_id",
+          "edited": "punch_pair_id",
+          "condition_cleared": null
+        },
+        "renderedText": "اختيار منتصف الليل / العطلة\nBR-5a · PD-349\nالأولوية للعمل الإضافي\nمختار\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n0\nbasic_first\n0\nالافتراضي المطبَّق: overtime_first\nالسبب *\nتصحيح إداري\nتعديل بموجب اعتماد العميل\nخطأ إدخال — تصحيح\nعطل جهاز البصمة\nعمل خارج الموقع / مهمة خارجية\nلم تُسجَّل بصمة\nمغادرة مأذونة\nموافقة شفوية من مهندس القسم\nنسيان البصمة — إفادة المشرف\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين.\n\nاختيار منتصف الليل / العطلة\nمحمد رائد ناهض ياسين · 90007 · 2026-05 · عام\n\nيستحق خلال 48 س من الرصد — يتصعّد إلى رئيس القسم عند التأخر (A-19)\n\nالرقم الوظيفي\n90007\nالاسم\nمحمد رائد ناهض ياسين\nالموقع\nموقع المثلث الذهبي — غير مسمى\nالقسم\nعام\nالتاريخ\n18/10/2026\nالعمر\n0\nموعد الاستحقاق\n20/10/2026 16:38\nالأدلة\nمفتاح تقني: firstPass\n{\"buckets\":{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":57600}\nمفتاح تقني: first_pass\n{\"buckets\":{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0},\"actualSeconds\":57600}\nمفتاح تقني: defaultSource\novertime_first\nمفتاح تقني: default_source\novertime_first\nمفتاح تقني: computedBasicFirst\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weightedHoursDelta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computed_basic_first\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: weighted_hours_delta\n{\"basic_first\":\"0\",\"overtime_first\":\"0\"}\nمفتاح تقني: computedOvertimeFirst\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nمفتاح تقني: computed_overtime_first\n{\"basic\":0,\"holiday\":57600,\"restDay\":0,\"overtime\":0,\"phAllowance\":0}\nالإجراءات\nالمكلَّف بالمراجعة\n— غير مكلَّف —\nGDP QA payroll\nGDP QA HR proposer\nGDP QA HR 2\nQA-GOLD05-CLIENT\nQA-GOLD05-DEPARTMENT-HEAD\nQA-GOLD05-HR\nQA-GOLD05-PAYROLL\nQA-GOLD05-SUPERVISOR\nم. زياد حدادين\nهبة القضاة\nعبدالله الطراونة\nفادي النسور\nريم الشوابكة\nسامي العبادي\nم. خلدون المجالي\nأحمد الرياحي\nتأجيل مع سبب\nتصعيد"
+      },
+      "candidates": [
+        {
+          "source": "overtime_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للعمل الإضافي\nمختار\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0",
+          "checked": null
+        },
+        {
+          "source": "basic_first",
+          "count": 1,
+          "visible": true,
+          "text": "الأولوية للأساسي\nأساسي\n0\nإضافي\n0\nراحة\n0\nعطلة رسمية\n16\nبدل عطلة\n0",
+          "checked": null
+        }
+      ],
+      "reasonOptions": [
+        {
+          "value": "a8739bb77614b42228645fc7ee",
+          "text": "تصحيح إداري"
+        },
+        {
+          "value": "9540f57fc25b5f5bca6b6a8373",
+          "text": "تعديل بموجب اعتماد العميل"
+        },
+        {
+          "value": "a1494787f147b17ca4ec5afafc",
+          "text": "خطأ إدخال — تصحيح"
+        },
+        {
+          "value": "14376b788909e99f311d6b4ed9",
+          "text": "عطل جهاز البصمة"
+        },
+        {
+          "value": "fff7397203fe112b9c4d0ae1a9",
+          "text": "عمل خارج الموقع / مهمة خارجية"
+        },
+        {
+          "value": "33c72d3b562fbb7db72f65edd7",
+          "text": "لم تُسجَّل بصمة"
+        },
+        {
+          "value": "ed630f0c0a67db0b50a4952b89",
+          "text": "مغادرة مأذونة"
+        },
+        {
+          "value": "8c5ba92a1d150fddac2db6048c",
+          "text": "موافقة شفوية من مهندس القسم"
+        },
+        {
+          "value": "476ccfa68dfe62119ab7d0d541",
+          "text": "نسيان البصمة — إفادة المشرف"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "case": 1,
+  "alias": "D01",
+  "derived": true,
+  "setup": {
+    "importedPositiveNonVoidedRowsBefore": {
+      "alias": "D01",
+      "rows": [
+        {
+          "date": "2026-05-07",
+          "seconds": 28800
+        },
+        {
+          "date": "2026-05-09",
+          "seconds": 28800
+        }
+      ]
+    },
+    "supplementalManualT1Attendance": [
+      {
+        "date": "2026-05-07",
+        "status": 200,
+        "cellText": "8"
+      },
+      {
+        "date": "2026-05-09",
+        "status": 200,
+        "cellText": "8"
+      }
+    ],
+    "from": "2026-05-07",
+    "to": "2026-05-09"
+  },
+  "result": {
+    "requestStatusUi": "requested",
+    "approvalStatus": 409,
+    "dates": [
+      "2026-05-07",
+      "2026-05-09"
+    ],
+    "actionableArabic": true,
+    "messageAr": "لا يمكن اعتماد طلب «إجازة سنوية»: يوجد حضور مسجّل في الأيام 2026-05-07، 2026-05-09. إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب، ثم أعد المحاولة. أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).",
+    "containsInternalScreenCode": false,
+    "balanceBefore": {
+      "alias": "D01",
+      "balances": [
+        {
+          "opening": "8.91",
+          "accrued": "0.00",
+          "taken": "0.00",
+          "adjusted": "0.00",
+          "available": "8.91"
+        }
+      ],
+      "available": "8.91"
+    },
+    "balanceAfter": {
+      "alias": "D01",
+      "balances": [
+        {
+          "opening": "8.91",
+          "accrued": "0.00",
+          "taken": "0.00",
+          "adjusted": "0.00",
+          "available": "8.91"
+        }
+      ],
+      "available": "8.91",
+      "requestStatus": "requested",
+      "requestFrom": "2026-05-07",
+      "requestTo": "2026-05-09"
+    },
+    "balanceUnchanged": true
+  },
+  "expectedVsActual": [
+    {
+      "behavior": "imported positive attendance on exactly two contract-scoped workdays existed before request",
+      "expected": "2026-05-07, 2026-05-09",
+      "actual": "2026-05-07, 2026-05-09"
+    },
+    {
+      "behavior": "the rest day inside the range is not listed",
+      "expected": "2026-05-07, 2026-05-09",
+      "actual": "2026-05-07, 2026-05-09"
+    },
+    {
+      "behavior": "approval refuses and request remains requested",
+      "expected": "409 / requested",
+      "actual": "409 / requested"
+    },
+    {
+      "behavior": "message names only the exact attendance dates and both routes with no screen codes",
+      "expected": "2026-05-07, 2026-05-09",
+      "actual": "2026-05-07, 2026-05-09"
+    },
+    {
+      "behavior": "balance remains unchanged",
+      "expected": "8.91 (1 annual rows)",
+      "actual": "8.91 (1 annual rows)"
+    }
+  ],
+  "evidence": [
+    "screenshots/case1-attendance-setup.png",
+    "screenshots/case1-annual-refusal.png"
+  ]
+}

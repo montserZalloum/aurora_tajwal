@@ -5,7 +5,7 @@ import { loadConfig } from '../../../../../../tools/e2e/config.js'
 
 type SourcePerson = { alias: string; jobNumber: string; personId: string }
 const config = loadConfig()
-if (config.expectedDb !== 'tajwal_qa_gdpa_gold05') throw new Error('Fixture inspection requires the guarded GDP QA clone.')
+if (config.expectedDb !== 'tajwal_qa_gdpa_gold05_imp') throw new Error('Fixture inspection requires the imported-stage guarded GDP QA clone.')
 const sourcePath = path.resolve(config.worktree, 'qa/coverage/2026-05/golden/runs/2026-10-14-run-01/data/registered-people.json')
 const source = JSON.parse(readFileSync(sourcePath, 'utf8')) as SourcePerson[]
 const aliases = ['D01', 'D02', 'D03', 'D04']

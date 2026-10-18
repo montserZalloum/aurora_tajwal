@@ -1,0 +1,1 @@
+{"alias" : "D06", "date" : "2026-05-03", "attendanceRows" : 1, "conflicts" : [{"status" : "open", "resolved" : false}]}

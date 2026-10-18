@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpa_gold05_imp", "periodStatus" : "open", "run" : {"status" : "frozen", "kind" : "payment", "frozen" : true}, "settlements" : 14, "instructions" : 14, "incompleteCashInstructions" : 14, "paymentFiles" : 0}

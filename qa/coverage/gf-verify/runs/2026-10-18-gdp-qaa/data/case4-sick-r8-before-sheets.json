@@ -1,0 +1,170 @@
+{
+  "case": 4,
+  "alias": "D06",
+  "derived": true,
+  "leaveType": "إجازة مرضية",
+  "date": "2026-05-03",
+  "route": "T-1 manual entry followed by R8 approved_reduction before daily sheets were prepared; no T-5 badge mapping for this alias.",
+  "cleanFixture": {
+    "alias": "D06",
+    "date": "2026-05-03",
+    "rosterSeconds": 28800,
+    "positiveAttendanceRows": 0,
+    "activeLeaveRows": 0,
+    "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792330016196-case4-sick-clean-date-before-request.txt"
+  },
+  "sickRequest": {
+    "status": "approved",
+    "balanceBefore": [
+      {
+        "leaveType": "إجازة مرضية",
+        "asOf": "18/10/2026",
+        "contractYearAnchor": "01/01/2026",
+        "opening": "14.00",
+        "accrued": "0.00",
+        "taken": "0.00",
+        "adjusted": "0.00",
+        "available": "14.00",
+        "source": "تراكم"
+      }
+    ],
+    "balanceAfter": [
+      {
+        "leaveType": "إجازة مرضية",
+        "asOf": "18/10/2026",
+        "contractYearAnchor": "01/01/2026",
+        "opening": "14.00",
+        "accrued": "0.00",
+        "taken": "1.00",
+        "adjusted": "0.00",
+        "available": "13.00",
+        "source": "تراكم"
+      }
+    ],
+    "createApproval": {
+      "status": 201,
+      "reusedExisting": false,
+      "approvalStatus": 200
+    }
+  },
+  "attendanceFirstOutcome": {
+    "status": 201,
+    "recordKept": true,
+    "cellText": "8"
+  },
+  "t7BeforeR8": {
+    "count": 1,
+    "date": "2026-05-03",
+    "guidanceR8": true,
+    "guidanceCorrection": true,
+    "sql": {
+      "alias": "D06",
+      "date": "2026-05-03",
+      "attendanceRows": 1,
+      "conflicts": [
+        {
+          "status": "open",
+          "resolved": false
+        }
+      ]
+    },
+    "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792330030168-case4-sick-conflict-before-r8.txt"
+  },
+  "r8": {
+    "status": 200,
+    "cellText": "0",
+    "deviceEvidenceReadOnly": false,
+    "independentExpected": {
+      "deviceHours": 8,
+      "payableHoursAfterApprovedReduction": 0
+    }
+  },
+  "afterR8": {
+    "alias": "D06",
+    "date": "2026-05-03",
+    "attendance": [
+      {
+        "deviceSeconds": 28800,
+        "payableSeconds": 0,
+        "source": "يدوي",
+        "voided": false
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "grace",
+        "fromSeconds": 0,
+        "toSeconds": 0,
+        "reason": null,
+        "hasNote": null
+      },
+      {
+        "kind": "approved_reduction",
+        "fromSeconds": 28800,
+        "toSeconds": 0,
+        "reason": "تصحيح إداري",
+        "hasNote": true
+      }
+    ],
+    "conflicts": [
+      {
+        "status": "resolved",
+        "resolutionKind": "condition_cleared",
+        "resolved": true,
+        "resolvedBySystem": true
+      }
+    ],
+    "autoClosed": true,
+    "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792330033909-case4-sick-r8-and-auto-close-readback.txt",
+    "audit": {
+      "r8AdjustmentCreateRows": 1,
+      "queueAutoCloseRows": 1
+    },
+    "auditSqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792330174227-case4-sick-r8-audit-final-readback.txt"
+  },
+  "stage": "resolved before stage-2 sheet preparation and approval; signed-sheet edit policy therefore not needed.",
+  "expectedVsActual": [
+    {
+      "behavior": "approved sick before late attendance on a clean roster workday",
+      "expected": "approved then one conflict",
+      "actual": "approved then 1 T-7 items"
+    },
+    {
+      "behavior": "R8 reduction records zero payable hours while retaining real clock evidence",
+      "expected": "8 device hours / 0 payable",
+      "actual": [
+        {
+          "deviceSeconds": 28800,
+          "payableSeconds": 0,
+          "source": "يدوي",
+          "voided": false
+        }
+      ]
+    },
+    {
+      "behavior": "queue auto-closes only after live condition clears",
+      "expected": "one condition_cleared system resolution",
+      "actual": [
+        {
+          "status": "resolved",
+          "resolutionKind": "condition_cleared",
+          "resolved": true,
+          "resolvedBySystem": true
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    "screenshots/case4-sick-balance-before.png",
+    "screenshots/case4-sick-approved.png",
+    "screenshots/case4-sick-late-attendance.png",
+    "screenshots/case4-sick-conflict-open.png",
+    "screenshots/case4-sick-r8-zero-hours.png",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792330174227-case4-sick-r8-audit-final-readback.txt"
+  ],
+  "traces": [
+    "traces/case4-sick-r8-hr.zip",
+    "traces/case4-sick-r8-attendance-t7.zip"
+  ],
+  "verdict": "VERIFIED"
+}

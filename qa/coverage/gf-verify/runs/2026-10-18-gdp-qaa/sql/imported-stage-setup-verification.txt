@@ -1,0 +1,13 @@
+database
+tajwal_qa_gdpa_gold05_imp
+migration_head
+1299
+code	hr_role_granted
+payroll.leave.correct	t
+payroll.leave.correct_approve	t
+domain	name_ar	requires_note	requires_approval	matching_reason_count
+leave_correction	عمل الموظف خلال الإجازة	t	t	1
+active_hr_accounts
+2
+may_2026_daily_sheets
+0

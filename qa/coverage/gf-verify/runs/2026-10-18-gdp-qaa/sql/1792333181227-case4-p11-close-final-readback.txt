@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_gdpa_gold05_imp", "periodStatus" : "closed", "snapshotMatchesLatestPayment" : true, "distinctProposerApprover" : true, "frozenPaymentRun" : true, "settlements" : 14, "filedInstructions" : 14}

@@ -7,7 +7,7 @@ import { p2, p5, t1 } from '../../../../../../tools/e2e/actions/index.js'
 
 type SourcePerson = { alias: string; jobNumber: string; personId: string; nameAr: string }
 const config = loadConfig()
-if (config.expectedDb !== 'tajwal_qa_gdpa_gold05') throw new Error('Actor preflight requires the guarded GDP QA clone.')
+if (config.expectedDb !== 'tajwal_qa_gdpa_gold05_imp') throw new Error('Actor preflight requires the imported-stage guarded GDP QA clone.')
 const runDir = config.runDir
 const sourcePath = path.resolve(config.worktree, 'qa/coverage/2026-05/golden/runs/2026-10-14-run-01/data/registered-people.json')
 const people = JSON.parse(readFileSync(sourcePath, 'utf8')) as SourcePerson[]
@@ -28,13 +28,17 @@ if (Object.values(requiredLogins).some((login) => !login)) throw new Error('GDP 
 
 const browser = await launchBrowser(config)
 const report: Record<string, unknown> = {}
-async function withActor<T>(login: string, action: (page: import('playwright-core').Page) => Promise<T>): Promise<T> {
+async function withActor<T>(login: string, action: (page: import('playwright-core').Page) => Promise<T>, password?: string): Promise<T> {
   const context = await createContext(browser, { config })
+  const originalPassword = process.env.SEED_DEFAULT_PASSWORD
   try {
+    if (password) process.env.SEED_DEFAULT_PASSWORD = password
     const page = await loginAs(context, login, config)
     rmSync(authStatePath(login, config), { force: true })
     return await action(page)
   } finally {
+    if (originalPassword === undefined) delete process.env.SEED_DEFAULT_PASSWORD
+    else process.env.SEED_DEFAULT_PASSWORD = originalPassword
     rmSync(authStatePath(login, config), { force: true })
     await closeContext(context)
   }
@@ -47,11 +51,11 @@ try {
   report.hr1Balance = await withActor(requiredLogins.hr1!, async (page) => {
     const summary = await p5.readSummary(page, { person: annual1.jobNumber, asOf: '2026-05-31' }, { config })
     return summary.balances.map(({ leaveType, opening, accrued, taken, adjusted, available }) => ({ leaveType, opening, accrued, taken, adjusted, available }))
-  })
+  }, process.env.GDP_LANE_ROLE_PASSWORD)
   report.hr2Visible = await withActor(requiredLogins.hr2!, async (page) => {
     const rows = await p5.readRequests(page, { person: annual1.jobNumber, asOf: '2026-05-31' }, { config })
     return rows.map(({ leaveType, dateRange, status }) => ({ leaveType, dateRange, status }))
-  })
+  }, process.env.GDP_HR2_PASSWORD)
   report.noCorrectionVisible = await withActor(requiredLogins.noCorrection!, async (page) => {
     const rows = await p5.readRequests(page, { person: annual2.jobNumber, asOf: '2026-05-31' }, { config })
     return { p5Readable: true, rowCount: rows.length }
@@ -59,7 +63,7 @@ try {
   report.payrollRuns = await withActor(requiredLogins.payroll!, async (page) => {
     const runs = await p2.readRuns(page, {}, { config })
     return { count: runs.length, statuses: runs.map((run) => ({ month: run.month, sequence: run.sequence, status: run.status, versionKind: run.versionKind })) }
-  })
+  }, process.env.GDP_LANE_ROLE_PASSWORD)
   report.attendanceGrid = await withActor(requiredLogins.attendance!, async (page) => {
     const opened = await t1.openPersonDay(page, {
       alias: sick.jobNumber,

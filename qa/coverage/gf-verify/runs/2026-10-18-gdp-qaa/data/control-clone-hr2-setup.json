@@ -1,0 +1,9 @@
+{
+  "setup": "A-13 invitation, HR role, legal-entity scope, and acceptance through the admin user screen",
+  "roleAlias": "HR-2",
+  "role": "hr",
+  "distinctFromProposer": true,
+  "invitationAccepted": true,
+  "selectedGoldenPersonVisible": true,
+  "visibleRequestRows": 1
+}

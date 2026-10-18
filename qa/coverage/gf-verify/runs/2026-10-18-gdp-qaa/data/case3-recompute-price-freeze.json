@@ -1,0 +1,176 @@
+{
+  "case": 3,
+  "alias": "D13",
+  "derived": true,
+  "actor": "QA-GDPA-PAYROLL",
+  "p2": {
+    "database": "tajwal_qa_gdpa_gold05_imp",
+    "runs": [
+      {
+        "sequence": 1,
+        "versionKind": "audit",
+        "status": "completed",
+        "frozen": false,
+        "stale": true
+      },
+      {
+        "sequence": 1,
+        "versionKind": "payment",
+        "status": "completed",
+        "frozen": false,
+        "stale": true
+      },
+      {
+        "sequence": 2,
+        "versionKind": "audit",
+        "status": "completed",
+        "frozen": false,
+        "stale": false
+      },
+      {
+        "sequence": 2,
+        "versionKind": "payment",
+        "status": "frozen",
+        "frozen": true,
+        "stale": false
+      }
+    ],
+    "paymentRun": {
+      "sequence": 2,
+      "versionKind": "payment",
+      "status": "frozen",
+      "frozen": true,
+      "stale": false
+    },
+    "slips": {
+      "total": 14,
+      "held": 0,
+      "computed": 0,
+      "d13Count": 1,
+      "d13Status": "settled",
+      "d02Count": 1,
+      "d02Status": "settled"
+    }
+  },
+  "correctionPricing": {
+    "independent": {
+      "d13HourlyRate": "450 JOD/day ÷ 27 ÷ 12 h = 1.388888… JOD/hour",
+      "d13BasicWorkedHours": "2 × 12 h = 24 h; worked-day component = 24 × 1.388888… = 33.3333 JOD",
+      "d13BasicTotal": "156 priced basic hours × 1.388888… = 216.6667 JOD",
+      "d13AnnualLeave": "3 retained days × 12 h × 1.388888… × 100% = 50.0000 JOD",
+      "sickHourlyRate": "500 JOD/month ÷ 248 roster h = 2.016129… JOD/hour",
+      "sickLeave": "8 h × 2.016129… × 100% = 16.1290 JOD; R8 payable attendance = 0 h",
+      "rule": "BR-10b, PD-698, PD-749, PD-760, PD-765"
+    },
+    "observedSlip": {
+      "status": "مُسوّاة",
+      "net": "صافي الشخص (المُجمَّع) 310.9142",
+      "basicLines": [
+        {
+          "type": "الأجر الأساسيعدد: 561,600 ثانية",
+          "quantity": "561,600",
+          "rate": "1.38888888888888888888216.6666",
+          "amount": "216.6666"
+        }
+      ],
+      "annualLeaveLines": [
+        {
+          "type": "أجر إجازة— إجازة سنويةأجر إجازة حسب الشرائح المعتمدةعدد: 129,600 ثانية",
+          "quantity": "129,600",
+          "rate": "1.3888888888888888888850.0000",
+          "amount": "50.0000"
+        }
+      ],
+      "lineCount": 5,
+      "correctLineShape": true
+    },
+    "d06SickR8": {
+      "status": "مُسوّاة",
+      "net": "صافي الشخص (المُجمَّع) 797.9711",
+      "sickLines": [
+        {
+          "type": "أجر إجازة— إجازة مرضيةأجر إجازة حسب الشرائح المعتمدةعدد: 28,800 ثانية",
+          "quantity": "28,800",
+          "rate": "2.0161290322580645161216.1290",
+          "amount": "16.1290"
+        }
+      ],
+      "lineCount": 10,
+      "expectedSickLineAmount": "16.1290",
+      "observedSickLineAmounts": [
+        "16.1290"
+      ],
+      "noZeroHourAttendanceCreated": true
+    },
+    "d02UnpaidMoney": {
+      "status": "مُسوّاة",
+      "net": "صافي الشخص (المُجمَّع) 1,159.5933",
+      "lines": [
+        {
+          "type": "الأجر الأساسيعدد: 576,000 ثانية",
+          "quantity": "576,000",
+          "rate": "3.38709677419354838709812.9032",
+          "amount": "812.9032"
+        },
+        {
+          "type": "استحقاق يوم الراحةعدد: 144,000 ثانية",
+          "quantity": "144,000",
+          "rate": "3.387096774193548387090.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "بدل العطلة الرسميةعدد: 144,000 ثانية",
+          "quantity": "144,000",
+          "rate": "3.387096774193548387090.0000",
+          "amount": "0.0000"
+        },
+        {
+          "type": "العمل الإضافيعدد: 235,800 ثانية",
+          "quantity": "235,800",
+          "rate": "3.38709677419354838709277.3185",
+          "amount": "277.3185"
+        },
+        {
+          "type": "العمل في يوم الراحةعدد: 95,400 ثانية",
+          "quantity": "95,400",
+          "rate": "3.38709677419354838709134.6370",
+          "amount": "134.6370"
+        },
+        {
+          "type": "أجر إجازة— إجازة سنويةأجر إجازة حسب الشرائح المعتمدةعدد: 28,800 ثانية",
+          "quantity": "28,800",
+          "rate": "3.3870967741935483870927.0968",
+          "amount": "27.0968"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة العامل63.0000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "63.0000"
+        },
+        {
+          "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي119.7000تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "119.7000"
+        },
+        {
+          "type": "ضريبة الدخل29.3622تجاوز",
+          "quantity": null,
+          "rate": null,
+          "amount": "29.3622"
+        }
+      ],
+      "note": "Observed money only; fixed-pay unpaid deduction remains OWNER-Q and was not filed."
+    }
+  },
+  "screenshots": [
+    "screenshots/case3-d13-corrected-payslip.png",
+    "screenshots/case5-unpaid-payslip-money.png",
+    "screenshots/case4-sick-r8-recomputed-payslip.png"
+  ],
+  "trace": "traces/case3-recompute-pricing-p4-readback.zip",
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792334003643-case3-recompute-final-p2-readback.txt",
+  "verdict": "PASS",
+  "classification": null
+}

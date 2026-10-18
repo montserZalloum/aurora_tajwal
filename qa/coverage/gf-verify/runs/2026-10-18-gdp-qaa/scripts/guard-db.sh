@@ -3,7 +3,8 @@ set -euo pipefail
 
 EXPECTED_DB="${QA_EXPECTED_DB:-}"
 case "$EXPECTED_DB" in
-  tajwal_qa_gdpa_gold05|tajwal_qa_gdpa_gold05_after_setup|tajwal_qa_gdpa_gold05_after_annual_late|tajwal_qa_gdpa_gold05_after_correction|tajwal_qa_gdpa_gold05_after_sick_r8_freeze)
+  tajwal_qa_gdpa_gold05|tajwal_qa_gdpa_gold05_after_setup|tajwal_qa_gdpa_gold05_after_annual_late|tajwal_qa_gdpa_gold05_after_correction|tajwal_qa_gdpa_gold05_after_sick_r8_freeze|\
+  tajwal_qa_gdpa_gold05_imp|tajwal_qa_gdpa_gold05_imp_after_setup|tajwal_qa_gdpa_gold05_imp_after_g93|tajwal_qa_gdpa_gold05_imp_after_sheets|tajwal_qa_gdpa_gold05_imp_after_audit|tajwal_qa_gdpa_gold05_imp_after_closed|tajwal_qa_gdpa_gold05_imp_after_controls)
     ;;
   *) echo 'GDP QA lane A database guard refused: expected database is not allowlisted.' >&2; exit 1 ;;
 esac

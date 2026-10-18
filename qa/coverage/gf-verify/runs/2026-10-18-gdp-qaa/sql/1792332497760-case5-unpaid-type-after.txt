@@ -1,0 +1,1 @@
+{"types" : [{"name" : "إجازة بدون راتب — DERIVED G-93", "kind" : "unpaid", "annualEntitlement" : "0.00", "accrualRule" : "none", "tiers" : [{"from" : 1, "to" : null, "percentage" : "0.00"}]}]}

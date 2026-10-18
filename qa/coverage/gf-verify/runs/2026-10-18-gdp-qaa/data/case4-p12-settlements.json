@@ -1,0 +1,281 @@
+{
+  "case": 4,
+  "alias": "D06",
+  "derived": true,
+  "actor": "QA-GDPA-PAYROLL",
+  "period": "2026-05",
+  "guard": {
+    "database": "tajwal_qa_gdpa_gold05_imp",
+    "periodStatus": "open",
+    "run": {
+      "sequence": 2,
+      "kind": "payment",
+      "status": "frozen",
+      "frozen": true
+    },
+    "slips": {
+      "total": 14,
+      "held": 0,
+      "computed": 14
+    },
+    "openPaidLeaveConflicts": 0,
+    "existingSettlements": 0
+  },
+  "readiness": {
+    "readinessVisible": true,
+    "outdatedFrozen": false,
+    "assembleEnabled": true,
+    "settleEnabled": false
+  },
+  "actionSettlements": [
+    {
+      "alias": "D01",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D02",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D03",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D04",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D05",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D06",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D07",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D08",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D09",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D10",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D11",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D12",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D13",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    },
+    {
+      "alias": "D14",
+      "assemblyStatus": "assembled",
+      "payslipRows": 1,
+      "settlementStatus": "settled",
+      "instructionCreated": true,
+      "httpStatus": 201
+    }
+  ],
+  "readback": [
+    {
+      "alias": "D01",
+      "status": "settled",
+      "net": "462.5000",
+      "netPayable": "462.50",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "462.50"
+    },
+    {
+      "alias": "D02",
+      "status": "settled",
+      "net": "1159.5933",
+      "netPayable": "1159.59",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "1159.59"
+    },
+    {
+      "alias": "D03",
+      "status": "settled",
+      "net": "1225.3333",
+      "netPayable": "1225.33",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "1225.33"
+    },
+    {
+      "alias": "D04",
+      "status": "settled",
+      "net": "397.7500",
+      "netPayable": "397.75",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "397.75"
+    },
+    {
+      "alias": "D05",
+      "status": "settled",
+      "net": "816.0000",
+      "netPayable": "816.00",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "816.00"
+    },
+    {
+      "alias": "D06",
+      "status": "settled",
+      "net": "797.9711",
+      "netPayable": "797.97",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "797.97"
+    },
+    {
+      "alias": "D07",
+      "status": "settled",
+      "net": "537.3839",
+      "netPayable": "537.38",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "537.38"
+    },
+    {
+      "alias": "D08",
+      "status": "settled",
+      "net": "870.4856",
+      "netPayable": "870.48",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "870.48"
+    },
+    {
+      "alias": "D09",
+      "status": "settled",
+      "net": "800.1409",
+      "netPayable": "800.14",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "800.14"
+    },
+    {
+      "alias": "D10",
+      "status": "settled",
+      "net": "372.2631",
+      "netPayable": "372.26",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "372.26"
+    },
+    {
+      "alias": "D11",
+      "status": "settled",
+      "net": "518.8479",
+      "netPayable": "518.84",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "518.84"
+    },
+    {
+      "alias": "D12",
+      "status": "settled",
+      "net": "518.1171",
+      "netPayable": "518.11",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "518.11"
+    },
+    {
+      "alias": "D13",
+      "status": "settled",
+      "net": "310.9142",
+      "netPayable": "310.91",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "310.91"
+    },
+    {
+      "alias": "D14",
+      "status": "settled",
+      "net": "39.9385",
+      "netPayable": "39.93",
+      "channel": "cash",
+      "instructionStatus": "incomplete",
+      "amount": "39.93"
+    }
+  ],
+  "settlementCount": 14,
+  "screenshot": null,
+  "trace": "traces/case4-p12-settlements.zip",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332888876-case4-p12-before-settlement-guard.txt",
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792332901714-case4-p12-settlement-readback.txt"
+  ],
+  "verdict": "PASS",
+  "classification": null
+}

@@ -1,0 +1,401 @@
+{
+  "database": "tajwal_qa_gdpa_gold05_imp",
+  "actor": "QA-GOLD05-PAYROLL / scoped payroll accountant",
+  "period": "2026-05",
+  "before": {
+    "periodStatus": null,
+    "attendance": 283,
+    "dailySheets": 31,
+    "completedApprovalInstances": 31,
+    "payrollRuns": 0,
+    "payslips": 0
+  },
+  "actions": [
+    {
+      "stage": "audit",
+      "sequence": 1,
+      "status": "مكتمل"
+    },
+    {
+      "stage": "payment",
+      "sequence": 1,
+      "status": "مكتمل"
+    }
+  ],
+  "actionErrors": [],
+  "persistedRunCount": 2,
+  "runs": [
+    {
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "completed",
+      "slipCount": 14,
+      "heldAliases": [
+        "D13"
+      ],
+      "heldCount": 1,
+      "computedCount": 13
+    },
+    {
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "completed",
+      "slipCount": 14,
+      "heldAliases": [
+        "D13"
+      ],
+      "heldCount": 1,
+      "computedCount": 13
+    }
+  ],
+  "payslipCount": 28,
+  "payslips": [
+    {
+      "alias": "D01",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "500.0000",
+      "deductions": "37.5000",
+      "net": "462.5000",
+      "lineCount": 7
+    },
+    {
+      "alias": "D01",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "500.0000",
+      "deductions": "37.5000",
+      "net": "462.5000",
+      "lineCount": 7
+    },
+    {
+      "alias": "D02",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "1251.9555",
+      "deductions": "92.3622",
+      "net": "1159.5933",
+      "lineCount": 9
+    },
+    {
+      "alias": "D02",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "1251.9555",
+      "deductions": "92.3622",
+      "net": "1159.5933",
+      "lineCount": 9
+    },
+    {
+      "alias": "D03",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "1334.9999",
+      "deductions": "109.6666",
+      "net": "1225.3333",
+      "lineCount": 9
+    },
+    {
+      "alias": "D03",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "1334.9999",
+      "deductions": "109.6666",
+      "net": "1225.3333",
+      "lineCount": 9
+    },
+    {
+      "alias": "D04",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "430.0000",
+      "deductions": "32.2500",
+      "net": "397.7500",
+      "lineCount": 4
+    },
+    {
+      "alias": "D04",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "430.0000",
+      "deductions": "32.2500",
+      "net": "397.7500",
+      "lineCount": 4
+    },
+    {
+      "alias": "D05",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "855.0000",
+      "deductions": "39.0000",
+      "net": "816.0000",
+      "lineCount": 5
+    },
+    {
+      "alias": "D05",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "855.0000",
+      "deductions": "39.0000",
+      "net": "816.0000",
+      "lineCount": 5
+    },
+    {
+      "alias": "D06",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "839.9695",
+      "deductions": "41.9984",
+      "net": "797.9711",
+      "lineCount": 10
+    },
+    {
+      "alias": "D06",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "839.9695",
+      "deductions": "41.9984",
+      "net": "797.9711",
+      "lineCount": 10
+    },
+    {
+      "alias": "D07",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "563.6339",
+      "deductions": "26.2500",
+      "net": "537.3839",
+      "lineCount": 12
+    },
+    {
+      "alias": "D07",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "563.6339",
+      "deductions": "26.2500",
+      "net": "537.3839",
+      "lineCount": 12
+    },
+    {
+      "alias": "D08",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "914.3269",
+      "deductions": "43.8413",
+      "net": "870.4856",
+      "lineCount": 9
+    },
+    {
+      "alias": "D08",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "914.3269",
+      "deductions": "43.8413",
+      "net": "870.4856",
+      "lineCount": 9
+    },
+    {
+      "alias": "D09",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "838.3062",
+      "deductions": "38.1653",
+      "net": "800.1409",
+      "lineCount": 10
+    },
+    {
+      "alias": "D09",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "838.3062",
+      "deductions": "38.1653",
+      "net": "800.1409",
+      "lineCount": 10
+    },
+    {
+      "alias": "D10",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "398.5131",
+      "deductions": "26.2500",
+      "net": "372.2631",
+      "lineCount": 11
+    },
+    {
+      "alias": "D10",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "398.5131",
+      "deductions": "26.2500",
+      "net": "372.2631",
+      "lineCount": 11
+    },
+    {
+      "alias": "D11",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "518.8479",
+      "deductions": "0.0000",
+      "net": "518.8479",
+      "lineCount": 4
+    },
+    {
+      "alias": "D11",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "518.8479",
+      "deductions": "0.0000",
+      "net": "518.8479",
+      "lineCount": 4
+    },
+    {
+      "alias": "D12",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "518.1171",
+      "deductions": "0.0000",
+      "net": "518.1171",
+      "lineCount": 4
+    },
+    {
+      "alias": "D12",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "518.1171",
+      "deductions": "0.0000",
+      "net": "518.1171",
+      "lineCount": 4
+    },
+    {
+      "alias": "D13",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "halted",
+      "haltReason": "sick_leave_attendance_conflict",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "lineCount": 0
+    },
+    {
+      "alias": "D13",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "halted",
+      "haltReason": "sick_leave_attendance_conflict",
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "lineCount": 0
+    },
+    {
+      "alias": "D14",
+      "sequence": 1,
+      "versionKind": "audit",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "39.9385",
+      "deductions": "0.0000",
+      "net": "39.9385",
+      "lineCount": 4
+    },
+    {
+      "alias": "D14",
+      "sequence": 1,
+      "versionKind": "payment",
+      "status": "computed",
+      "haltReason": null,
+      "gross": "39.9385",
+      "deductions": "0.0000",
+      "net": "39.9385",
+      "lineCount": 4
+    }
+  ],
+  "heldAliases": [
+    "D13"
+  ],
+  "conflictGuidance": {
+    "conflictDates": [
+      "2026-05-03",
+      "2026-05-04"
+    ],
+    "zeroPay": true,
+    "actionable": true,
+    "r8Guidance": true,
+    "correctionGuidance": true,
+    "queueLinkCount": 2
+  },
+  "freezeBeforeCorrection": {
+    "result": "refused",
+    "sequence": 1,
+    "kind": "SELECTOR_AMBIGUOUS",
+    "status": null,
+    "code": null
+  },
+  "closeReadiness": {
+    "status": "مفتوح",
+    "blockerCount": 0,
+    "conflictVisible": false,
+    "approvalBlockerCount": 0,
+    "paymentRun": "أحدث نسخة دفع غير مجمّدة (مكتمل) — جمّدها قبل اعتماد التسوية\n§2.17",
+    "workflow": "الإقفال ينتظر اكتمال الصرف\nجمّد أحدث نسخة دفع بسبب موثّق في تشغيل الرواتب، ثم اعتمد التسويات في التسوية.",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  },
+  "closeProposal": {
+    "result": "disabled-by-readiness"
+  },
+  "trace": "traces/case2-p2-open-conflict-freeze-close.zip",
+  "sqlEvidence": [
+    "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792331413857-stage2-gold05-p2-one-run-readback.txt"
+  ],
+  "expected": "audit and payment versions each compute 13 slips; only D13 is held with two May 3/4 annual conflict dates."
+}
