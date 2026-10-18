@@ -31,6 +31,16 @@ const PAYSLIP_READ_COLUMNS = `
   p.id, p.legal_entity_id, p.payroll_run_id, p.person_id, p.employment_contract_id,
   p.is_person_primary, p.gross::text AS gross, p.deductions::text AS deductions,
   p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
+  COALESCE((
+    SELECT array_agg(DISTINCT names.name ORDER BY names.name)
+      FROM review_queue_item q
+      CROSS JOIN LATERAL jsonb_array_elements_text(CASE
+        WHEN jsonb_typeof(q.evidence->'leave_type_names_ar') = 'array'
+          THEN q.evidence->'leave_type_names_ar' ELSE '[]'::jsonb END) AS names(name)
+     WHERE p.halt_reason = 'sick_leave_attendance_conflict'
+       AND q.legal_entity_id = p.legal_entity_id AND q.person_id = p.person_id
+       AND q.kind = 'sick_leave_attendance_conflict' AND q.period = trim(p.period_ref)
+  ), '{}'::text[]) AS conflict_leave_type_names_ar,
   (SELECT CASE WHEN d.status = 'stale' THEN jsonb_build_object(
             'override_id', d.override_id, 'approved_amount', d.amount::text,
             'current_net', d.stale_current_net::text) END
@@ -103,6 +113,9 @@ function mapSlip(row: Record<string, unknown>): PayslipRow {
     trace_id: (row['trace_id'] as string | null) ?? null,
     status: row['status'] as PayslipRow['status'],
     halt_reason: (row['halt_reason'] as PayslipRow['halt_reason']) ?? null,
+    conflict_leave_type_names_ar: Array.isArray(row['conflict_leave_type_names_ar'])
+      ? (row['conflict_leave_type_names_ar'] as unknown[]).filter((name): name is string => typeof name === 'string')
+      : [],
     period_ref: String(row['period_ref']),
     negative_net_decision_stale:
       row['negative_net_decision_stale'] && typeof row['negative_net_decision_stale'] === 'object'

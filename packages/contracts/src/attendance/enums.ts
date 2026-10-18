@@ -276,7 +276,7 @@ export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number]
  * because the invoice, not the payroll close, is where they bite. PD-542 appends
  * `classification_missing`, the classification coverage gate for one department-month.
  * All reuse this table, this API and this screen. Migration 1293 adds G-93's
- * `sick_leave_attendance_conflict` after PD-661 and PD-673.
+ * `sick_leave_attendance_conflict` after PD-661, PD-673, and G-93.
  */
 export const QUEUE_KINDS = [
   'unpaired_punch',
@@ -354,7 +354,7 @@ export const QUEUE_KIND_LABEL_AR = {
   classification_missing: 'تصنيف الشهر غير مكتمل',
   cross_contract_overlap: 'تداخل حضور بين عقود الشخص',
   segment_conflict: 'تعارض بين الحضور المعتمد وبصمة الجهاز',
-  sick_leave_attendance_conflict: 'تعارض الإجازة المرضية مع الحضور',
+  sick_leave_attendance_conflict: 'تعارض الإجازة المدفوعة مع الحضور',
 } as const satisfies Record<QueueKind, string>
 
 // `PAYROLL_QUEUE_KINDS` (the payroll-owned kinds) lives in `payroll/enums.ts`, beside

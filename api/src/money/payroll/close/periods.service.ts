@@ -498,8 +498,13 @@ export async function overrideBlocker(
   //
   // It is refused here as a per-kind guard rather than by relying on the general overridable
   // set: a new kind inherits nothing. This is the route wall for the R7 held-evidence state.
-  const conflictItem = await appPool().query<{ id: string; kind: string }>(
-    `SELECT id, kind
+  const conflictItem = await appPool().query<{ id: string; kind: string; leave_type_names_ar: string[] }>(
+    `SELECT id, kind,
+            ARRAY(
+              SELECT jsonb_array_elements_text(CASE
+                WHEN jsonb_typeof(evidence->'leave_type_names_ar') = 'array'
+                  THEN evidence->'leave_type_names_ar' ELSE '[]'::jsonb END)
+            ) AS leave_type_names_ar
        FROM review_queue_item
       WHERE id = $1 AND legal_entity_id = $2
         AND kind IN ('segment_conflict', 'sick_leave_attendance_conflict')
@@ -508,14 +513,17 @@ export async function overrideBlocker(
   )
   if (conflictItem.rows[0]) {
     const sickConflict = conflictItem.rows[0].kind === 'sick_leave_attendance_conflict'
+    const leaveNames = conflictItem.rows[0].leave_type_names_ar.length
+      ? `الإجازة ${conflictItem.rows[0].leave_type_names_ar.map((name) => `«${name}»`).join('، ')}`
+      : 'الإجازة المدفوعة'
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 409,
       messageAr: sickConflict
-        ? 'لا يمكن تجاوز تعارض الحضور مع الإجازة المرضية — صحّح الحضور من شبكة الدوام الشهرية ثم أعد الإقفال'
+        ? `لا يمكن تجاوز تعارض الحضور مع ${leaveNames} — صحّح الحضور من شبكة الدوام الشهرية ثم أعد الإقفال`
         : 'لا يمكن تجاوز تعارض الفترات — يُحل التعارض في سجل المراجعة ثم يُعاد الإقفال',
       messageEn: sickConflict
-        ? 'an attendance/approved sick-leave conflict cannot be overridden; correct attendance and re-run the close (G-93)'
+        ? 'an attendance/approved paid-leave conflict cannot be overridden; correct attendance and re-run the close (G-93)'
         : 'a segment conflict cannot be overridden; resolve it on the review queue and re-run the close (PD-673 §15.4)',
       details: {
         period_id: period.id,

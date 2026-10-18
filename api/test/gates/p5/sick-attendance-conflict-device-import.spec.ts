@@ -17,6 +17,8 @@ import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
+import { reconcileSickLeaveAttendanceConflicts } from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 
 const CONFLICT_DATES = ['2026-05-20', '2026-05-21']
 const DEVICE_SERIAL = 'G93-DEVICE-RESOLUTION-01'
@@ -36,11 +38,14 @@ describe('G-93 · audited resolution of late device attendance', () => {
     await app?.close()
   })
 
-  it('keeps T-5 punches, clears both measured conflicts through T-1 R8 reductions, prices sick leave once, and freezes', async () => {
+  it.each([
+    { typeKey: 'SICK', label: 'sick' },
+    { typeKey: 'ANNUAL', label: 'annual' },
+  ])('keeps T-5 punches, clears both $label conflicts through T-1 R8 reductions, prices leave once, and freezes', async ({ typeKey }) => {
     await seedPayrollRuleLayer()
-    const sickTypes = await seedLeaveTypesFixture()
-    const sickTypeId = sickTypes.SICK
-    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const types = await seedLeaveTypesFixture()
+    const leaveTypeId = types[typeKey]
+    if (!leaveTypeId) throw new Error(`seedLeaveTypesFixture returned no ${typeKey} type`)
 
     const workedDays = Array.from({ length: 31 }, (_, index) => index + 1)
       .filter((day) => new Date(Date.UTC(2026, 4, day)).getUTCDay() !== 5 && ![20, 21].includes(day))
@@ -73,7 +78,7 @@ describe('G-93 · audited resolution of late device attendance', () => {
     const request = await seedLeaveRequestFixture({
       personId: month.person.id,
       contractId: month.contract.id,
-      leaveTypeId: sickTypeId,
+      leaveTypeId,
       from: CONFLICT_DATES[0]!,
       to: CONFLICT_DATES[1]!,
       days: '2.00',
@@ -244,20 +249,99 @@ describe('G-93 · audited resolution of late device attendance', () => {
         ORDER BY line_type, id`,
       [started.run_id, month.person.id],
     )
-    const sickLines = pricedLines.filter((line) => line.line_type === 'leave_pay' && line.leave_type_id === sickTypeId)
-    expect(sickLines).toHaveLength(1)
-    // 2 × 8 h × 400 ÷ 248 = 25.806451…; as the final line of the person-month's basic+leave
+    const leaveLines = pricedLines.filter((line) => line.line_type === 'leave_pay' && line.leave_type_id === leaveTypeId)
+    expect(leaveLines).toHaveLength(1)
+    // Both seed tiers are 100% for these days: 2 × 8 h × 400 ÷ 248 = 25.806451…; as the
+    // final line of the person-month's basic+leave
     // entitlement it also carries the basic line's 4-dp truncation remainder (PD-767, G-91).
-    expect(sickLines[0]?.amount).toBe('25.8065')
+    expect(leaveLines[0]?.amount).toBe('25.8065')
     const overlappingBasic = await ownerPool().query(
       `SELECT id FROM payslip_line
         WHERE payslip_id = (SELECT id FROM payslip WHERE payroll_run_id = $1 AND person_id = $2)
           AND line_type = 'basic' AND attendance_record_id = ANY($3::text[])`,
       [started.run_id, month.person.id, deviceRecords.map((record) => record.id)],
     )
-    expect(overlappingBasic.rows, 'basic attendance pay is absent on the two reduced sick dates').toHaveLength(0)
+    expect(overlappingBasic.rows, 'basic attendance pay is absent on the two R8-reduced dates').toHaveLength(0)
     await expect(payroll.freeze(started.run_id, {
       reason: 'اعتماد نسخة الدفع بعد تصحيح ساعات الحضور',
     }, writeCtx)).resolves.toMatchObject({ run_id: started.run_id, frozen: true, status: 'frozen' })
+  })
+
+  it('measures an approved annual request after duplicate T-5 import and repeated rechecks only once per date', async () => {
+    await seedPayrollRuleLayer()
+    const types = await seedLeaveTypesFixture()
+    const annualTypeId = types.ANNUAL
+    if (!annualTypeId) throw new Error('seedLeaveTypesFixture returned no ANNUAL type')
+    const dates = ['2026-05-20', '2026-05-21']
+    const workedDays = Array.from({ length: 31 }, (_, index) => index + 1)
+      .filter((day) => new Date(Date.UTC(2026, 4, day)).getUTCDay() !== 5 && ![20, 21].includes(day))
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '400.0000', workedDays,
+    })
+    const serial = 'G93-ANNUAL-DEVICE-01'
+    const badge = 'G93-ANNUAL-DEVICE-BADGE'
+    const device = await ensureDeviceFixture(serial, { siteId: month.org.siteId })
+    await seedIdentifierFixture({
+      n: 1, personId: month.person.id, kind: 'biotime_id', value: badge,
+      scopeSiteId: month.org.siteId, scopeDeviceSerial: null,
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: annualTypeId,
+      from: dates[0]!, to: dates[1]!, days: '2.00', status: 'requested',
+    })
+    const approval = await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, {
+      actorId: 'G93-ANNUAL-T5-APPROVER', actorRole: 'hr_officer', realm: 'staff',
+      requestId: 'G93-ANNUAL-T5-APPROVAL', legalEntityId: month.org.legalEntityId,
+    })
+    expect(approval.request.status).toBe('approved')
+
+    const file = buildCsvUploadFixture(dates.flatMap((date) => [
+      { biotime_id: badge, date, time: '08:00', punch_state: 'Check In', serial },
+      { biotime_id: badge, date, time: '16:00', punch_state: 'Check Out', serial },
+    ]))
+    const { agent } = await app.asStaff()
+    const upload = () => agent.post('/api/imports')
+      .field('source_kind', 'csv_upload')
+      .field('device_id', device.id)
+      .attach('file', file.buffer, file.filename)
+    const first = await upload()
+    expect(first.status, first.text).toBe(201)
+    const firstBatch = (first.body as ImportResponse).batch?.id
+    if (!firstBatch) throw new Error('first annual T-5 import returned no batch id')
+    await drainClassificationRequests()
+
+    const duplicate = await upload()
+    expect(duplicate.status, duplicate.text).toBe(200)
+    expect((duplicate.body as { result?: string }).result).toBe('duplicate')
+    const duplicateBatch = (duplicate.body as ImportResponse).batch?.id
+    if (!duplicateBatch) throw new Error('duplicate annual T-5 import returned no batch id')
+    await drainClassificationRequests()
+    for (let count = 0; count < 2; count += 1) {
+      await withTransaction((tx) => reconcileSickLeaveAttendanceConflicts(tx, {
+        legalEntityId: month.org.legalEntityId, personIds: [month.person.id],
+      }))
+    }
+
+    const retained = await ownerPool().query<{ dates: string[]; records: number; events: number }>(
+      `SELECT array_agg(DISTINCT ar.entry_date::text ORDER BY ar.entry_date::text) AS dates,
+              count(DISTINCT ar.id)::int AS records,
+              (SELECT count(*)::int FROM punch_event WHERE import_batch_id = ANY($2::text[])) AS events
+         FROM attendance_record ar
+        WHERE ar.employment_contract_id = $1 AND ar.entry_date = ANY($3::date[])
+          AND NOT ar.voided_by_reattribution`,
+      [month.contract.id, [firstBatch, duplicateBatch], dates],
+    )
+    expect(retained.rows[0]).toEqual({ dates, records: 2, events: 4 })
+    const queue = await ownerPool().query<{ dates: string[]; count: number }>(
+      `SELECT array_agg(q.subject_ref->>'entry_date' ORDER BY q.subject_ref->>'entry_date') AS dates,
+              count(*)::int AS count
+         FROM review_queue_item q
+        WHERE q.legal_entity_id = $1 AND q.kind = 'sick_leave_attendance_conflict'
+          AND q.person_id = $2 AND q.status <> 'resolved' AND q.subject_ref->>'entry_date' = ANY($3::text[])`,
+      [month.org.legalEntityId, month.person.id, dates],
+    )
+    expect(queue.rows[0]).toEqual({ dates, count: 2 })
   })
 })

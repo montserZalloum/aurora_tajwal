@@ -109,6 +109,16 @@ const PAYSLIP_READ_COLUMNS = `
   p.id, p.legal_entity_id, p.payroll_run_id, p.person_id, p.employment_contract_id,
   p.is_person_primary, p.gross::text AS gross, p.deductions::text AS deductions,
   p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
+  COALESCE((
+    SELECT array_agg(DISTINCT names.name ORDER BY names.name)
+      FROM review_queue_item q
+      CROSS JOIN LATERAL jsonb_array_elements_text(CASE
+        WHEN jsonb_typeof(q.evidence->'leave_type_names_ar') = 'array'
+          THEN q.evidence->'leave_type_names_ar' ELSE '[]'::jsonb END) AS names(name)
+     WHERE p.halt_reason = 'sick_leave_attendance_conflict'
+       AND q.legal_entity_id = p.legal_entity_id AND q.person_id = p.person_id
+       AND q.kind = 'sick_leave_attendance_conflict' AND q.period = trim(p.period_ref)
+  ), '{}'::text[]) AS conflict_leave_type_names_ar,
   (SELECT CASE WHEN d.status = 'stale' THEN jsonb_build_object(
             'override_id', d.override_id, 'approved_amount', d.amount::text,
             'current_net', d.stale_current_net::text) END
@@ -122,6 +132,10 @@ const PAYSLIP_READ_COLUMNS = `
 function lastDayOfMonth(yearMonth: string): string {
   const [year, month] = yearMonth.split('-').map(Number)
   return new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
+}
+
+function conflictLeaveNamesAr(names: readonly string[] | null | undefined): string {
+  return names?.length ? `الإجازة ${names.map((name) => `«${name}»`).join('، ')}` : 'الإجازة المدفوعة'
 }
 
 type SubjectScope = {
@@ -1160,20 +1174,35 @@ export function createPayrollRunService() {
           })
         }
 
-        const { rows: staleSickConflictSlips } = await tx.query<{ id: string; person_id: string }>(
-          `SELECT id, person_id FROM payslip
-            WHERE payroll_run_id = $1 AND halt_reason = 'sick_leave_attendance_conflict'
-            ORDER BY person_id, id LIMIT 1`,
+        const { rows: staleSickConflictSlips } = await tx.query<{
+          id: string; person_id: string; leave_type_names_ar: string[]
+        }>(
+          `SELECT p.id, p.person_id,
+                  COALESCE((
+                    SELECT array_agg(DISTINCT names.name ORDER BY names.name)
+                      FROM review_queue_item q
+                      CROSS JOIN LATERAL jsonb_array_elements_text(CASE
+                        WHEN jsonb_typeof(q.evidence->'leave_type_names_ar') = 'array'
+                          THEN q.evidence->'leave_type_names_ar' ELSE '[]'::jsonb END) AS names(name)
+                     WHERE p.halt_reason = 'sick_leave_attendance_conflict'
+                       AND q.legal_entity_id = p.legal_entity_id AND q.person_id = p.person_id
+                       AND q.kind = 'sick_leave_attendance_conflict' AND q.period = trim(p.period_ref)
+                  ), '{}'::text[]) AS leave_type_names_ar
+             FROM payslip p
+            WHERE p.payroll_run_id = $1 AND p.halt_reason = 'sick_leave_attendance_conflict'
+            ORDER BY p.person_id, p.id LIMIT 1`,
           [run.id],
         )
         if (staleSickConflictSlips[0]) {
+          const leaveNames = conflictLeaveNamesAr(staleSickConflictSlips[0].leave_type_names_ar)
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
             status: 409,
             messageAr:
-              'لا يمكن تجميد نسخة ما زالت تتضمن تعارضاً بين الإجازة المرضية والحضور. صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+              `لا يمكن تجميد نسخة ما زالت تتضمن تعارض الحضور مع ${leaveNames}. ` +
+              'صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
             messageEn:
-              'this run still contains a sick-leave/attendance conflict halt; correct attendance and start a fresh run before freezing',
+              'this run still contains a paid-leave/attendance conflict halt; correct attendance and start a fresh run before freezing',
             details: {
               run_id: run.id,
               payslip_id: staleSickConflictSlips[0].id,
@@ -1186,8 +1215,14 @@ export function createPayrollRunService() {
           id: string
           person_id: string
           entry_date: string
+          leave_type_names_ar: string[]
         }>(
-          `SELECT q.id, q.person_id, q.subject_ref->>'entry_date' AS entry_date
+          `SELECT q.id, q.person_id, q.subject_ref->>'entry_date' AS entry_date,
+                  ARRAY(
+                    SELECT jsonb_array_elements_text(CASE
+                      WHEN jsonb_typeof(q.evidence->'leave_type_names_ar') = 'array'
+                        THEN q.evidence->'leave_type_names_ar' ELSE '[]'::jsonb END)
+                  ) AS leave_type_names_ar
              FROM review_queue_item q
              JOIN payslip p
                ON p.payroll_run_id = $1
@@ -1220,14 +1255,15 @@ export function createPayrollRunService() {
           [run.id, run.legal_entity_id],
         )
         if (unresolvedSickConflicts[0]) {
+          const leaveNames = conflictLeaveNamesAr(unresolvedSickConflicts[0].leave_type_names_ar)
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
             status: 409,
             messageAr:
-              `لا يمكن تجميد النسخة بسبب تعارض الحضور مع الإجازة المرضية في ${unresolvedSickConflicts[0].entry_date}. ` +
+              `لا يمكن تجميد النسخة بسبب تعارض الحضور مع ${leaveNames} في ${unresolvedSickConflicts[0].entry_date}. ` +
               'صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
             messageEn:
-              `the payroll run has an unresolved sick-leave/attendance conflict on ${unresolvedSickConflicts[0].entry_date}; correct attendance and rerun before freezing`,
+              `the payroll run has an unresolved paid-leave/attendance conflict on ${unresolvedSickConflicts[0].entry_date}; correct attendance and rerun before freezing`,
             details: {
               run_id: run.id,
               queue_item_id: unresolvedSickConflicts[0].id,
@@ -1378,6 +1414,7 @@ function parseHalts(haltReasons: unknown): Array<{
   queue_item_id: string | null
   conflict_item_ids?: string[]
   conflict_dates?: string[]
+  conflict_leave_type_names_ar?: string[]
   rule_ids?: string[]
 }> {
   const valid = new Set([
@@ -1405,6 +1442,7 @@ function parseHalts(haltReasons: unknown): Array<{
     queue_item_id: string | null
     conflict_item_ids?: string[]
     conflict_dates?: string[]
+    conflict_leave_type_names_ar?: string[]
     rule_ids?: string[]
     summed_net?: string
     payslip_id?: string
@@ -1429,6 +1467,13 @@ function parseHalts(haltReasons: unknown): Array<{
         ? {
             conflict_dates: ((entry as { conflict_dates: unknown[] }).conflict_dates)
               .filter((date): date is string => typeof date === 'string' && dateString.safeParse(date).success)
+              .sort(),
+          }
+        : {}),
+      ...((entry as { conflict_leave_type_names_ar?: unknown }).conflict_leave_type_names_ar instanceof Array
+        ? {
+            conflict_leave_type_names_ar: ((entry as { conflict_leave_type_names_ar: unknown[] }).conflict_leave_type_names_ar)
+              .filter((name): name is string => typeof name === 'string')
               .sort(),
           }
         : {}),
@@ -1586,6 +1631,9 @@ function mapPayslipRow(row: Record<string, unknown>): PayrollRunPayslipsResponse
       row['negative_net_decision_stale'] && typeof row['negative_net_decision_stale'] === 'object'
         ? row['negative_net_decision_stale'] as { override_id: string; approved_amount: string; current_net: string }
         : null,
+    conflict_leave_type_names_ar: Array.isArray(row['conflict_leave_type_names_ar'])
+      ? (row['conflict_leave_type_names_ar'] as unknown[]).filter((name): name is string => typeof name === 'string')
+      : [],
     person_name_ar: (row['person_name_ar'] as string | null) ?? null,
     master_job_number: (row['master_job_number'] as string | null) ?? null,
     job_title_ar: (row['job_title_ar'] as string | null) ?? null,

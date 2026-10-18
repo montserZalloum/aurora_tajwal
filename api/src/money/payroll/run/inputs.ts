@@ -231,6 +231,7 @@ export type PayrollInputs = {
         ruleIds: string[]
         conflictItemIds?: string[]
         conflictDates?: string[]
+        conflictLeaveTypeNamesAr?: string[]
       }
     | null
   /**

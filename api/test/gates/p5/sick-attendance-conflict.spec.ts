@@ -3,7 +3,7 @@ import { withTransaction } from '../../../src/platform/db/tx.js'
 import { seedLeaveRequestFixture, seedLeaveTypesFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedImportBatchFixture, seedPunchEventsFixture } from '../../fixtures/p3/index.js'
-import { createLeaveRequestService } from '../../../src/money/payroll/index.js'
+import { createLeaveRequestService, createLeaveTypeService } from '../../../src/money/payroll/index.js'
 import { reconcileSickLeaveAttendanceConflicts } from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
 import { lockPersonSegments } from '../../../src/operations/attendance/index.js'
 import { manualPair } from '../../../src/operations/attendance/ingestion/punches.service.js'
@@ -194,7 +194,7 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
     expect(requestState.rows[0]?.status).toBe('requested')
   })
 
-  it('keeps the new refusal sick-only when annual leave covers an attended date', async () => {
+  it('refuses annual leave when payroll-effective attendance already covers the date', async () => {
     const types = await seedLeaveTypesFixture()
     const annualTypeId = types.ANNUAL
     if (!annualTypeId) throw new Error('seedLeaveTypesFixture returned no ANNUAL type')
@@ -214,12 +214,148 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
     )
     expect(attendance.rows[0]?.basic_seconds).toBeGreaterThan(0)
 
-    const approved = await createLeaveRequestService().decide(request.id, {
+    await expect(createLeaveRequestService().decide(request.id, {
       note: null, document_key: null, condition_kind: null,
     }, {
       actorId: 'G93-ANNUAL-APPROVER', actorRole: 'hr_officer', realm: 'staff', requestId: 'G93-ANNUAL-APPROVAL',
+    })).rejects.toMatchObject({ status: 409, code: 'SickLeaveAttendanceConflict' })
+
+    const state = await ownerPool().query<{ status: string; tier_applied: unknown[] }>(
+      'SELECT status, tier_applied FROM leave_request WHERE id = $1', [request.id],
+    )
+    expect(state.rows[0]).toEqual({ status: 'requested', tier_applied: [] })
+  })
+
+  it.each([
+    { kind: 'annual', typeKey: 'ANNUAL', nameAr: 'إجازة سنوية' },
+    { kind: 'other-paid', typeKey: 'OTHER', nameAr: 'إجازة تدريب مدفوعة' },
+    { kind: 'bereavement', typeKey: 'BEREAVEMENT', nameAr: 'إجازة وفاة (عزاء)' },
+  ])('refuses $kind approval with sorted dates before any entitlement write', async ({ typeKey, nameAr }) => {
+    const types = await seedLeaveTypesFixture()
+    let leaveTypeId = types[typeKey]
+    if (typeKey === 'OTHER') {
+      const created = await createLeaveTypeService().create({
+        kind: 'other',
+        name_ar: nameAr,
+        annual_entitlement_days: '0.00',
+        accrual_rule: 'none',
+        carries_over: false,
+        expires_with_contract_year: false,
+        balance_cap_days: null,
+        requires_document: false,
+        direct_grant: false,
+        counts_toward_rest_week: true,
+        window_kind: 'per_contract_year',
+        tiers: [{
+          sequence: 1, from_day: 1, to_day: null, pay_percentage: '100.00',
+          condition_kind: 'none', condition_evidence_required: false,
+        }],
+      }, {
+        actorId: 'G93-ANNUAL-APPROVER', actorRole: 'hr_officer', realm: 'staff', requestId: 'G93-OTHER-TYPE',
+      })
+      leaveTypeId = created.leave_type.id
+    }
+    if (!leaveTypeId) throw new Error(`missing leave type for ${typeKey}`)
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [12, 13],
     })
-    expect(approved.request.status).toBe('approved')
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId,
+      from: '2026-05-12', to: '2026-05-13', days: '2.00', status: 'requested',
+    })
+    const before = await ownerPool().query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM leave_balance WHERE person_id = $1 AND leave_type_id = $2',
+      [month.person.id, leaveTypeId],
+    )
+
+    const outcome = await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, {
+      actorId: 'G93-ANNUAL-APPROVER', actorRole: 'hr_officer', realm: 'staff', requestId: `G93-${typeKey}-APPROVAL`,
+    }).then((value) => ({ value }), (error: unknown) => ({ error }))
+
+    expect(outcome).toHaveProperty('error')
+    const error = 'error' in outcome ? outcome.error as { status?: number; code?: string; messageAr?: string } : null
+    expect(error).toMatchObject({ status: 409, code: 'SickLeaveAttendanceConflict' })
+    expect(error?.messageAr).toContain(nameAr)
+    expect(error?.messageAr?.indexOf('2026-05-12')).toBeLessThan(error?.messageAr?.indexOf('2026-05-13') ?? -1)
+
+    const after = await ownerPool().query<{ status: string; tier_applied: unknown[] }>(
+      'SELECT status, tier_applied FROM leave_request WHERE id = $1', [request.id],
+    )
+    expect(after.rows[0]).toEqual({ status: 'requested', tier_applied: [] })
+    const afterBalance = await ownerPool().query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM leave_balance WHERE person_id = $1 AND leave_type_id = $2',
+      [month.person.id, leaveTypeId],
+    )
+    expect(afterBalance.rows[0]?.count).toBe(before.rows[0]?.count)
+  })
+
+  it('raises one type-named conflict per date when T-1 manual attendance arrives after a paid other request', async () => {
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    const typeName = 'إجازة تدريب مدفوعة'
+    const created = await createLeaveTypeService().create({
+      kind: 'other',
+      name_ar: typeName,
+      annual_entitlement_days: '0.00',
+      accrual_rule: 'none',
+      carries_over: false,
+      expires_with_contract_year: false,
+      balance_cap_days: null,
+      requires_document: false,
+      direct_grant: false,
+      counts_toward_rest_week: true,
+      window_kind: 'per_contract_year',
+      tiers: [{
+        sequence: 1, from_day: 1, to_day: null, pay_percentage: '100.00',
+        condition_kind: 'none', condition_evidence_required: false,
+      }],
+    }, {
+      actorId: 'G93-ANNUAL-APPROVER', actorRole: 'hr_officer', realm: 'staff', requestId: 'G93-OTHER-T1-TYPE',
+    })
+    const dates = ['2026-05-12', '2026-05-13']
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: created.leave_type.id,
+      from: dates[0]!, to: dates[1]!, days: '2.00', status: 'requested',
+    })
+    const approval = await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, {
+      actorId: 'G93-ANNUAL-APPROVER', actorRole: 'hr_officer', realm: 'staff',
+      requestId: 'G93-OTHER-T1-APPROVAL', legalEntityId: month.org.legalEntityId,
+    })
+    expect(approval.request.status).toBe('approved')
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'G93_OTHER_T1' })
+    const { agent } = await app.asStaff()
+    for (const date of dates) {
+      const response = await agent.post('/api/attendance/manual').send({
+        contract_id: month.contract.id, entry_date: date, in_at: '08:00', out_at: '16:00',
+        reason_code_id: reasonCodeId, note: 'إثبات الدوام المسجل',
+      })
+      expect(response.status, response.text).toBe(201)
+    }
+
+    const queue = await ownerPool().query<{ date: string; names: string[]; instruction: string }>(
+      `SELECT subject_ref->>'entry_date' AS date,
+              evidence->'leave_type_names_ar' AS names,
+              evidence->>'resolution_instruction_ar' AS instruction
+         FROM review_queue_item
+        WHERE legal_entity_id = $1 AND kind = 'sick_leave_attendance_conflict'
+          AND person_id = $2 AND subject_ref->>'entry_date' = ANY($3::text[]) AND status <> 'resolved'
+        ORDER BY date`,
+      [month.org.legalEntityId, month.person.id, dates],
+    )
+    expect(queue.rows).toHaveLength(2)
+    expect(queue.rows.map((row) => row.date)).toEqual(dates)
+    for (const item of queue.rows) {
+      expect(item.names).toContain(typeName)
+      expect(item.instruction).toContain(typeName)
+      expect(item.instruction).toContain(item.date)
+      expect(item.instruction).toContain('شبكة الدوام الشهرية')
+      expect(item.instruction).toContain('طابور المراجعة')
+    }
   })
 
   it('raises a conflict when T-1 manual attendance is created after sick leave was approved', async () => {
@@ -463,7 +599,10 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
     expect(state.rows[0]?.status).toBe('requested')
   })
 
-  it('serializes the real leave decision and T-6 pairing services on two connections in both orderings', async () => {
+  it.each([
+    { typeKey: 'SICK', label: 'sick' },
+    { typeKey: 'BEREAVEMENT', label: 'bereavement' },
+  ])('serializes $label approval and T-6 pairing services on two connections in both orderings', async ({ typeKey }) => {
     await ownerPool().query(
       `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
        VALUES ('p5-fixture', 'staff', 'p5-fixture', 'P5 fixture actor', 'active', 'p5-fixture'),
@@ -471,8 +610,8 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
        ON CONFLICT (id) DO NOTHING`,
     )
     const types = await seedLeaveTypesFixture()
-    const sickTypeId = types.SICK
-    if (!sickTypeId) throw new Error('seedLeaveTypesFixture returned no SICK type')
+    const leaveTypeId = types[typeKey]
+    if (!leaveTypeId) throw new Error(`seedLeaveTypesFixture returned no ${typeKey} type`)
     const first = await seedPayrollMonthFixture({
       period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
     })
@@ -480,11 +619,11 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
       period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [], org: first.org,
     })
     const firstRequest = await seedLeaveRequestFixture({
-      personId: first.person.id, contractId: first.contract.id, leaveTypeId: sickTypeId,
+      personId: first.person.id, contractId: first.contract.id, leaveTypeId,
       from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'requested',
     })
     const secondRequest = await seedLeaveRequestFixture({
-      personId: second.person.id, contractId: second.contract.id, leaveTypeId: sickTypeId,
+      personId: second.person.id, contractId: second.contract.id, leaveTypeId,
       from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'requested',
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'G93_CONCURRENT_PAIR' })

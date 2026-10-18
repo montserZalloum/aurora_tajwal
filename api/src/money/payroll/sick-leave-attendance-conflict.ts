@@ -11,13 +11,16 @@ import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
 
-export const SICK_LEAVE_ATTENDANCE_CONFLICT = 'sick_leave_attendance_conflict' as const
+/** Persisted queue / halt key; retain the old sick-prefixed value for stored-row compatibility. */
+export const LEAVE_ATTENDANCE_CONFLICT_KIND = 'sick_leave_attendance_conflict' as const
+export const SICK_LEAVE_ATTENDANCE_CONFLICT = LEAVE_ATTENDANCE_CONFLICT_KIND
 
 export type SickLeaveAttendanceConflict = {
   personId: string
   entryDate: string
   queueItemIds: string[]
   leaveRequestIds: string[]
+  leaveTypeNamesAr: string[]
   attendanceRecordIds: string[]
 }
 
@@ -26,6 +29,7 @@ type ConflictRow = {
   person_id: string
   entry_date: string
   leave_request_ids: string[]
+  leave_type_names_ar: string[]
   attendance_record_ids: string[]
   attendance_contract_ids: string[]
   leave_contract_ids: string[]
@@ -35,6 +39,65 @@ type ConflictRow = {
 
 /** Effective, attributed attendance is priceable only with positive payable seconds. */
 const payrollAttendedDayPredicate = (alias: string): string => `${alias}.payable_seconds > 0`
+
+/**
+ * The request-level G-93 predicate mirrors the money kernel's `tier_applied` precedence.
+ * Approved snapshots with a positive day are eligible as a whole request, including any
+ * zero-priced tail dates. Only legacy requests with no applied entries consult the active
+ * unconditional type ladder and the kernel's 100% fallback. Sick remains eligible by its
+ * established rule, even when its approved snapshot is entirely zero.
+ */
+export function leaveAttendanceConflictEligibleSql(requestAlias = 'lr', typeAlias = 'lt'): string {
+  for (const alias of [requestAlias, typeAlias]) {
+    if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new Error(`invalid SQL alias: ${alias}`)
+  }
+  const appliedPct = (entry: string) => `CASE
+      WHEN jsonb_typeof(${entry}->'pct') = 'string'
+       AND ${entry}->>'pct' ~ '^[0-9]+([.][0-9]+)?$'
+        THEN (${entry}->>'pct')::numeric
+      WHEN jsonb_typeof(${entry}->'pay_percentage') = 'string'
+       AND ${entry}->>'pay_percentage' ~ '^[0-9]+([.][0-9]+)?$'
+        THEN (${entry}->>'pay_percentage')::numeric
+      ELSE 0
+    END`
+  const appliedArray = `CASE
+    WHEN jsonb_typeof(${requestAlias}.tier_applied) = 'array' THEN ${requestAlias}.tier_applied
+    ELSE '[]'::jsonb
+  END`
+  return `(
+    ${typeAlias}.kind = 'sick'
+    OR (
+      jsonb_typeof(${requestAlias}.tier_applied) = 'array'
+      AND jsonb_array_length(${appliedArray}) > 0
+      AND EXISTS (
+        SELECT 1
+          FROM jsonb_array_elements(${appliedArray}) AS applied(value)
+         WHERE ${appliedPct('applied.value')} > 0
+      )
+    )
+    OR (
+      jsonb_array_length(${appliedArray}) = 0
+      AND EXISTS (
+        SELECT 1
+          FROM generate_series(
+            1,
+            (${requestAlias}.to_date - ${requestAlias}.from_date) + 1
+          ) AS covered(day_index)
+         WHERE COALESCE((
+           SELECT tier.pay_percentage
+             FROM leave_tier tier
+            WHERE tier.leave_type_id = ${requestAlias}.leave_type_id
+              AND tier.condition_kind = 'none'
+              AND tier.archived_at IS NULL
+              AND tier.from_day <= covered.day_index
+              AND (tier.to_day IS NULL OR tier.to_day >= covered.day_index)
+            ORDER BY tier.sequence
+            LIMIT 1
+         ), 100.00::numeric) > 0
+      )
+    )
+  )`
+}
 
 /**
  * The payroll attendance predicate: a non-voided, complete, attributed attendance record
@@ -63,6 +126,7 @@ const LIVE_CONFLICT_MEASURE_SQL = `
   SELECT cd.legal_entity_id, cd.person_id,
          to_char(cd.entry_date, 'YYYY-MM-DD') AS entry_date,
          array_agg(DISTINCT lr.id ORDER BY lr.id) AS leave_request_ids,
+         array_agg(DISTINCT lt.name_ar ORDER BY lt.name_ar) AS leave_type_names_ar,
          array_agg(DISTINCT ar.id ORDER BY ar.id) AS attendance_record_ids,
          array_agg(DISTINCT ar.employment_contract_id ORDER BY ar.employment_contract_id) AS attendance_contract_ids,
          array_agg(DISTINCT leave_contract.id ORDER BY leave_contract.id) AS leave_contract_ids,
@@ -89,7 +153,7 @@ const LIVE_CONFLICT_MEASURE_SQL = `
     JOIN leave_type lt
       ON lt.id = lr.leave_type_id
      AND lt.legal_entity_id = lr.legal_entity_id
-     AND lt.kind = 'sick'
+     AND ${leaveAttendanceConflictEligibleSql('lr', 'lt')}
     JOIN employment_contract leave_contract
       ON leave_contract.id = lr.employment_contract_id
      AND leave_contract.legal_entity_id = lr.legal_entity_id
@@ -141,9 +205,16 @@ export async function sickAttendanceConflictDatesForApproval(
     .map((row) => row.entry_date))].sort()
 }
 
-export async function refuseSickLeaveApprovalForAttendance(
+export async function refuseLeaveApprovalForAttendance(
   tx: Tx,
-  input: { legalEntityId: string; personId: string; employmentContractId: string; fromDate: string; toDate: string },
+  input: {
+    legalEntityId: string
+    personId: string
+    employmentContractId: string
+    fromDate: string
+    toDate: string
+    leaveTypeNameAr: string
+  },
 ): Promise<void> {
   // Approval and attendance writers share the person-arrival advisory lock. Payroll and
   // classification completion only measure live state and never acquire it, preserving the
@@ -155,13 +226,16 @@ export async function refuseSickLeaveApprovalForAttendance(
     code: DOMAIN_ERROR_CODES.SickLeaveAttendanceConflict,
     status: 409,
     messageAr:
-      `لا يمكن اعتماد الإجازة المرضية: يوجد حضور مسجّل في الأيام ${conflictingDates.join('، ')}. ` +
+      `لا يمكن اعتماد طلب «${input.leaveTypeNameAr}»: يوجد حضور مسجّل في الأيام ${conflictingDates.join('، ')}. ` +
       'صحّح الحضور من شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
     messageEn:
-      `Sick leave cannot be approved because payroll-effective attendance exists on ${conflictingDates.join(', ')}. Correct the attendance before retrying; if the attendance is genuine, contact an authorised administrator to review the case.`,
+      `The ${input.leaveTypeNameAr} request cannot be approved because payroll-effective attendance exists on ${conflictingDates.join(', ')}. Correct the attendance before retrying; if the attendance is genuine, contact an authorised administrator to review the case.`,
     details: { person_id: input.personId, conflicting_dates: conflictingDates },
   })
 }
+
+/** Backward-compatible import for the original G-93 approval seam. */
+export const refuseSickLeaveApprovalForAttendance = refuseLeaveApprovalForAttendance
 
 export async function reconcileSickLeaveAttendanceConflicts(
   tx: Tx,
@@ -216,7 +290,7 @@ export async function reconcileSickLeaveAttendanceConflicts(
   )
   const entityCode = entities[0]?.code
   if (!entityCode) throw new Error(`sick leave attendance conflict: missing legal entity ${input.legalEntityId}`)
-  const resolved = await resolveQueueSlaForEntity(entityCode, SICK_LEAVE_ATTENDANCE_CONFLICT)
+  const resolved = await resolveQueueSlaForEntity(entityCode, LEAVE_ATTENDANCE_CONFLICT_KIND)
   const roleCode = resolved?.sla.escalates_to_role ?? null
   const { rows: roles } = roleCode
     ? await tx.query<{ id: string }>('SELECT id FROM role WHERE code = $1', [roleCode])
@@ -229,7 +303,7 @@ export async function reconcileSickLeaveAttendanceConflicts(
   }
 
   const items: QueueItemWrite<'sick_leave_attendance_conflict'>[] = priceableRows.map((row) => ({
-    kind: SICK_LEAVE_ATTENDANCE_CONFLICT,
+    kind: LEAVE_ATTENDANCE_CONFLICT_KIND,
     legalEntityId: row.legal_entity_id,
     subjectRef: { person_id: row.person_id, entry_date: row.entry_date },
     personId: row.person_id,
@@ -241,10 +315,13 @@ export async function reconcileSickLeaveAttendanceConflicts(
     evidence: {
       entry_date: row.entry_date,
       leave_request_ids: row.leave_request_ids,
+      leave_type_names_ar: row.leave_type_names_ar,
       attendance_record_ids: row.attendance_record_ids,
       attendance_contract_ids: row.attendance_contract_ids,
       resolution_instruction_ar:
-        'صحّح الحضور من شبكة الدوام الشهرية. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+        `يوجد حضور مسجّل في ${row.entry_date} خلال إجازة «${row.leave_type_names_ar.join('، ')}» معتمدة. ` +
+        'راجع التاريخ في شبكة الدوام الشهرية وصحّح الحضور، ثم تابع البند من طابور المراجعة. ' +
+        'وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
     },
   }))
   await raiseQueueItems(tx, items, () => sla)
@@ -259,7 +336,7 @@ export async function reconcileSickLeaveAttendanceConflicts(
         AND q.kind = $2
         AND q.status <> 'resolved'
       ORDER BY q.person_id, q.subject_ref->>'entry_date', q.id`,
-    [input.legalEntityId, SICK_LEAVE_ATTENDANCE_CONFLICT, JSON.stringify(priceableRows.map((row) => ({
+    [input.legalEntityId, LEAVE_ATTENDANCE_CONFLICT_KIND, JSON.stringify(priceableRows.map((row) => ({
       person_id: row.person_id,
       entry_date: row.entry_date,
     })))],
@@ -274,6 +351,7 @@ export async function reconcileSickLeaveAttendanceConflicts(
       entryDate: row.entry_date,
       queueItemIds,
       leaveRequestIds: row.leave_request_ids,
+      leaveTypeNamesAr: row.leave_type_names_ar,
       attendanceRecordIds: row.attendance_record_ids,
     }
     const list = conflictsByPerson.get(row.person_id) ?? []
@@ -313,7 +391,7 @@ export async function hasSickLeaveAttendanceConflict(
       WHERE lr.legal_entity_id = $1
         AND lr.person_id = $2
         AND lr.status = 'approved'
-        AND lt.kind = 'sick'
+        AND ${leaveAttendanceConflictEligibleSql('lr', 'lt')}
         AND lr.from_date <= ar.entry_date
         AND lr.to_date >= ar.entry_date`,
     [legalEntityId, personId, entryDate],
@@ -335,7 +413,7 @@ export const sickLeaveAttendanceConflictRecheck: QueueRecheck = async (items, tx
     if (await hasSickLeaveAttendanceConflict(tx, item.legal_entity_id, personId, entryDate)) continue
     cleared.push({
       id: item.id,
-      note: `أُعيد قياس الحضور والإجازة المرضية في ${entryDate} ولم يعد يوجد أجر حضور متعارض بعد تصحيح الدوام.`,
+      note: `أُعيد قياس الحضور والإجازة في ${entryDate} ولم يعد يوجد أجر حضور متعارض بعد تصحيح الدوام.`,
     })
   }
   return cleared

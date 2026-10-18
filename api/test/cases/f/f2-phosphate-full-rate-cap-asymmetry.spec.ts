@@ -180,6 +180,7 @@ describe('F2 · Phosphate: full rate on both types, symmetric cap, bereavement a
       payRateKind: 'monthly',
       payRate: '290.0000',
       hoursPerDay: 8,
+      workedDays: [],
       classify: false,
     })
     const seeded = await seedLeaveRequestFixture({

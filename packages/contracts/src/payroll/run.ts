@@ -70,8 +70,10 @@ export const payrollRunHaltSchema = z.strictObject({
   queue_item_id: id.nullable(),
   /** All measured day conflicts behind one person-window halt; queue_item_id stays the primary link. */
   conflict_item_ids: z.array(id).optional(),
-  /** G-93 dates covered by a measured sick-leave/attendance conflict. */
+  /** G-93 dates covered by a measured paid-leave/attendance conflict. */
   conflict_dates: z.array(dateString).optional(),
+  /** Configured leave names from the measured conflict evidence. */
+  conflict_leave_type_names_ar: z.array(z.string()).optional(),
   summed_net: moneyString.optional(),
   payslip_id: id.optional(),
   person_name_ar: z.string().nullable().optional(),
