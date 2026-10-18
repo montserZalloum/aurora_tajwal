@@ -18,6 +18,15 @@ export type PayrollInputChangeSource = {
   operation: string
 }
 
+export type PayrollInputChangeInput = {
+  legalEntityId: string
+  contractIds: readonly string[]
+  from: string
+  to: string
+  source: PayrollInputChangeSource
+  actorId: string | null
+}
+
 export type PayrollRunAllowanceFreshness = {
   run_id: string
   frozen: boolean
@@ -68,19 +77,35 @@ export async function lockPayrollAllowanceContracts(
   )
 }
 
+/**
+ * Correction callers hold their person-arrival advisory lock first, then MUST call this
+ * before taking their own accounting-period locks or leave-row locks. The shared SQL
+ * resolver expands the full monthly department-period and cycle-half set; SQL acquires all
+ * sorted periods, then sorted cycles, then sorted contract advisory locks. Calling this
+ * after taking only a subset of affected periods can invert the allowance trigger's order,
+ * so row-lock re-entrancy does not excuse a late call. `markPayrollRunsForInputChange`
+ * repeats this same full set after the caller has already acquired it; those re-locks are
+ * harmless because the transaction already owns the ordered locks.
+ */
+export async function lockPayrollInputChangeSubjects(
+  tx: Tx,
+  input: Pick<PayrollInputChangeInput, 'legalEntityId' | 'contractIds' | 'from' | 'to'>,
+): Promise<void> {
+  const contracts = [...new Set(input.contractIds)].toSorted()
+  if (contracts.length === 0) return
+  await tx.query(
+    'SELECT payroll_lock_input_change_subjects($1, $2::text[], $3::date, $4::date)',
+    [input.legalEntityId, contracts, input.from, input.to],
+  )
+}
+
 export async function markPayrollRunsForInputChange(
   tx: Tx,
-  input: {
-    legalEntityId: string
-    contractIds: readonly string[]
-    from: string
-    to: string
-    source: PayrollInputChangeSource
-    actorId: string | null
-  },
+  input: PayrollInputChangeInput,
 ): Promise<{ staleRunIds: string[]; outdatedFrozenRunIds: string[] }> {
   if (input.contractIds.length === 0) return { staleRunIds: [], outdatedFrozenRunIds: [] }
   const contracts = [...new Set(input.contractIds)].toSorted()
+  await lockPayrollInputChangeSubjects(tx, input)
   await tx.query(
     `SELECT set_config('tajwal.payroll_input_actor_id', $1, true)`,
     [input.actorId ?? ''],
@@ -223,4 +248,53 @@ export async function assertPayrollRunsAllowanceFresh(
   for (const runId of [...new Set(runIds)].toSorted()) {
     await assertPayrollRunAllowanceFresh(tx, runId, screen)
   }
+}
+
+/** A transmitted amount is final; a successor difference is carried, never paid twice. */
+export async function assertNoTransmittedDifferenceForPayrollRuns(
+  tx: Queryable,
+  input: {
+    runIds: readonly string[]
+    personId?: string
+    screen: 'P-10' | 'P-12'
+    includeAcknowledged?: boolean
+  },
+): Promise<void> {
+  const runIds = [...new Set(input.runIds)].toSorted()
+  if (runIds.length === 0) return
+  const { rows } = await tx.query<{
+    id: string
+    new_payroll_run_id: string
+    status: 'open' | 'acknowledged'
+  }>(
+    `SELECT id, new_payroll_run_id, status
+       FROM payroll_transmitted_difference
+      WHERE new_payroll_run_id = ANY($1::text[])
+        AND (status = 'open' OR ($3::boolean AND status = 'acknowledged'))
+        AND ($2::text IS NULL OR person_id = $2)
+      ORDER BY created_at, id
+      LIMIT 1`,
+    [runIds, input.personId ?? null, input.includeAcknowledged ?? true],
+  )
+  const difference = rows[0]
+  if (!difference) return
+  const open = difference.status === 'open'
+  const screenName = input.screen === 'P-12' ? 'تجميع التسوية' : 'الصرف وتعليمات الدفع'
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: open
+      ? `هناك فرق تحويل سابق بانتظار الإقرار. افتح شاشة إقفال الفترة؛ يبقى التحويل السابق كما أُرسل ويُعالج الفرق لاحقاً كبند فروقات قبل متابعة «${screenName}».`
+      : `أُقرّ أن التحويل السابق يغطي هذا المبلغ. لا تُنشئ صرفاً جديداً؛ سجّل الفرق كبند فروقات في فترة مفتوحة لاحقة قبل متابعة «${screenName}».`,
+    messageEn: open
+      ? 'a transmitted payroll difference still needs acknowledgement; the original transfer remains final'
+      : 'this successor amount was already recognized as disbursed; carry it through a later settlement component instead of paying it again',
+    details: {
+      reason: open
+        ? 'payroll_transmitted_difference_acknowledgement_required'
+        : 'payroll_transmitted_difference_already_disbursed',
+      run_id: difference.new_payroll_run_id,
+      transmitted_difference_id: difference.id,
+    },
+  })
 }

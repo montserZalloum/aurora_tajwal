@@ -15,7 +15,10 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
 import { type Tx } from '../../platform/db/tx.js'
-import { assertPayrollRunsAllowanceFresh } from '../payroll/run/freshness.js'
+import {
+  assertNoTransmittedDifferenceForPayrollRuns,
+  assertPayrollRunsAllowanceFresh,
+} from '../payroll/run/freshness.js'
 import type { PaymentFileDownload, PaymentFileService } from './index.js'
 import {
   ensureActor,
@@ -139,6 +142,10 @@ export function createPaymentFileService(): PaymentFileService {
           sourceRuns.map((source) => source.payroll_run_id),
           'P-10',
         )
+        await assertNoTransmittedDifferenceForPayrollRuns(tx, {
+          runIds: sourceRuns.map((source) => source.payroll_run_id),
+          screen: 'P-10',
+        })
         const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
         const total = Money.sum(amounts, 2).toString()
         const id = ulid()
@@ -317,6 +324,10 @@ export function createPaymentFileService(): PaymentFileService {
           sourceRuns.map((source) => source.payroll_run_id),
           'P-10',
         )
+        await assertNoTransmittedDifferenceForPayrollRuns(tx, {
+          runIds: sourceRuns.map((source) => source.payroll_run_id),
+          screen: 'P-10',
+        })
         // E2E-R02-014: a filed instruction is frozen (PD-575) so a newer completed run's
         // refresh never edits its `amount` — it goes stale instead, and `amount <>
         // settlement.net_payable` is exactly that: the file's bytes/hash no longer

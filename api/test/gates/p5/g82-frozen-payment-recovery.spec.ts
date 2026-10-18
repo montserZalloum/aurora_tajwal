@@ -89,6 +89,108 @@ async function storedFileBytes(fileId: string): Promise<{ bytes: Buffer; storage
 }
 
 describe('G-82 · frozen payment input change recovery', () => {
+  it('keeps an unchanged transmitted person disbursed when a coworker alone changes', async () => {
+    await seedPayrollRuleLayer()
+    const changed = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '300.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const unchanged = await seedPayrollMonthFixture({
+      org: changed.org,
+      departmentId: changed.department.id,
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '250.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: changed.department.id, yearMonth: P5_PERIOD_MAY, status: 'open' })
+    const allowance = await seedContractAllowanceFixture({
+      contractId: changed.contract.id,
+      allowanceTypeId: changed.lookups.allowanceTypeIds[0]!,
+      scope: 'general',
+      amount: '20.0000',
+      validFrom: '2026-05-01',
+    })
+    await seedDisbursementFixture({ n: 782, personId: changed.person.id, bankId: changed.lookups.bankIds[0] })
+    await seedDisbursementFixture({ n: 783, personId: unchanged.person.id, bankId: changed.lookups.bankIds[0] })
+    const original = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', sequence: 1, status: 'frozen' })
+    const oldChangedSlip = await seedPayslipFixture({
+      payrollRunId: original.id, personId: changed.person.id, contractId: changed.contract.id,
+      periodRef: P5_PERIOD_MAY, gross: '300.0000', deductions: '0.0000', net: '300.0000',
+    })
+    const oldUnchangedSlip = await seedPayslipFixture({
+      payrollRunId: original.id, personId: unchanged.person.id, contractId: unchanged.contract.id,
+      periodRef: P5_PERIOD_MAY, gross: '250.0000', deductions: '0.0000', net: '250.0000',
+    })
+    const oldChangedSettlement = await seedSettlementFixture({
+      personId: changed.person.id, periodRef: P5_PERIOD_MAY, payslipIds: [oldChangedSlip.id],
+      gross: '300.0000', deductions: '0.0000', net: '300.0000', settled: true,
+    })
+    const oldUnchangedSettlement = await seedSettlementFixture({
+      personId: unchanged.person.id, periodRef: P5_PERIOD_MAY, payslipIds: [oldUnchangedSlip.id],
+      gross: '250.0000', deductions: '0.0000', net: '250.0000', settled: true,
+    })
+    const changedInstruction = await seedPaymentInstructionFixture({
+      settlementId: oldChangedSettlement.id, personId: changed.person.id, channel: 'bank',
+      channelData: { bank_id: 'G82-BANK', iban: IBAN, account_name: 'CHANGED WORKER' },
+    })
+    const unchangedInstruction = await seedPaymentInstructionFixture({
+      settlementId: oldUnchangedSettlement.id, personId: unchanged.person.id, channel: 'bank',
+      channelData: { bank_id: 'G82-BANK', iban: IBAN, account_name: 'UNCHANGED WORKER' },
+    })
+    await seedPaymentFileFixture({
+      channel: 'bank', scopeRef: P5_PERIOD_MAY,
+      instructionIds: [changedInstruction.id, unchangedInstruction.id], status: 'transmitted',
+    })
+
+    await ownerPool().query('UPDATE contract_allowance SET amount = 30 WHERE id = $1', [allowance.id])
+    const successor = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', sequence: 2, status: 'completed' })
+    await seedPayslipFixture({
+      payrollRunId: successor.id, personId: changed.person.id, contractId: changed.contract.id,
+      periodRef: P5_PERIOD_MAY, gross: '310.0000', deductions: '0.0000', net: '310.0000',
+    })
+    await seedPayslipFixture({
+      payrollRunId: successor.id, personId: unchanged.person.id, contractId: unchanged.contract.id,
+      periodRef: P5_PERIOD_MAY, gross: '250.0000', deductions: '0.0000', net: '250.0000',
+    })
+    const operator = await app.asStaff()
+    await freezeRun(operator.agent, successor.id, 'g82-two-paid-people-successor-freeze')
+    const originalRunId = original.id
+    const successorRunId = successor.id
+
+    const listed = await operator.agent.get('/api/payroll/transmitted-differences')
+    expect(listed.status, listed.text).toBe(200)
+    const rows = listed.body.rows as Array<Record<string, unknown>>
+    const successorRows = rows.filter((row) => row['new_payroll_run_id'] === successorRunId)
+    expect(successorRows).toHaveLength(2)
+    const unchangedRow = successorRows.find((row) => row['person_id'] === unchanged.person.id)
+    expect(unchangedRow).toMatchObject({
+      old_net: '250.0000',
+      new_net: '250.0000',
+      signed_delta: '0.0000',
+      status: 'acknowledged',
+    })
+    expect(successorRows.some((row) => row['person_id'] === changed.person.id)).toBe(true)
+
+    const changedRow = successorRows.find((row) => row['person_id'] === changed.person.id)
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'G82_TWO_PAID_ACK' })
+    const acknowledged = await operator.agent
+      .post(`/api/payroll/transmitted-differences/${changedRow?.['id']}/acknowledge`)
+      .send({ reason_code_id: reasonCodeId, note: 'إقرار الفرق بعد التحويل' })
+    expect(acknowledged.status, acknowledged.text).toBe(200)
+
+    const readiness = await operator.agent.get(`/api/payroll/periods/${period.id}/close-blockers`)
+    expect(readiness.status, readiness.text).toBe(200)
+    expect(readiness.body.workflow).toMatchObject({ state: 'ready', ready: true })
+    expect(originalRunId).not.toBe(successorRunId)
+  })
+
   it('withdraws a proposed month, voids its generated file, recomputes, and closes without editing the frozen snapshot', async () => {
     await seedPayrollRuleLayer()
     const month = await seedPayrollMonthFixture({
@@ -331,6 +433,7 @@ describe('G-82 · frozen payment input change recovery', () => {
     )
     const beforeBytes = await storedFileBytes(transmittedFileId)
     const oldNet = String(beforeMoney.rows[0]!.settlement.net)
+    expect(oldNet).toBe('358.2123')
 
     await ownerPool().query('UPDATE contract_allowance SET amount = 90 WHERE id = $1', [allowance.id])
     const successorRunId = await startRun(operator.agent, period.id, 'payment', 'g82-transmitted-successor')
@@ -350,7 +453,8 @@ describe('G-82 · frozen payment input change recovery', () => {
     expect(difference).toMatchObject({
       old_settlement_id: oldSettlementId,
       transmitted_file_id: transmittedFileId,
-      old_net: oldNet,
+      // The bank instruction sent TRUNC(net_payable, 2), not the slip's 4-dp net.
+      old_net: '358.2100',
       new_net: '368.2123',
       signed_delta: '10.0000',
       status: 'open',

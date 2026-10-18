@@ -62,6 +62,28 @@ function validationError(message: string, details: Record<string, unknown>): Dom
   })
 }
 
+function transmittedDifferenceLinkConflict(differenceId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'هذا الفرق مرتبط ببند فروقات آخر أو استُبدل بفرق أحدث',
+    messageEn: 'this transmitted difference is already linked or was superseded',
+    details: { reason: 'payroll_transmitted_difference_link_conflict', id: differenceId },
+  })
+}
+
+async function mapTransmittedDifferenceLinkConflict<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    const databaseError = error as { code?: unknown; constraint?: unknown }
+    if (databaseError.code === '23505' && databaseError.constraint === 'payslip_line_one_transmitted_difference_link') {
+      throw transmittedDifferenceLinkConflict('linked-row')
+    }
+    throw error
+  }
+}
+
 /** PD-374: a frozen run is immutable. 409, the same answer the trigger gives (P5004). */
 function frozenRunError(payslipId: string): DomainError {
   return new DomainError({
@@ -438,7 +460,7 @@ export function createSettlementComponentService(): SettlementComponentService {
     async create(rawInput, ctx) {
       const input = parseInput(createSettlementComponentInputSchema, rawInput)
       const legalEntityId = (ctx as SettlementComponentWriteContext).legalEntityId
-      return inTransaction(async (tx) => {
+      return mapTransmittedDifferenceLinkConflict(() => inTransaction(async (tx) => {
         // The category FIRST: a free-text name is not a lookup id and is refused 422
         // before any payslip is looked at (the route spec pins the free-text answer).
         const category = await tx.query<{ id: string; sign: number }>(
@@ -538,12 +560,12 @@ export function createSettlementComponentService(): SettlementComponentService {
           requestId: ctx.requestId,
         })
         return { id: lineId }
-      })
+      }))
     },
 
     async update(id, rawInput, ctx) {
       const input = parseInput(updateSettlementComponentInputSchema, rawInput)
-      return inTransaction(async (tx) => {
+      return mapTransmittedDifferenceLinkConflict(() => inTransaction(async (tx) => {
         const { line, slip } = await mutableComponent(tx, id, ctx)
         if (line.adjustment_status === 'cancelled') throw validationError('a cancelled adjustment cannot be edited', { id })
         await validateProposal(tx, input, slip)
@@ -565,12 +587,12 @@ export function createSettlementComponentService(): SettlementComponentService {
         )
         await auditComponent(tx, id, 'update', line, input.reason, slip, ctx)
         return { id }
-      })
+      }))
     },
 
     async approve(id, rawInput, ctx) {
       const input = parseInput(settlementComponentDecisionSchema, rawInput)
-      return inTransaction(async (tx) => {
+      return mapTransmittedDifferenceLinkConflict(() => inTransaction(async (tx) => {
         const { line, slip } = await mutableComponent(tx, id, ctx)
         if (line.adjustment_status !== 'pending' || !line.adjustment_request) {
           throw validationError('only a pending adjustment can be approved', { id })
@@ -597,7 +619,7 @@ export function createSettlementComponentService(): SettlementComponentService {
         await supersedeSettlement(tx, slip.id)
         await auditComponent(tx, id, 'approve', line, input.reason, slip, ctx)
         return { id }
-      })
+      }))
     },
 
     async cancel(id, rawInput, ctx) {
@@ -650,17 +672,22 @@ async function assertTransmittedDifferenceLink(
                 AND pl.adjustment_status IS DISTINCT FROM 'cancelled'
               LIMIT 1) AS linked_line_id
        FROM payroll_transmitted_difference d
-      WHERE d.id = $1`,
+      WHERE d.id = $1
+      FOR UPDATE OF d`,
     [differenceId],
   )
   const difference = rows[0]
+  if (difference?.status === 'superseded'
+      || (difference !== undefined && difference.linked_line_id !== null
+        && difference.linked_line_id !== linkedLineId)) {
+    throw transmittedDifferenceLinkConflict(differenceId)
+  }
   const invalid = !difference
     || difference.legal_entity_id !== slip.legal_entity_id
     || difference.person_id !== slip.person_id
     || difference.status !== 'acknowledged'
     || difference.period_ref >= String(slip.period_ref).trim()
     || !new Dec(input.amount).eq(new Dec(difference.signed_delta))
-    || (difference.linked_line_id !== null && difference.linked_line_id !== linkedLineId)
   if (invalid) {
     throw validationError(
       'a carried transmitted difference must be acknowledged, belong to this employee, be referenced from a later open-period slip, and be linked once for its exact signed delta',

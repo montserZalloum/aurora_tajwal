@@ -539,6 +539,36 @@ describe('G-82 · recurring allowance writes stale affected payroll runs', () =>
     })
   })
 
+  it('preserves missing_run for a cycle-only accounting month', async () => {
+    await seedPayrollRuleLayer()
+    const lookups = await seedLookupsFixture()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const may = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05', status: 'open' })
+    const cycle = await seedPayCycleFixture({
+      kind: 'free_date', periodStart: '2026-05-01', periodEnd: '2026-05-31',
+      endMode: 'planned_editable', status: 'open', declaredStandardDayHours: 8,
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+    await seedPayrollRunFixture({ payCycleId: cycle.id, versionKind: 'payment', status: 'frozen' })
+    const allowance = await seedContractAllowanceFixture({
+      contractId: month.contract.id, allowanceTypeId: lookups.allowanceTypeIds[0]!, scope: 'general',
+      amount: '50.0000', validFrom: '2026-05-01', validTo: '2026-06-01',
+    })
+    await ownerPool().query('UPDATE contract_allowance SET amount = 60 WHERE id = $1', [allowance.id])
+
+    const { agent } = await app.asStaff()
+    const readiness = await agent.get(`/api/payroll/periods/${may.id}/close-blockers`)
+    expect(readiness.status, readiness.text).toBe(200)
+    expect(readiness.body.workflow).toMatchObject({ state: 'missing_run', ready: false })
+  })
+
   it('RED · recomputes a changed free-date cycle half and closes the open half successfully', async () => {
     await seedPayrollRuleLayer()
     const lookups = await seedLookupsFixture()
@@ -563,6 +593,19 @@ describe('G-82 · recurring allowance writes stale affected payroll runs', () =>
     await ownerPool().query('UPDATE contract_allowance SET amount = 60 WHERE id = $1', [allowance.id])
 
     const { agent } = await app.asStaff()
+    // Keep this a mixed monthly + cycle department-month. A cycle-only month retains
+    // the established missing_run state above; this monthly run lets the half-specific
+    // cycle blocker surface while close remains non-ready.
+    const monthlyBaseline = await agent.post('/api/payroll/runs')
+      .set('Idempotency-Key', 'g82-cycle-half-monthly-baseline')
+      .send({ accounting_period_id: may.id, version_kind: 'payment' })
+    expect(monthlyBaseline.status, monthlyBaseline.text).toBe(201)
+    const monthlyBaselineId = String(monthlyBaseline.body.run_id)
+    const monthlyBaselineFrozen = await agent.post(`/api/payroll/runs/${monthlyBaselineId}/freeze`)
+      .set('Idempotency-Key', 'g82-cycle-half-monthly-baseline-freeze')
+      .send({ reason: REASON })
+    expect(monthlyBaselineFrozen.status, monthlyBaselineFrozen.text).toBe(201)
+
     const readiness = await agent.get(`/api/payroll/periods/${may.id}/close-blockers`)
     expect(readiness.status, readiness.text).toBe(200)
     expect(readiness.body.workflow).toMatchObject({
@@ -677,6 +720,53 @@ describe('G-82 · recurring allowance writes stale affected payroll runs', () =>
       { source_kind: 'allowance', source_id: allowance.id },
       { source_kind: 'leave_correction', source_id: 'LVCORR-G82-LOCK' },
     ])
+  })
+
+  it('lets a correction caller lock the complete sorted subject set before leave rows', async () => {
+    const freshness = await import('../../../src/money/payroll/run/freshness.js')
+    expect(freshness.lockPayrollInputChangeSubjects).toBeTypeOf('function')
+  })
+
+  it('orders two input-change causes by wall-clock time inside one transaction', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'frozen' })
+    const { rows: contracts } = await ownerPool().query<{ legal_entity_id: string }>(
+      'SELECT legal_entity_id FROM employment_contract WHERE id = $1', [month.contract.id],
+    )
+    await withTransaction(async (tx) => {
+      const input = {
+        legalEntityId: contracts[0]!.legal_entity_id,
+        contractIds: [month.contract.id],
+        from: '2026-05-01',
+        to: '2026-05-31',
+        actorId: null,
+      }
+      await markPayrollRunsForInputChange(tx, {
+        ...input,
+        source: { kind: 'allowance', id: 'G82-CLOCK-A', operation: 'UPDATE' },
+      })
+      await tx.query('SELECT pg_sleep(0.025)')
+      await markPayrollRunsForInputChange(tx, {
+        ...input,
+        source: { kind: 'leave_correction', id: 'G82-CLOCK-L', operation: 'CORRECT' },
+      })
+    })
+    const { rows: events } = await ownerPool().query<{ source_id: string; recorded_at: Date }>(
+      `SELECT source_id, recorded_at FROM payroll_run_input_change_event
+        WHERE payroll_run_id = $1 ORDER BY recorded_at, id`,
+      [run.id],
+    )
+    expect(events.map((row) => row.source_id)).toEqual(['G82-CLOCK-A', 'G82-CLOCK-L'])
+    expect(events[1]!.recorded_at.getTime()).toBeGreaterThan(events[0]!.recorded_at.getTime())
   })
 
   it('marks only overlapping monthly runs and leaves frozen, other-period, other-department, and closed-period runs untouched', async () => {

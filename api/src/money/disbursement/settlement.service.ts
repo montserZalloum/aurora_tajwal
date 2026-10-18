@@ -18,6 +18,7 @@ import type { WriteContext } from '../../platform/db/repository.js'
 import type { SettlementService } from './index.js'
 import { assertBookingMonthOpen } from '../payroll/index.js'
 import {
+  assertNoTransmittedDifferenceForPayrollRuns,
   assertPayrollRunsAllowanceFresh,
 } from '../payroll/run/freshness.js'
 import { createPaymentInstructionService } from './instruction.service.js'
@@ -104,6 +105,11 @@ export function createSettlementService(): SettlementService {
           tx,
           slips.map((slip) => String(slip['payroll_run_id'])),
         )
+        await assertNoTransmittedDifferenceForPayrollRuns(tx, {
+          runIds: slips.map((slip) => String(slip['payroll_run_id'])),
+          personId: input.person_id,
+          screen: 'P-12',
+        })
 
         if (slips.length === 0) {
           throw new DomainError({
@@ -200,6 +206,11 @@ export function createSettlementService(): SettlementService {
           tx,
           sourceRuns.map((source) => source.payroll_run_id),
         )
+        await assertNoTransmittedDifferenceForPayrollRuns(tx, {
+          runIds: sourceRuns.map((source) => source.payroll_run_id),
+          personId: current.person_id,
+          screen: 'P-12',
+        })
 
         // Legacy/dev settlements may have been assembled before PD-656 restricted the
         // source. Recheck every referenced slip here, including the idempotent settled path.
