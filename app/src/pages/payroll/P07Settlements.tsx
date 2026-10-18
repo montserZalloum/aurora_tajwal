@@ -335,7 +335,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="space-y-1">
               {carriedDifferences.map((row) => (
                 <div key={row.id} data-testid={TESTIDS.p7.transmittedDifference} data-row-key={row.id}>
-                  {personName.get(row.person_id) ?? 'عامل'} · {row.period_ref} · {row.signed_delta} · {row.carry_status === 'open' ? 'بانتظار الإقرار' : row.carry_status === 'linked' ? 'مرتبط ببند فروقات لاحق' : 'مُقرّ، بانتظار الربط بفروقات'}
+                  {personName.get(row.person_id) ?? 'عامل'} · {row.period_ref} · {row.signed_delta} · {row.carry_status === 'open' ? 'بانتظار الإقرار' : row.carry_status === 'linked' ? 'مرتبط ببند فروقات لاحق' : row.carry_status === 'superseded' ? 'استُبدل بفرق أحدث' : 'مُقرّ، بانتظار الربط بفروقات'}
                 </div>
               ))}
             </div>

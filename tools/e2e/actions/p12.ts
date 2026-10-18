@@ -234,6 +234,20 @@ export async function readRunReadiness(page: ActionPage, input: { person: string
   })
 }
 
+/** Read the Arabic P-12 refusal when a transmitted amount already covers the successor slips. */
+export async function readTransmittedDifferenceRefusal(page: ActionPage, input: { person: string; month: string }, opts: ActionOptions = {}) {
+  return p12Evidence(page, opts, {
+    name: 'readTransmittedDifferenceRefusal', screen: 'P-12', expected: 'visible transmitted-difference remedy for assembly or settlement',
+  }, async () => {
+    await selectPersonMonth(page, input, opts)
+    const refusal = page.getByTestId('p12-transmitted-difference-refusal')
+      .or(page.getByText(/فرق تحويل سابق بانتظار الإقرار|أُقرّ أن التحويل السابق يغطي/)).first()
+    const visible = await refusal.isVisible().catch(() => false)
+    const copy = visible ? (await refusal.innerText()).replace(/\s+/g, ' ').trim() : null
+    return { visible, copy, remedyVisible: copy?.includes('فروقات') ?? false }
+  })
+}
+
 /** Read P-12's freeze gate for one free-date cycle without assembling or settling. */
 export async function readCycleReadiness(page: ActionPage, input: { person: string; cycleId: string; month?: string }, opts: ActionOptions = {}) {
   return p12Evidence(page, opts, { name: 'readCycleReadiness', screen: 'P-12', expected: 'the selected free-date cycle freeze gate and settlement control state' }, async () => {

@@ -349,6 +349,60 @@ describe('P-10 channel tabs come from the served instructions (spec §6.5 P-10)'
     expect(notice.textContent).not.toMatch(/P-\d+/)
   })
 
+  it('explains that a transmitted difference must be acknowledged before generating another file', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/files$/, {
+      status: 409,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'هناك فرق تحويل سابق بانتظار الإقرار. يبقى التحويل السابق كما أُرسل؛ أقرّ الفرق ثم سجّله كبند فروقات لاحق قبل متابعة الصرف وتعليمات الدفع.',
+        message_en: 'a transmitted payroll difference still needs acknowledgement',
+        details: { reason: 'payroll_transmitted_difference_acknowledgement_required', transmitted_difference_id: '01DIFFERENCE0000000000001' },
+        trace_id: '01TRACE0000000000000184',
+      },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف/)) throw new Error('P-10 exposes no payment-file control')
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p10.transmittedDifferenceRefusal))
+    expect(notice.textContent).toContain('التحويل السابق كما أُرسل')
+    expect(notice.textContent).toContain('فروقات')
+    expect(notice.textContent).not.toMatch(/P-\d+/)
+  })
+
+  it('explains that a transmitted difference blocks sending an already-generated file', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: {
+        rows: [instruction({ payment_file_id: FILE_ID, payment_file_status: 'generated', amount: FILE_TOTAL, settlement_net_payable: FILE_TOTAL })],
+        total_row_count: 1,
+        totals: { eligible_count: 0 },
+      },
+    })
+    serve('POST', new RegExp(`^/api/payments/files/${FILE_ID}/transmit$`), {
+      status: 409,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'هناك فرق تحويل سابق بانتظار الإقرار. يبقى التحويل السابق كما أُرسل؛ أقرّ الفرق ثم سجّله كبند فروقات لاحق قبل متابعة الصرف وتعليمات الدفع.',
+        message_en: 'a transmitted payroll difference still needs acknowledgement',
+        details: { reason: 'payroll_transmitted_difference_acknowledgement_required', transmitted_difference_id: '01DIFFERENCE0000000000001' },
+        trace_id: '01TRACE0000000000000185',
+      },
+    })
+    mount()
+    await settle()
+
+    const walletTab = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes(PAYMENT_CHANNEL_LABEL_AR.wallet))
+    expect(walletTab).toBeTruthy()
+    fireEvent.click(walletTab!)
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.transmitFile)).toBeTruthy())
+    fireEvent.click(screen.getByTestId(TESTIDS.p10.transmitFile))
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p10.transmittedDifferenceTransmitRefusal))
+    expect(notice.textContent).toContain('يبقى التحويل السابق كما أُرسل')
+    expect(notice.textContent).toContain('فروقات')
+  })
+
   it('explains that an existing generated file cannot be transmitted after its frozen run becomes outdated', async () => {
     serveBase()
     serve('GET', /^\/api\/payments(\?.*)?$/, {

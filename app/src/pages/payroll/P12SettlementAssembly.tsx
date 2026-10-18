@@ -306,7 +306,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {error && (
         <Callout data-testid={TESTIDS.p12.error} tone="red" className="shrink-0" title="تعذّر تنفيذ العملية" icon={<AlertTriangle className="w-4 h-4" />}>
-          {error.messageAr}
+          {['payroll_transmitted_difference_acknowledgement_required', 'payroll_transmitted_difference_already_disbursed'].includes(String(error.details.reason ?? ''))
+            ? <span data-testid={TESTIDS.p12.transmittedDifferenceRefusal}>{error.messageAr}</span>
+            : error.messageAr}
         </Callout>
       )}
 

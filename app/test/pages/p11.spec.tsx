@@ -172,7 +172,7 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
 function serveBase(periodStatus: 'open' | 'proposed' | 'closed' = 'open') {
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
     body: {
-      rows: [{ department_id: DEPARTMENT_ID, year_month: PERIOD_ID, status: periodStatus, blocking: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, owner_role_name_ar: OWNER_ROLE_NAME, subject: 'عامل إضافي · 14/05/2026', count: 1 }], target_day: 5, days_late: 2, alert: true }],
+      rows: [{ accounting_period_id: PERIOD_ID, department_id: DEPARTMENT_ID, year_month: RUN_MONTH, status: periodStatus, blocking: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, owner_role_name_ar: OWNER_ROLE_NAME, subject: 'عامل إضافي · 14/05/2026', count: 1 }], target_day: 5, days_late: 2, alert: true }],
       total_row_count: 1,
     },
   })
@@ -397,15 +397,18 @@ describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () =>
         rows: [{
           id: differenceId,
           legal_entity_id: 'TAJWAL',
+          accounting_period_id: PERIOD_ID,
+          pay_cycle_id: null,
           person_id: '01PERSON0000000000000042',
           person_name_ar: 'موظف الاختبار',
           period_ref: RUN_MONTH,
           old_settlement_id: '01SETTLEMENT00000000000001',
           transmitted_file_id: '01PAYFILE0000000000000001',
-          old_net: '358.2123',
+          old_net: '358.2100',
           new_payroll_run_id: SNAPSHOT_RUN_ID,
           new_payslip_ids: ['01PAYSLIP0000000000000001'],
           new_net: '368.2123',
+          already_carried_amount: '0.0000',
           signed_delta: '10.0000',
           source_event_ids: ['01INPUTEVENT00000000000001'],
           status: 'open',
@@ -415,6 +418,8 @@ describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () =>
           acknowledged_at: null,
           reason_code_id: null,
           note: null,
+          superseded_by: null,
+          superseded_at: null,
           settlement_component_id: null,
         }],
       },
@@ -430,6 +435,7 @@ describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () =>
           unready_instruction_count: 0,
           state: 'transmitted_difference_pending',
           open_transmitted_difference_count: 1,
+          transmitted_difference_run_ids: [SNAPSHOT_RUN_ID],
           reason: 'payroll_transmitted_difference_acknowledgement_required',
           ready: false,
         },

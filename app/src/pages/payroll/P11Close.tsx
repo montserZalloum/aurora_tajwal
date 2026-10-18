@@ -351,8 +351,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const targetDay = policy?.target_day_of_month ?? selectedRow?.target_day ?? null
   const closeBlockerItems = blockersQuery.data?.items ?? []
   const closeWorkflow = blockersQuery.data?.workflow ?? null
+  const currentDifferenceRunIds = new Set([
+    ...(closeWorkflow?.latest_payment_run_id ? [closeWorkflow.latest_payment_run_id] : []),
+    ...(closeWorkflow?.transmitted_difference_run_ids ?? []),
+  ])
   const currentRunDifferences = (transmittedDifferencesQuery.data?.rows ?? []).filter((row) =>
-    row.new_payroll_run_id === closeWorkflow?.latest_payment_run_id,
+    currentDifferenceRunIds.has(row.new_payroll_run_id)
+      && row.period_ref === selectedRow?.year_month,
   )
   const openTransmittedDifferences = currentRunDifferences.filter((row) => row.status === 'open')
   const closePrerequisitesReady = closeWorkflow?.ready === true && closeBlockerItems.length === 0
@@ -1038,6 +1043,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {openTransmittedDifferences.length > 0 && (
             <Card className="shrink-0" title="فروقات تحويلات سابقة بانتظار الإقرار" icon={<AlertTriangle className="w-3.5 h-3.5" />} bodyClass="p-3">
               <div className="space-y-2">
+                <p className="text-xs text-amber-900">يبقى التحويل السابق كما هو. أقرّ الفرق بسبب وملاحظة؛ ثم سجّله كبند فروقات في فترة مفتوحة لاحقة.</p>
                 {openTransmittedDifferences.map((difference) => (
                   <div key={difference.id} data-testid={TESTIDS.p11.transmittedDifferenceRow} data-row-key={difference.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs">
                     <span>{difference.person_name_ar ?? 'عامل'} · {difference.period_ref} · السابق {difference.old_net} · الجديد {difference.new_net} · الفرق {difference.signed_delta}</span>

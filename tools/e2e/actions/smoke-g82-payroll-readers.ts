@@ -25,12 +25,15 @@ const p10Html = `<main data-testid="screen-p10">
   <button data-testid="p10-channel-tab">بنك</button>
   <span data-testid="p10-outdated-frozen-refusal">تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة.</span>
   <div data-testid="p10-outdated-frozen-transmit-refusal">تغيّرت بيانات الرواتب بعد تجميد النسخة. أنشئ ملفاً جديداً بعد نسخة دفع جديدة.</div>
+  <div data-testid="p10-transmitted-difference-refusal">يبقى التحويل السابق كما أُرسل؛ أقرّ الفرق ثم سجّله كبند فروقات لاحق.</div>
+  <div data-testid="p10-transmitted-difference-transmit-refusal">يبقى التحويل السابق كما أُرسل؛ أقرّ الفرق ثم سجّله كبند فروقات لاحق.</div>
 </main>`
 const p10LegacyHtml = `<main data-testid="screen-p10">
   <select data-testid="p10-scope"><option value="2026-05">2026-05</option></select>
   <button data-testid="p10-channel-tab">بنك</button>
   <span>تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة.</span>
   <div>تغيّرت بيانات الرواتب بعد تجميد النسخة. أنشئ ملفاً جديداً بعد نسخة دفع جديدة.</div>
+  <div>يبقى التحويل السابق كما أُرسل؛ أقرّ الفرق ثم سجّله كبند فروقات لاحق.</div>
 </main>`
 
 const p11Html = `<main data-testid="screen-p11">
@@ -67,22 +70,24 @@ const p12Html = `<main data-testid="screen-p12">
   <input data-testid="p12-person-input"><button data-testid="p12-person-option">E01</button>
   <select data-testid="p12-month"><option value="2026-05">2026-05</option></select>
   <div data-testid="p12-run-readiness"><div data-testid="p12-outdated-frozen">تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة وجمّدها قبل متابعة هذه الشاشة.</div></div>
+  <div data-testid="p12-error"><span data-testid="p12-transmitted-difference-refusal">هناك فرق تحويل سابق بانتظار الإقرار؛ يبقى التحويل السابق كما أُرسل ثم يُسجّل الفرق كبند فروقات لاحق.</span></div>
   <button data-testid="p12-assemble" disabled>تجميع قسائم الشخص</button><button data-testid="p12-settle" disabled>اعتماد تعليمة الصرف</button>
 </main>`
 const p12LegacyHtml = `<main data-testid="screen-p12">
   <input data-testid="p12-person-input"><button data-testid="p12-person-option">E01</button>
   <select data-testid="p12-month"><option value="2026-05">2026-05</option></select>
   <div data-testid="p12-run-readiness">تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة وجمّدها قبل متابعة هذه الشاشة.</div>
+  <div>هناك فرق تحويل سابق بانتظار الإقرار؛ يبقى التحويل السابق كما أُرسل ثم يُسجّل الفرق كبند فروقات لاحق.</div>
   <button data-testid="p12-assemble" disabled>تجميع قسائم الشخص</button><button data-testid="p12-settle" disabled>اعتماد تعليمة الصرف</button>
 </main>`
 
 const p7Html = `<main data-testid="screen-p7">
   <section class="card"><h2>التسويات والفروقات المصنَّفة</h2>
-    <div data-testid="p7-transmitted-difference" data-row-key="difference-g82">E01 · 2026-05 · 2.0000 · مُقرّ، بانتظار الربط بفروقات</div>
+    <div data-testid="p7-transmitted-difference" data-row-key="difference-g82">E01 · 2026-05 · 2.0000 · استُبدل بفرق أحدث</div>
   </section>
 </main>`
 const p7LegacyHtml = `<main data-testid="screen-p7">
-  <section class="card"><h2>التسويات والفروقات المصنَّفة</h2><div>E01 · 2026-05 · 2.0000 · مُقرّ، بانتظار الربط بفروقات</div></section>
+    <section class="card"><h2>التسويات والفروقات المصنَّفة</h2><div>E01 · 2026-05 · 2.0000 · استُبدل بفرق أحدث</div></section>
 </main>`
 
 /** Local DOM/API fixture for the testid-first G-82 readers and P-11 acknowledgement action. */
@@ -125,6 +130,10 @@ export async function runG82PayrollReadersSmoke(): Promise<void> {
     const oldBuildP10Refusal = await p10.readOutdatedFrozenRefusal(page, { scope: '2026-05', channel: 'bank' }, { config })
     assert.equal(oldBuildP10Refusal.generatedVisible, true)
     assert.equal(oldBuildP10Refusal.transmittedVisible, true)
+    const differenceRefusal = await p10.readTransmittedDifferenceRefusal(page, { scope: '2026-05', channel: 'bank' }, { config })
+    assert.equal(differenceRefusal.generatedVisible, true)
+    assert.equal(differenceRefusal.transmittedVisible, true)
+    assert.equal(differenceRefusal.remedyVisible, true)
 
     const readiness = await p11.readReadiness(page, { month: '2026-05', scope: 'Department' }, { config })
     assert.equal(readiness.transmittedDifferences[0]?.id, 'difference-g82')
@@ -149,14 +158,17 @@ export async function runG82PayrollReadersSmoke(): Promise<void> {
     legacy.add('p12')
     const oldBuildP12Readiness = await p12.readRunReadiness(page, { person: 'E01', month: '2026-05' }, { config })
     assert.equal(oldBuildP12Readiness.outdatedFrozen, true)
+    const p12DifferenceRefusal = await p12.readTransmittedDifferenceRefusal(page, { person: 'E01', month: '2026-05' }, { config })
+    assert.equal(p12DifferenceRefusal.visible, true)
+    assert.equal(p12DifferenceRefusal.remedyVisible, true)
 
     const carried = await p7.readCarriedDifferences(page, { config })
     assert.equal(carried.rows[0]?.id, 'difference-g82')
-    assert.match(carried.rows[0]?.text ?? '', /بانتظار الربط بفروقات/)
+    assert.match(carried.rows[0]?.text ?? '', /استُبدل بفرق أحدث/)
     legacy.add('p7')
     const oldBuildCarried = await p7.readCarriedDifferences(page, { config })
-    assert.match(oldBuildCarried.rows[0]?.text ?? '', /بانتظار الربط بفروقات/)
-    console.log('PASS: P-2/P-10/P-11/P-12/P-7 G-82 readers prefer test IDs, retain Arabic fallback copy, and P-11 acknowledgement posts with its reason and note.')
+    assert.match(oldBuildCarried.rows[0]?.text ?? '', /استُبدل بفرق أحدث/)
+    console.log('PASS: P-2/P-10/P-11/P-12/P-7 G-82 readers prefer test IDs, retain Arabic fallback copy, expose superseded carry state, and P-11 acknowledgement posts with its reason and note.')
   } finally {
     await page.close()
     await browser.close()
