@@ -491,27 +491,22 @@ describe('G-88 · one due instalment belongs to one monthly run or cycle half', 
     const participant = { contractId: month.contract.id, personId: month.person.id, routing: 'direct' as const }
     const firstCreated = await seedPayCycleFixture({
       kind: 'free_date', periodStart: '2026-04-01', periodEnd: '2026-05-31',
-      endMode: 'planned_editable', status: 'closed', participants: [participant],
+      endMode: 'planned_editable', status: 'open', participants: [participant],
     })
     const secondCreated = await seedPayCycleFixture({
       kind: 'free_date', periodStart: '2026-04-01', periodEnd: '2026-05-31',
       endMode: 'planned_editable', status: 'open', participants: [participant],
     })
-    const thirdCreated = await seedPayCycleFixture({
-      kind: 'free_date', periodStart: '2026-04-01', periodEnd: '2026-05-31',
-      endMode: 'planned_editable', status: 'open', participants: [participant],
-    })
-    const [ownerCycle, otherCycle, thirdCycle] = [firstCreated, secondCreated, thirdCreated].toSorted((a, b) => a.id.localeCompare(b.id))
+    const [ownerCycle, otherCycle] = [firstCreated, secondCreated].toSorted((a, b) => a.id.localeCompare(b.id))
     await ownerPool().query(
       `UPDATE pay_cycle
           SET created_at = CASE WHEN id = $1 THEN '2026-05-20T00:00:00Z'::timestamptz
                                 ELSE '2026-05-01T00:00:00Z'::timestamptz END
         WHERE id = ANY($2::text[])`,
-      [ownerCycle!.id, [ownerCycle!.id, otherCycle!.id, thirdCycle!.id]],
+      [ownerCycle!.id, [ownerCycle!.id, otherCycle!.id]],
     )
     const ownerRun = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: ownerCycle!.id, status: 'running' })
     const otherRun = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: otherCycle!.id, status: 'running' })
-    const thirdRun = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: thirdCycle!.id, status: 'running' })
     await createDueMayAdvance(month.person.id, 'P5-G88-EQUAL-START')
 
     const other = await createAdvanceService().repaymentLines(
@@ -522,16 +517,44 @@ describe('G-88 · one due instalment belongs to one monthly run or cycle half', 
       passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: ownerRun.id, accountingPeriodId: null, payCycleId: ownerCycle!.id }),
       { ...CTX, legalEntityId: month.org.legalEntityId },
     )
-    const third = await createAdvanceService().repaymentLines(
-      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: thirdRun.id, accountingPeriodId: null, payCycleId: thirdCycle!.id }),
+
+    expect(ownerCycle!.id.localeCompare(otherCycle!.id)).toBeLessThan(0)
+    expect(other, 'created_at is later/earlier in the opposite direction; current PD-762 tie key is id').toHaveLength(0)
+    expect(owner.map((line) => line.exactAmount)).toEqual(['100.0000'])
+  })
+
+  it('uses cycle id for three equal-start ties, including a closed owner, and prevents a second recovery', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({ period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', classify: false })
+    const participant = { contractId: month.contract.id, personId: month.person.id, routing: 'direct' as const }
+    const closed = await seedPayCycleFixture({ kind: 'free_date', periodStart: '2026-04-01', periodEnd: '2026-05-31', endMode: 'planned_editable', status: 'closed', participants: [participant] })
+    const openOne = await seedPayCycleFixture({ kind: 'free_date', periodStart: '2026-04-01', periodEnd: '2026-05-31', endMode: 'planned_editable', status: 'open', participants: [participant] })
+    const openTwo = await seedPayCycleFixture({ kind: 'free_date', periodStart: '2026-04-01', periodEnd: '2026-05-31', endMode: 'planned_editable', status: 'open', participants: [participant] })
+    const [ownerCycle, openLoserOne, openLoserTwo] = [closed, openOne, openTwo].toSorted((a, b) => a.id.localeCompare(b.id))
+    expect(ownerCycle!.id).toBe(closed.id)
+    const ownerRun = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: ownerCycle!.id, status: 'running' })
+    const loserRunOne = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: openLoserOne!.id, status: 'running' })
+    const loserRunTwo = await seedPayrollRunFixture({ versionKind: 'payment', payCycleId: openLoserTwo!.id, status: 'running' })
+    const advanceId = await createDueMayAdvance(month.person.id, 'P5-G88-THREE-CYCLE-TIE')
+
+    const ownerInput = passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: ownerRun.id, accountingPeriodId: null, payCycleId: ownerCycle!.id })
+    const owner = await createAdvanceService().repaymentLines(ownerInput, { ...CTX, legalEntityId: month.org.legalEntityId })
+    const loserOne = await createAdvanceService().repaymentLines(
+      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: loserRunOne.id, accountingPeriodId: null, payCycleId: openLoserOne!.id }),
+      { ...CTX, legalEntityId: month.org.legalEntityId },
+    )
+    const loserTwo = await createAdvanceService().repaymentLines(
+      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: loserRunTwo.id, accountingPeriodId: null, payCycleId: openLoserTwo!.id }),
       { ...CTX, legalEntityId: month.org.legalEntityId },
     )
 
-    expect(ownerCycle!.id.localeCompare(otherCycle!.id)).toBeLessThan(0)
-    expect(ownerCycle!.id).toBe(firstCreated.id)
-    expect(other, 'the open equal-start cycle loses to the lower-id closed cycle, which remains eligible per PD-762').toHaveLength(0)
-    expect(third, 'the third equal-start eligible cycle loses by id').toHaveLength(0)
     expect(owner.map((line) => line.exactAmount)).toEqual(['100.0000'])
+    expect(loserOne, 'the first open equal-start loser receives no line').toHaveLength(0)
+    expect(loserTwo, 'the second open equal-start loser receives no line').toHaveLength(0)
+    await recordRecovery({ runId: ownerRun.id, personId: month.person.id, contractId: month.contract.id, legalEntityId: month.org.legalEntityId, period: '2026-05', amount: '100.0000', ids: owner[0]!.advanceInstallmentIds, cycleId: ownerCycle!.id })
+    const retry = await createAdvanceService().repaymentLines(ownerInput, { ...CTX, legalEntityId: month.org.legalEntityId })
+    expect(retry, 'the recovered instalment cannot be claimed again by the same run').toHaveLength(0)
+    expect(await eventTypes(advanceId)).toEqual(['allocation', 'recovered'])
   })
 
   it('releases an unpaid allocation when a payment run is discarded, then gives it to its successor', async () => {
@@ -678,7 +701,7 @@ describe('G-88 · one due instalment belongs to one monthly run or cycle half', 
     const month = await seedPayrollMonthFixture({ period: '2026-05', contractFrom: '2026-01-01', contractTo: null, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', classify: false })
     const may = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
     const june = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-06' })
-    const frozenMayRun = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: may.id, status: 'frozen' })
+    const mayRun = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: may.id, status: 'running' })
     const monthlyJuneRun = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: june.id, status: 'running' })
     const participant = { contractId: month.contract.id, personId: month.person.id, routing: 'direct' as const }
     const cycle = await seedPayCycleFixture({ kind: 'free_date', periodStart: '2026-06-01', periodEnd: '2026-06-30', endMode: 'planned_editable', status: 'open', participants: [participant] })
@@ -688,10 +711,12 @@ describe('G-88 · one due instalment belongs to one monthly run or cycle half', 
       installments: [{ sequence: 1, duePeriod: '2026-05', amount: '50.0000' }],
     })
     const mayLines = await createAdvanceService().repaymentLines(
-      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: frozenMayRun.id, accountingPeriodId: may.id, payCycleId: null, netSoFar: '0.0000' }),
+      passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-05', runId: mayRun.id, accountingPeriodId: may.id, payCycleId: null, netSoFar: '0.0000' }),
       { ...CTX, legalEntityId: month.org.legalEntityId },
     )
-    expect(mayLines, 'a frozen May payment run with zero net recovers none of the whole instalment').toHaveLength(0)
+    expect(mayLines, 'the running May payment has zero net and recovers none of the whole instalment').toHaveLength(0)
+    expect(await eventTypes(advance.id)).toEqual(['allocation', 'carried_forward', 'released'])
+    await ownerPool().query(`UPDATE payroll_run SET status = 'frozen', frozen = true WHERE id = $1`, [mayRun.id])
     const monthlyJune = await createAdvanceService().repaymentLines(
       passInput({ personId: month.person.id, contractId: month.contract.id, yearMonth: '2026-06', runId: monthlyJuneRun.id, accountingPeriodId: june.id, payCycleId: null, netSoFar: '50.0000' }),
       { ...CTX, legalEntityId: month.org.legalEntityId },
@@ -703,6 +728,7 @@ describe('G-88 · one due instalment belongs to one monthly run or cycle half', 
     )
     expect(cycleJune.map((line) => line.exactAmount)).toEqual(['50.0000'])
     await recordRecovery({ runId: cycleJuneRun.id, personId: month.person.id, contractId: month.contract.id, legalEntityId: month.org.legalEntityId, period: '2026-06', amount: '50.0000', ids: cycleJune[0]!.advanceInstallmentIds, cycleId: cycle.id })
+    expect(await eventTypes(advance.id)).toEqual(['allocation', 'carried_forward', 'released', 'allocation', 'recovered'])
     const p6 = await createAdvanceService().installments(readContext(month.org.legalEntityId), advance.id, { page: 1, limit: 50 })
     expect(p6.rows[0]?.recovery_events?.at(-1)).toMatchObject({ event_type: 'recovered', payroll_run_id: cycleJuneRun.id, pay_cycle_id: cycle.id, amount: '50.0000' })
   })
