@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import {
   LeaveBalanceController,
+  LeaveCorrectionController,
   LeaveRequestController,
   LeaveTypeController,
 } from './payroll-leave.controller.js'
@@ -18,6 +19,6 @@ import {
  * `createLeaveRequestService`, `createLeaveBalanceService`, `createLeavePayCalculator`.
  */
 @Module({
-  controllers: [LeaveTypeController, LeaveBalanceController, LeaveRequestController],
+  controllers: [LeaveTypeController, LeaveBalanceController, LeaveRequestController, LeaveCorrectionController],
 })
 export class PayrollLeaveModule {}

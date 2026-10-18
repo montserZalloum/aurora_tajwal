@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import { CalendarOff, Check, X, Plus, FileWarning, FileCheck2, Upload, Download, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -12,12 +12,18 @@ import { Field, Select, Input, ReadOnly } from '../../ui/Field'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { Modal } from '../../ui/Modal'
 import { useContracts, usePersons } from '../../api/identity'
+import { useMe } from '../../api/auth'
 import {
   useCreateLeaveRequest,
   useDecideLeaveRequest,
   useLeaveBalances,
   useLeaveRequests,
   useLeaveTypes,
+  useAllLeaveCorrections,
+  useLeaveCorrectionPreview,
+  useLeaveCorrectionReasons,
+  useProposeLeaveCorrection,
+  useDecideLeaveCorrection,
   useUploadLeaveDocument,
 } from '../../api/leave'
 import type {
@@ -40,6 +46,7 @@ const STATUS_LABEL: Record<LeaveRequestStatus, string> = {
   approved: 'معتمدة',
   rejected: 'مرفوضة',
   cancelled: 'ملغاة',
+  superseded: 'استبدلت بتصحيح معتمد',
 }
 
 const STATUS_TONE: Record<LeaveRequestStatus, 'amber' | 'emerald' | 'red' | 'slate'> = {
@@ -47,6 +54,7 @@ const STATUS_TONE: Record<LeaveRequestStatus, 'amber' | 'emerald' | 'red' | 'sla
   approved: 'emerald',
   rejected: 'red',
   cancelled: 'slate',
+  superseded: 'slate',
 }
 
 /** condition_kind is <extensible> on the wire; the approval STATES one of these. */
@@ -245,10 +253,175 @@ function NewRequestForm({
   )
 }
 
+type CorrectionRangeDraft = { from_date: string; to_date: string }
+
+function retainedRangesAfterAttendance(from: string, to: string, attendedDates: readonly string[]): CorrectionRangeDraft[] {
+  const attended = new Set(attendedDates)
+  const start = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  const days: string[] = []
+  for (let cursor = start; cursor <= end; cursor += 86_400_000) days.push(new Date(cursor).toISOString().slice(0, 10))
+  const ranges: CorrectionRangeDraft[] = []
+  for (const date of days) {
+    if (attended.has(date)) continue
+    const previous = ranges.at(-1)
+    if (previous && Date.parse(`${previous.to_date}T00:00:00Z`) + 86_400_000 === Date.parse(`${date}T00:00:00Z`)) {
+      previous.to_date = date
+    } else {
+      ranges.push({ from_date: date, to_date: date })
+    }
+  }
+  return ranges
+}
+
+function LeaveCorrectionDialog({
+  request,
+  onClose,
+}: {
+  request: LeaveRequestRow | null
+  onClose: () => void
+}) {
+  const [kind, setKind] = useState<'cancel' | 'replace'>('cancel')
+  const [ranges, setRanges] = useState<CorrectionRangeDraft[]>([])
+  const preview = useLeaveCorrectionPreview(request?.id, request ? {
+    kind,
+    ranges: kind === 'replace' ? ranges : [],
+  } : undefined)
+  const reasons = useLeaveCorrectionReasons()
+  const propose = useProposeLeaveCorrection()
+  const [reasonCodeId, setReasonCodeId] = useState('')
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    setKind('cancel')
+    setRanges([])
+    setReasonCodeId('')
+    setNote('')
+    propose.reset()
+  }, [request?.id])
+
+  useEffect(() => {
+    if (request && preview.data) {
+      setRanges(retainedRangesAfterAttendance(request.from_date, request.to_date, preview.data.attended_dates))
+    }
+  // A draft range change refreshes tier impact but must not reset the employee's edits.
+  }, [request?.id, preview.data?.attended_dates.join('|')])
+
+  useEffect(() => {
+    if (!reasonCodeId && reasons.data?.rows[0]) setReasonCodeId(reasons.data.rows[0].id)
+  }, [reasonCodeId, reasons.data])
+
+  function submit() {
+    if (!request || !reasonCodeId || note.trim().length < 3 || preview.isLoading) return
+    propose.mutate(
+      {
+        leaveRequestId: request.id,
+        body: {
+          kind,
+          ranges: kind === 'replace' ? ranges : [],
+          reason_code_id: reasonCodeId,
+          note: note.trim(),
+        },
+      },
+      { onSuccess: onClose },
+    )
+  }
+
+  return (
+    <Modal
+      open={request !== null}
+      onClose={onClose}
+      title="تصحيح إجازة معتمدة"
+      icon={<CalendarOff className="w-4 h-4" />}
+      footer={(
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+          <Button
+            data-testid={TESTIDS.p5.correctionSubmit}
+            variant="primary"
+            onClick={submit}
+            disabled={!request || !reasonCodeId || note.trim().length < 3 || preview.isLoading || propose.isPending}
+          >
+            إرسال طلب التصحيح للمراجعة
+          </Button>
+        </div>
+      )}
+    >
+      {request && (
+        <div data-testid={TESTIDS.p5.correctionDialog} className="space-y-3">
+          <p className="text-xs text-slate-600">
+            {request.person_name_ar ?? 'الموظف'} — <Code>{fmtDate(request.from_date)} … {fmtDate(request.to_date)}</Code>
+          </p>
+          <div data-testid={TESTIDS.p5.correctionAttendance} className="rounded border border-amber-200 bg-amber-50 p-2 text-xs">
+            <div className="font-semibold text-amber-900">أيام الحضور المسجّل</div>
+            {preview.isLoading ? <p className="text-amber-800">جارٍ فحص الحضور والجدول…</p> : (
+              <p className="text-amber-800">
+                {preview.data?.attended_dates.length
+                  ? preview.data.attended_dates.map(fmtDate).join('، ')
+                  : 'لا توجد أيام حضور مثبتة ضمن هذه الإجازة'}
+              </p>
+            )}
+            {preview.data?.non_working_dates.length ? (
+              <p className="mt-1 text-slate-600">أيام غير عاملة: {preview.data.non_working_dates.map(fmtDate).join('، ')}</p>
+            ) : null}
+            {preview.data?.later_tier_impacts.map((impact) => (
+              <p key={impact.request_id} className="mt-1 text-amber-900" data-testid={TESTIDS.p5.correctionTierWarning}>
+                طلب لاحق {fmtDate(impact.from_date)}–{fmtDate(impact.to_date)}: تتغير أرقام أيام الشريحة من {impact.old_day_index_from}–{impact.old_day_index_to} إلى {impact.new_day_index_from}–{impact.new_day_index_to}.
+                {impact.percentage_would_change ? ' قد تختلف نسبة الأجر وفق الشرائح الحالية.' : ' نسبة الأجر لا تتغير وفق الشرائح الحالية.'}
+              </p>
+            ))}
+          </div>
+          <Field label="طريقة التصحيح" required>
+            <Select data-testid={TESTIDS.p5.correctionKind} value={kind} onChange={(event) => setKind(event.target.value as 'cancel' | 'replace')}>
+              <option value="cancel">إلغاء الإجازة كاملة</option>
+              <option value="replace">الإبقاء على فترات الإجازة التي لم يعمل فيها الموظف</option>
+            </Select>
+          </Field>
+          {kind === 'replace' && (
+            <div className="space-y-2 rounded border border-slate-200 p-2">
+              <div className="text-[11px] text-slate-600">الفترات المحتفظ بها. الأيام المحذوفة يجب أن تكون أيام حضور مثبتة أو أياماً غير عاملة.</div>
+              {ranges.map((range, index) => (
+                <div key={index} data-testid={TESTIDS.p5.correctionRangeRow(index)} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                  <Field label="من">
+                    <Input data-testid={TESTIDS.p5.correctionRangeFrom(index)} type="date" numeric value={range.from_date}
+                      onChange={(event) => setRanges((current) => current.map((row, i) => i === index ? { ...row, from_date: event.target.value } : row))} />
+                  </Field>
+                  <Field label="إلى">
+                    <Input data-testid={TESTIDS.p5.correctionRangeTo(index)} type="date" numeric value={range.to_date}
+                      onChange={(event) => setRanges((current) => current.map((row, i) => i === index ? { ...row, to_date: event.target.value } : row))} />
+                  </Field>
+                  <Button variant="ghost" onClick={() => setRanges((current) => current.filter((_, i) => i !== index))} aria-label="حذف الفترة">حذف</Button>
+                </div>
+              ))}
+              <Button data-testid={TESTIDS.p5.correctionAddRange} variant="secondary" onClick={() => setRanges((current) => [...current, { from_date: request.from_date, to_date: request.to_date }])}>
+                إضافة فترة
+              </Button>
+            </div>
+          )}
+          <Field label="سبب التصحيح" required>
+            <Select data-testid={TESTIDS.p5.correctionReason} value={reasonCodeId} onChange={(event) => setReasonCodeId(event.target.value)}>
+              {reasons.data?.rows.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}
+            </Select>
+          </Field>
+          <Field label="ملاحظة توضح سبب التصحيح" required>
+            <Input data-testid={TESTIDS.p5.correctionNote} value={note} onChange={(event) => setNote(event.target.value)} placeholder="مثال: عمل الموظف في اليوم المثبت بالحضور" />
+          </Field>
+          {(preview.isError || reasons.isError || propose.isError) && (
+            <Callout tone="red" title="تعذّر إنشاء طلب التصحيح">
+              {preview.error?.messageAr || reasons.error?.messageAr || propose.error?.messageAr || 'تحقق من سبب التصحيح والملاحظة.'}
+            </Callout>
+          )}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const requestsPage = usePage('requests')
   const balancesPage = usePage('balances')
   const personsQuery = usePersons(OPTION_PAGE)
+  const meQuery = useMe()
   const persons = personsQuery.data?.rows ?? []
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null)
   const [picked, setPicked] = useState<PersonRef | null>(null)
@@ -265,8 +438,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     limit: requestsPage.limit,
     status: statusFilter === 'all' ? undefined : statusFilter,
   })
+  const correctionsQuery = useAllLeaveCorrections(personId)
 
   const decide = useDecideLeaveRequest()
+  const decideCorrection = useDecideLeaveCorrection()
   const upload = useUploadLeaveDocument()
   const [openNew, setOpenNew] = useState(false)
   const [approveTarget, setApproveTarget] = useState<LeaveRequestRow | null>(null)
@@ -276,6 +451,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [documentName, setDocumentName] = useState<string | null>(null)
   const [documentFile, setDocumentFile] = useState<File | null>(null)
   const [applied, setApplied] = useState<{ requestId: string; response: LeaveRequestApproveResponse } | null>(null)
+  const [correctionTarget, setCorrectionTarget] = useState<LeaveRequestRow | null>(null)
+  const permissions = meQuery.data?.permissions ?? []
+  const currentUserId = meQuery.data?.user.id ?? ''
+  const canCorrect = permissions.includes('payroll.leave.correct')
+  const canApproveCorrection = permissions.includes('payroll.leave.correct_approve')
 
   const personById = new Map(persons.map((p) => [p.id, p]))
   const typeById = new Map(types.map((t) => [t.id, t]))
@@ -292,6 +472,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const balanceRows = balancesQuery.data?.rows ?? []
   const balanceTotal = balancesQuery.data?.total_row_count ?? 0
+  const correctionRows = correctionsQuery.data?.rows ?? []
+  const pendingCorrections = correctionRows.filter((row) => row.status === 'proposed')
+  const pendingOriginalIds = new Set(pendingCorrections.map((row) => row.original_leave_request_id))
 
   function openApprove(row: LeaveRequestRow) {
     decide.reset()
@@ -420,6 +603,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               رفض
             </Button>
           </span>
+        ) : r.status === 'approved' && canCorrect ? (
+          <Button
+            data-testid={TESTIDS.p5.correctionOpen(r.id)}
+            variant="secondary"
+            onClick={() => setCorrectionTarget(r)}
+            disabled={pendingOriginalIds.has(r.id)}
+            className="!px-2 !py-1"
+          >
+            تصحيح إجازة معتمدة
+          </Button>
         ) : (
           <span className="text-[10px] text-slate-400">{r.decided_at ? fmtDate(r.decided_at) : '—'}</span>
         ),
@@ -509,6 +702,89 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         <DataTable cols={cols} rows={requestRows} rowKey={(r) => r.id} totals={requestsQuery.data?.totals} totalRowCount={requestTotal} />
       </Card>
+
+      {pendingCorrections.length > 0 && (
+        <Card className="shrink-0" title="تصحيحات بانتظار الموافقة" icon={<AlertTriangle className="w-3.5 h-3.5" />} dense>
+          {decideCorrection.isError && (
+            <div className="p-2"><Callout tone="red" title="تعذّر البت في التصحيح">{decideCorrection.error.messageAr || decideCorrection.error.messageEn}</Callout></div>
+          )}
+          <div className="divide-y divide-slate-100">
+            {pendingCorrections.map((correction) => {
+              const original = serverRequestRows.find((row) => row.id === correction.original_leave_request_id)
+              const isSameActor = correction.proposed_by === currentUserId
+              return (
+                <div key={correction.id} data-testid={TESTIDS.p5.pendingCorrectionRow} className="flex flex-wrap items-center justify-between gap-3 p-2 text-xs">
+                  <div className="space-y-1">
+                    <div className="font-semibold text-slate-800">
+                      {original?.person_name_ar ?? personById.get(personId ?? '')?.name_ar ?? 'الموظف'} — {correction.reason_name_ar}
+                    </div>
+                    <div className="text-slate-500">
+                      الإجازة الأصلية {original ? `${fmtDate(original.from_date)} … ${fmtDate(original.to_date)}` : ''}
+                      {correction.kind === 'cancel' ? ' · إلغاء كامل' : ` · الفترات المحتفظ بها: ${correction.ranges.map((range) => `${fmtDate(range.from_date)}–${fmtDate(range.to_date)}`).join('، ')}`}
+                    </div>
+                    <div className="text-slate-600">{correction.note}</div>
+                    {isSameActor && <div className="text-amber-800">يلزم مستخدم آخر للموافقة على هذا التصحيح.</div>}
+                  </div>
+                  <div className="flex gap-2">
+                    {canApproveCorrection && (
+                      <>
+                      <Button data-testid={TESTIDS.p5.approveCorrection(correction.id)} variant="success" disabled={isSameActor || decideCorrection.isPending}
+                        onClick={() => decideCorrection.mutate({ correctionId: correction.id, decision: 'approve', body: { decision_note: null } })}>
+                        اعتماد التصحيح
+                      </Button>
+                      <Button data-testid={TESTIDS.p5.rejectCorrection(correction.id)} variant="danger" disabled={isSameActor || decideCorrection.isPending}
+                        onClick={() => decideCorrection.mutate({ correctionId: correction.id, decision: 'reject', body: { decision_note: null } })}>
+                        رفض التصحيح
+                      </Button>
+                      </>
+                    )}
+                    {canCorrect && correction.proposed_by === currentUserId && (
+                      <Button data-testid={TESTIDS.p5.withdrawCorrection(correction.id)} variant="secondary" disabled={decideCorrection.isPending}
+                        onClick={() => decideCorrection.mutate({ correctionId: correction.id, decision: 'withdraw', body: { decision_note: null } })}>
+                        سحب الطلب
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
+      {correctionRows.length > 0 && (
+        <Card data-testid={TESTIDS.p5.correctionHistory} className="shrink-0" title="سجل تصحيحات الإجازات" icon={<FileCheck2 className="w-3.5 h-3.5" />} dense>
+          <div className="divide-y divide-slate-100">
+            {correctionRows.map((correction) => {
+              const original = serverRequestRows.find((row) => row.id === correction.original_leave_request_id)
+              const statusLabel = correction.status === 'proposed' ? 'بانتظار الموافقة'
+                : correction.status === 'approved' ? 'تصحيح معتمد'
+                  : correction.status === 'rejected' ? 'تصحيح مرفوض' : 'طلب مسحوب'
+              return (
+                <div key={correction.id} data-testid={TESTIDS.p5.correctionHistoryRow(correction.id)} className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 p-2 text-xs">
+                  <div>
+                    <div className="font-semibold text-slate-800">{original ? `${fmtDate(original.from_date)} … ${fmtDate(original.to_date)}` : 'الإجازة الأصلية'} · {correction.reason_name_ar}</div>
+                    <div className="text-slate-500">{correction.note}</div>
+                    {correction.ranges.length > 0 && (
+                      <div className="mt-1 text-slate-600">الإجازة المحتفظ بها: {correction.ranges.map((range) => `${fmtDate(range.from_date)}–${fmtDate(range.to_date)}`).join('، ')}</div>
+                    )}
+                    {correction.motivating_queue_items.length > 0 && (
+                      <div className="mt-1 text-slate-600">عناصر مراجعة مرتبطة: {correction.motivating_queue_items.map((item) => fmtDate(item.date)).join('، ')}</div>
+                    )}
+                    {correction.later_tier_impacts.map((impact) => (
+                      <div key={impact.request_id} className="mt-1 text-amber-900" data-testid={TESTIDS.p5.correctionTierWarning}>
+                        طلب لاحق {fmtDate(impact.from_date)}–{fmtDate(impact.to_date)}: تتغير أرقام أيام الشريحة من {impact.old_day_index_from}–{impact.old_day_index_to} إلى {impact.new_day_index_from}–{impact.new_day_index_to}.
+                        {impact.percentage_would_change ? ' قد تختلف نسبة الأجر وفق الشرائح الحالية.' : ' نسبة الأجر لا تتغير وفق الشرائح الحالية.'}
+                      </div>
+                    ))}
+                  </div>
+                  <Badge tone={correction.status === 'approved' ? 'emerald' : correction.status === 'proposed' ? 'amber' : 'slate'}>{statusLabel}</Badge>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
         <KpiCard
@@ -621,6 +897,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <EmptyState title="لا يمكن إنشاء طلب" hint="اختر موظفاً وانتظر تحميل أنواع الإجازات." />
         )}
       </Modal>
+
+      <LeaveCorrectionDialog request={correctionTarget} onClose={() => setCorrectionTarget(null)} />
 
       <Modal
         open={approveTarget !== null}

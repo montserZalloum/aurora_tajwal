@@ -205,6 +205,9 @@ export type LeaveRequestDbRow = {
   requested_at: unknown
   decided_at: unknown
   counts_toward_rest_week: boolean | null
+  root_leave_request_id?: string | null
+  supersedes_leave_request_id?: string | null
+  created_by_correction_id?: string | null
   person_name_ar?: string | null
   master_job_number?: string | null
   job_title_ar?: string | null
@@ -349,14 +352,22 @@ export async function insertBalanceMovement(
     adjusted: string
     source: 'request' | 'adjustment' | 'accrual'
     reasonCodeId: string | null
+    leaveRequestId?: string | null
+    leaveCorrectionId?: string | null
+    leaveEventId?: string | null
+    reversesLeaveBalanceId?: string | null
+    unpaidDaysReversed?: string
   },
 ): Promise<void> {
   await tx.query(
     `INSERT INTO leave_balance
        (id, legal_entity_id, person_id, leave_type_id, as_of, opening_days, accrued, taken,
-        adjusted, available, contract_year_anchor, source, reason_code_id, unpaid_days)
+        adjusted, available, contract_year_anchor, source, reason_code_id, unpaid_days,
+        leave_request_id, leave_correction_id, leave_event_id, reverses_leave_balance_id,
+        unpaid_days_reversed)
      VALUES ($1, $2, $3, $4, $5::date, 0, $6::numeric, $7::numeric, $8::numeric,
-             (0 + $6::numeric - $7::numeric + $8::numeric), $9::date, $10, $11, $12::numeric)`,
+             (0 + $6::numeric - $7::numeric + $8::numeric), $9::date, $10, $11, $12::numeric,
+             $13, $14, $15, $16, $17::numeric)`,
     [
       row.id,
       row.legalEntityId,
@@ -370,6 +381,11 @@ export async function insertBalanceMovement(
       row.source,
       row.reasonCodeId,
       row.unpaidDays ?? '0',
+      row.leaveRequestId ?? null,
+      row.leaveCorrectionId ?? null,
+      row.leaveEventId ?? null,
+      row.reversesLeaveBalanceId ?? null,
+      row.unpaidDaysReversed ?? '0',
     ],
   )
 }

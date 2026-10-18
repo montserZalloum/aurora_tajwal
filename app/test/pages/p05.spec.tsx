@@ -14,6 +14,7 @@ import type {
 } from '@tajwal/contracts'
 import P05Leave from '../../src/pages/payroll/P05Leave'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * P-5 «طلبات الإجازات والأرصدة» — the wired screen (`P05Leave.tsx`).
@@ -203,12 +204,12 @@ const SICK_ATTENDANCE_CONFLICT_409: ErrorEnvelope = {
 // ── the fetch stub (PD-164) ─────────────────────────────────────────────────
 
 type Reply = { status?: number; body: unknown }
-type Route = { method: string; path: RegExp; reply: Reply }
+type Route = { method: string; path: RegExp; reply: Reply | ((url: string) => Reply) }
 
 let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
 
-function serve(method: string, path: RegExp, reply: Reply) {
+function serve(method: string, path: RegExp, reply: Route['reply']) {
   routes.unshift({ method, path, reply })
 }
 
@@ -223,9 +224,10 @@ beforeEach(() => {
     calls.push({ method, url, init })
     for (const route of routes) {
       if (route.method !== method || !route.path.test(url)) continue
+      const reply = typeof route.reply === 'function' ? route.reply(url) : route.reply
       return Promise.resolve(
-        new Response(JSON.stringify(route.reply.body), {
-          status: route.reply.status ?? 200,
+        new Response(JSON.stringify(reply.body), {
+          status: reply.status ?? 200,
           headers: { 'content-type': 'application/json' },
         }),
       )
@@ -250,16 +252,40 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function serveP5(approve: Reply = { body: APPROVE_RESPONSE }) {
+function serveP5(
+  approve: Reply = { body: APPROVE_RESPONSE },
+  options: { request?: LeaveRequestRow; correctionRows?: unknown[]; permissions?: string[]; preview?: unknown } = {},
+) {
+  const request = options.request ?? REQUEST
   serve('GET', /^\/api\/persons(\?.*)?$/, {
     body: { rows: [PERSON_ROW], total_row_count: 1, totals: {} },
   })
+  serve('GET', /^\/api\/auth\/me$/, { body: {
+    user: { id: 'P05-HR-2', login: 'hr-2', display_name: 'موظف الموارد البشرية' },
+    realm: 'staff', roles: ['hr'], permissions: options.permissions ?? ['payroll.leave.correct', 'payroll.leave.correct_approve'],
+    scopes: [{ kind: 'legal_entity', ref: 'TAJWAL' }], field_visibility: {},
+  } })
   serve('GET', /^\/api\/leave-types(\?.*)?$/, { body: TYPES })
   serve('GET', /^\/api\/leave-balances(\?.*)?$/, { body: BALANCES })
   serve('GET', /^\/api\/leave-requests(\?.*)?$/, {
-    body: { rows: [REQUEST], total_row_count: 1 },
+    body: { rows: [request], total_row_count: 1 },
   })
+  serve('GET', /^\/api\/leave-corrections(\?.*)?$/, { body: {
+    rows: options.correctionRows ?? [], total_row_count: options.correctionRows?.length ?? 0,
+    totals: { proposed_count: 0, approved_count: 0 },
+  } })
+  serve('GET', /^\/api\/lookups\/leave-correction-reasons(\?.*)?$/, { body: {
+    rows: [{ id: '01LEAVECORRECTIONREASON00001', name_ar: 'عمل الموظف خلال الإجازة' }],
+    total_row_count: 1, totals: {},
+  } })
+  serve('GET', /^\/api\/leave-requests\/[^/]+\/correction-preview(?:\?.*)?$/, { body: {
+    attended_dates: ['2026-08-03'], non_working_dates: [],
+    later_tier_impacts: [],
+    ...(options.preview as Record<string, unknown> | undefined),
+  } })
   serve('POST', new RegExp(`^/api/leave-requests/${REQUEST_ID}/approve$`), approve)
+  serve('POST', new RegExp(`^/api/leave-requests/${REQUEST_ID}/corrections$`), { body: { correction: { id: 'CORRECTION-1' } } })
+  serve('POST', /^\/api\/leave-corrections\/[^/]+\/(approve|reject|withdraw)$/, { body: { correction: {} } })
 }
 
 function callsTo(method: string, pattern: RegExp) {
@@ -471,6 +497,129 @@ describe('P-5 reads balances and requests from the wire', () => {
     )
     const url = new URL(callsTo('GET', /^\/api\/persons\?q=/)[0].url, 'http://p5.test')
     expect(url.searchParams.get('q')).toBe(PERSON_NAME)
+  })
+})
+
+describe('P-5 controlled leave correction', () => {
+  it('shows recorded attendance and proposes retained sub-ranges with a reason and note', async () => {
+    serveP5({ body: APPROVE_RESPONSE }, { request: { ...REQUEST, status: 'approved' } })
+    mount()
+    const open = await screen.findByTestId(TESTIDS.p5.correctionOpen(REQUEST_ID))
+    fireEvent.click(open)
+
+    expect(screen.queryByText('PD-698')).toBeNull()
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p5.correctionAttendance).textContent).toContain('03/08/2026'))
+    fireEvent.change(screen.getByTestId(TESTIDS.p5.correctionKind), { target: { value: 'replace' } })
+    await waitFor(() => expect(screen.getAllByTestId(/^p5-correction-range-from-/).length).toBe(2))
+    fireEvent.change(screen.getByTestId(TESTIDS.p5.correctionNote), { target: { value: 'عمل الموظف في يوم الحضور المثبت' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.p5.correctionSubmit))
+
+    await waitFor(() => expect(callsTo('POST', new RegExp(`^/api/leave-requests/${REQUEST_ID}/corrections$`))).toHaveLength(1))
+    const body = JSON.parse(String(callsTo('POST', new RegExp(`^/api/leave-requests/${REQUEST_ID}/corrections$`))[0].init.body)) as {
+      kind: string; ranges: Array<{ from_date: string; to_date: string }>; reason_code_id: string; note: string
+    }
+    expect(body).toMatchObject({
+      kind: 'replace', reason_code_id: '01LEAVECORRECTIONREASON00001', note: 'عمل الموظف في يوم الحضور المثبت',
+      ranges: [
+        { from_date: '2026-08-01', to_date: '2026-08-02' },
+        { from_date: '2026-08-04', to_date: '2026-08-20' },
+      ],
+    })
+  })
+
+  it('shows the original correction history and lets an eligible second user decide it', async () => {
+    const correction = {
+      id: 'CORRECTION-1', legal_entity_id: 'TAJWAL', original_leave_request_id: REQUEST_ID,
+      original_status: 'superseded', kind: 'replace', status: 'proposed',
+      reason_code_id: '01LEAVECORRECTIONREASON00001', reason_name_ar: 'عمل الموظف خلال الإجازة',
+      note: 'عمل الموظف في يوم الحضور المثبت', proposed_by: 'P05-HR-1', proposed_at: LEDGER,
+      decided_by: null, decided_at: null, decision_note: null,
+      ranges: [{ from_date: '2026-08-01', to_date: '2026-08-02' }, { from_date: '2026-08-04', to_date: '2026-08-20' }],
+      replacement_request_ids: ['replacement-1', 'replacement-2'],
+      later_tier_impacts: [{
+        request_id: 'LATER-REQUEST', from_date: '2026-08-20', to_date: '2026-08-21',
+        old_day_index_from: 15, old_day_index_to: 16, new_day_index_from: 14, new_day_index_to: 15,
+        percentage_would_change: true,
+      }],
+      motivating_queue_items: [{
+        review_queue_item_id: 'QUEUE-ITEM-1', date: '2026-08-03', kind: 'sick_leave_attendance_conflict', status: 'resolved',
+      }],
+    }
+    serveP5({ body: APPROVE_RESPONSE }, {
+      request: { ...REQUEST, status: 'superseded' }, correctionRows: [correction],
+    })
+    mount()
+
+    expect(await screen.findByText('سجل تصحيحات الإجازات')).toBeTruthy()
+    expect(screen.getByText('الإجازة المحتفظ بها: 01/08/2026–02/08/2026، 04/08/2026–20/08/2026')).toBeTruthy()
+    const historyWarning = (await screen.findAllByTestId(TESTIDS.p5.correctionTierWarning))[0]!
+    expect(historyWarning.textContent).toContain('15–16')
+    expect(historyWarning.textContent).toContain('14–15')
+    expect(historyWarning.textContent).toContain('قد تختلف نسبة الأجر')
+    expect(screen.getByText(/03\/08\/2026/)).toBeTruthy()
+    fireEvent.click(await screen.findByTestId(TESTIDS.p5.approveCorrection('CORRECTION-1')))
+    await waitFor(() => expect(callsTo('POST', /^\/api\/leave-corrections\/CORRECTION-1\/approve$/)).toHaveLength(1))
+  })
+
+  it('lets the proposer withdraw a pending correction', async () => {
+    const correction = {
+      id: 'CORRECTION-1', legal_entity_id: 'TAJWAL', original_leave_request_id: REQUEST_ID,
+      original_status: 'approved', kind: 'replace', status: 'proposed',
+      reason_code_id: '01LEAVECORRECTIONREASON00001', reason_name_ar: 'عمل الموظف خلال الإجازة',
+      note: 'عمل الموظف في يوم الحضور المثبت', proposed_by: 'P05-HR-2', proposed_at: LEDGER,
+      decided_by: null, decided_at: null, decision_note: null,
+      ranges: [{ from_date: '2026-08-01', to_date: '2026-08-02' }], replacement_request_ids: [],
+      later_tier_impacts: [], motivating_queue_items: [],
+    }
+    serveP5({ body: APPROVE_RESPONSE }, { correctionRows: [correction] })
+    mount()
+
+    fireEvent.click(await screen.findByTestId('p5-withdraw-correction-CORRECTION-1'))
+    await waitFor(() => expect(callsTo('POST', /^\/api\/leave-corrections\/CORRECTION-1\/withdraw$/)).toHaveLength(1))
+  })
+
+  it('loads pending corrections beyond page one before enabling the approved-row correction action', async () => {
+    const laterCorrection = {
+      id: 'CORRECTION-LATER', legal_entity_id: 'TAJWAL', original_leave_request_id: REQUEST_ID,
+      original_status: 'approved', kind: 'replace', status: 'proposed',
+      reason_code_id: '01LEAVECORRECTIONREASON00001', reason_name_ar: 'عمل الموظف خلال الإجازة',
+      note: 'عمل الموظف في يوم الحضور المثبت', proposed_by: 'P05-HR-1', proposed_at: LEDGER,
+      decided_by: null, decided_at: null, decision_note: null,
+      ranges: [{ from_date: '2026-08-01', to_date: '2026-08-02' }], replacement_request_ids: [],
+      later_tier_impacts: [], motivating_queue_items: [],
+    }
+    serveP5({ body: APPROVE_RESPONSE }, { request: { ...REQUEST, status: 'approved' } })
+    serve('GET', /^\/api\/leave-corrections\?/, (url) => {
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page') ?? '1')
+      return { body: {
+        rows: page === 1 ? [] : [laterCorrection], total_row_count: 101,
+        totals: { proposed_count: 1, approved_count: 0 },
+      } }
+    })
+    mount()
+
+    await waitFor(() => expect(callsTo('GET', /\/api\/leave-corrections\?.*page=2/)).toHaveLength(1))
+    expect(await screen.findByTestId(TESTIDS.p5.correctionOpen(REQUEST_ID)).then((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+  })
+
+  it('shows the previewed later-request tier shift and percentage warning', async () => {
+    serveP5({ body: APPROVE_RESPONSE }, {
+      request: { ...REQUEST, status: 'approved' },
+      preview: {
+        later_tier_impacts: [{
+          request_id: 'LATER-REQUEST', from_date: '2026-08-20', to_date: '2026-08-21',
+          old_day_index_from: 15, old_day_index_to: 16, new_day_index_from: 14, new_day_index_to: 15,
+          percentage_would_change: true,
+        }],
+      },
+    })
+    mount()
+    fireEvent.click(await screen.findByTestId(TESTIDS.p5.correctionOpen(REQUEST_ID)))
+
+    const previewWarning = (await screen.findAllByTestId(TESTIDS.p5.correctionTierWarning))[0]!
+    expect(previewWarning.textContent).toContain('15–16')
+    expect(previewWarning.textContent).toContain('14–15')
+    expect(previewWarning.textContent).toContain('قد تختلف نسبة الأجر')
   })
 })
 

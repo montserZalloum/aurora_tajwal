@@ -455,14 +455,55 @@ export async function readRuns(page: ActionPage, _input: object = {}, opts: Acti
       const staleBadge = visible.getByTestId('p2-allowance-stale-row')
       const stale = await staleBadge.count() > 0
         || /تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/.test(await visible.innerText())
-      if (!stale) return { ...row, runId }
+      const outdatedFrozen = await visible.getByTestId('p2-outdated-frozen-row').count() > 0
+        || /تغيّرت المدخلات بعد التجميد/.test(await visible.innerText())
+      if (!stale && !outdatedFrozen) return { ...row, runId }
       return {
         ...row,
         runId,
         ...(row['status'] ? { status: row['status'].replace(/\s*تغيّرت البدلات\s*[—-]\s*أعد احتساب الرواتب/, '').trim() } : {}),
-        allowance_stale: true,
+        ...(stale ? { allowance_stale: true } : {}),
+        ...(outdatedFrozen ? { input_outdated_after_freeze: true } : {}),
       }
     }))
+  })
+}
+
+/** Read the selected frozen run's immutable stale marker, recorded causes, and recovery copy. */
+export async function readOutdatedFrozenState(
+  page: ActionPage,
+  input: PayrollScope & { runId: string },
+  opts: ActionOptions = {},
+) {
+  return withEvidence(page, opts, {
+    name: 'readOutdatedFrozenState',
+    screen: 'P-2',
+    expected: 'the frozen run is marked outdated, its source changes are visible, and the new-sequence remedy is clear',
+  }, async () => {
+    await selectPeriod(page, input, { ...opts, evidence: 'none' })
+    const row = await businessRow(page, 'p2-row', input.runId)
+    await row.click()
+    const marker = row.getByTestId('p2-outdated-frozen-row')
+    const markerVisible = await marker.count() > 0
+      || /تغيّرت المدخلات بعد التجميد/.test(await row.innerText())
+    const calloutById = page.getByTestId('p2-outdated-frozen')
+    const legacyHeading = page.getByText(/نسخة الدفع المجمّدة أصبحت قديمة/).first()
+    const callout = await calloutById.count() ? calloutById : legacyHeading.locator('xpath=..')
+    const calloutVisible = await callout.isVisible().catch(() => false)
+    const eventsById = page.getByTestId('p2-input-change-event')
+    const events = await eventsById.count()
+      ? await eventsById.evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
+      : await page.getByText(/^(?:تصحيح إجازة معتمدة|تغيير بدل) ·/).evaluateAll((items) => items.map((item) => (item.textContent ?? '').replace(/\s+/g, ' ').trim()))
+    const remedy = calloutVisible ? (await callout.innerText()).replace(/\s+/g, ' ').trim() : ''
+    return {
+      runId: input.runId,
+      outdatedFrozen: markerVisible && calloutVisible,
+      markerVisible,
+      calloutVisible,
+      remedy,
+      events,
+      hasNewPaymentSequenceRemedy: /نسخة دفع جديدة/.test(remedy) && /جمّدها/.test(remedy),
+    }
   })
 }
 

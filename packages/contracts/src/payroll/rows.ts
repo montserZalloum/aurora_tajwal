@@ -166,6 +166,22 @@ export const accountingPeriodRowSchema = z.strictObject({
 })
 export type AccountingPeriodRow = z.infer<typeof accountingPeriodRowSchema>
 
+/** One append-only source change that made a run's input snapshot outdated (1297). */
+export const payrollRunInputChangeEventSchema = z.strictObject({
+  id,
+  source_kind: z.enum(['allowance', 'leave_correction']),
+  source_table: z.enum(['contract_allowance', 'leave_correction']),
+  source_id: id,
+  operation: z.string().min(1),
+  employment_contract_id: id,
+  period_ref: periodString,
+  changed_from: dateString,
+  changed_to: dateString.nullable(),
+  actor_id: id.nullable(),
+  recorded_at: instantString,
+})
+export type PayrollRunInputChangeEvent = z.infer<typeof payrollRunInputChangeEventSchema>
+
 /** `payroll_run` (0503), column for column. */
 export const payrollRunRowSchema = z.strictObject({
   id,
@@ -185,6 +201,9 @@ export const payrollRunRowSchema = z.strictObject({
   rule_set_version: int,
   input_snapshot_id: id.nullable(),
   allowance_stale_at: instantString.nullable(),
+  input_change_at: instantString.nullable().optional(),
+  input_change_kind: z.enum(['allowance', 'leave_correction']).nullable().optional(),
+  input_change_events: z.array(payrollRunInputChangeEventSchema).optional(),
   frozen: z.boolean(),
   computed_at: instantString.nullable(),
   computed_by: id,

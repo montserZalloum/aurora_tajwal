@@ -7,6 +7,10 @@ import { byTestIdOrText, choosePerson, onScreen, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type LeaveRequestResponse = { id?: string; request?: { id?: string }; leave_request?: { id?: string } }
+type LeaveCorrectionResponse = {
+  id?: string
+  correction?: { id?: string; status?: string; kind?: 'cancel' | 'replace'; ranges?: Array<{ from_date: string; to_date: string }> }
+}
 type UploadResponse = { status: number; json: unknown }
 
 function field(dialog: Locator, testId: string, label: string): Locator {
@@ -27,7 +31,7 @@ function asOfInput(page: ActionPage): Locator {
   return page.getByTestId('p5-as-of').or(page.locator('input[type="date"]')).first()
 }
 
-async function requestRow(page: ActionPage, input: { requestId?: string; leaveType?: string; status?: 'requested' | 'approved' | 'rejected' | 'cancelled' }, timeoutMs = 30_000): Promise<{ row: Locator; requestId: string }> {
+async function requestRow(page: ActionPage, input: { requestId?: string; leaveType?: string; status?: 'requested' | 'approved' | 'rejected' | 'cancelled' | 'superseded' }, timeoutMs = 30_000): Promise<{ row: Locator; requestId: string }> {
   let row: Locator
   if (input.requestId) {
     const escaped = input.requestId.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
@@ -40,7 +44,8 @@ async function requestRow(page: ActionPage, input: { requestId?: string; leaveTy
     const statusText = input.status === 'requested' ? 'بانتظار الموافقة'
       : input.status === 'approved' ? 'معتمدة'
         : input.status === 'rejected' ? 'مرفوضة'
-          : input.status === 'cancelled' ? 'ملغاة' : undefined
+          : input.status === 'cancelled' ? 'ملغاة'
+            : input.status === 'superseded' ? 'استبدلت بتصحيح معتمد' : undefined
     const filterRows = (rows: Locator) => {
       let selected = rows.filter({ hasText: input.leaveType! })
       if (statusText) selected = selected.filter({ hasText: statusText })
@@ -135,7 +140,8 @@ export async function readRequests(page: ActionPage, input: { person?: string; a
         const status = rawStatus.includes('بانتظار الموافقة') ? 'requested'
           : rawStatus.includes('معتمدة') ? 'approved'
             : rawStatus.includes('مرفوضة') ? 'rejected'
-              : rawStatus.includes('ملغاة') ? 'cancelled' : 'unknown'
+              : rawStatus.includes('ملغاة') ? 'cancelled'
+                : rawStatus.includes('استبدلت بتصحيح معتمد') ? 'superseded' : 'unknown'
         result.push({
           requestId,
           leaveType: cells[1]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
@@ -307,6 +313,169 @@ export async function rejectRequest(page: ActionPage, input: { person: string; r
       page, method: 'POST', urlPattern: new RegExp(`/api/leave-requests/${requestId}/reject(?:\\?|$)`),
     })
     return { status: response.status, requestId }
+  })
+}
+
+/** Propose the controlled, reason-coded correction from an approved P-5 request row. */
+export async function proposeLeaveCorrection(page: ActionPage, input: {
+  person: string
+  requestId: string
+  kind: 'cancel' | 'replace'
+  ranges?: Array<{ from: string; to?: string }>
+  reason: string
+  note: string
+  asOf?: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'proposeLeaveCorrection', opts, async () => {
+    if (input.kind === 'replace' && (!input.ranges || input.ranges.length === 0)) {
+      throw new HarnessError('CONFIGURATION', 'A replacement correction needs at least one retained date range.')
+    }
+    if (input.kind === 'cancel' && input.ranges?.length) {
+      throw new HarnessError('CONFIGURATION', 'A full cancellation cannot include retained date ranges.')
+    }
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    if (input.asOf) {
+      await asOfInput(page).fill(input.asOf)
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    const selected = await requestRow(page, { requestId: input.requestId, status: 'approved' }, opts.config?.timeoutMs)
+    const previewUrl = `/api/leave-requests/${input.requestId}/correction-preview`
+    const previewPromise = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return response.request().method() === 'GET' && url.pathname === previewUrl
+    }, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const opener = selected.row.getByTestId(`p5-correction-open-${input.requestId}`)
+      .or(page.getByTestId(`p5-correction-open-${input.requestId}`))
+      .or(selected.row.getByRole('button', { name: 'تصحيح إجازة معتمدة', exact: true })).first()
+    await opener.click()
+    const previewResponse = await previewPromise
+    const preview = await previewResponse.json().catch(() => ({})) as { attended_dates?: string[]; non_working_dates?: string[] }
+    if (!previewResponse.ok()) throw new ProductError('API_NON_2XX', `Leave correction preview returned HTTP ${previewResponse.status()}.`)
+    const dialog = page.getByTestId('dialog-p5-leave-correction')
+      .or(page.getByRole('dialog', { name: 'تصحيح إجازة معتمدة' })).first()
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByTestId('p5-correction-kind').selectOption(input.kind)
+
+    const ranges = input.ranges ?? []
+    if (input.kind === 'replace') {
+      await dialog.getByTestId('p5-correction-range-from-0').waitFor({ state: 'visible' })
+      const rangeRows = dialog.locator('[data-testid^="p5-correction-range-row-"]')
+      let rangeCount = await rangeRows.count()
+      while (rangeCount < ranges.length) {
+        await dialog.getByTestId('p5-correction-add-range').click()
+        rangeCount = await rangeRows.count()
+      }
+      while (rangeCount > ranges.length) {
+        await rangeRows.nth(rangeCount - 1).getByRole('button', { name: 'حذف', exact: true }).click()
+        rangeCount = await rangeRows.count()
+      }
+      for (const [index, range] of ranges.entries()) {
+        await dialog.getByTestId(`p5-correction-range-from-${index}`).fill(range.from)
+        await dialog.getByTestId(`p5-correction-range-to-${index}`).fill(range.to ?? range.from)
+      }
+    }
+    await dialog.getByTestId('p5-correction-reason').selectOption({ label: input.reason })
+    await dialog.getByTestId('p5-correction-note').fill(input.note)
+    const result = await clickAndWaitForApi(dialog.getByTestId('p5-correction-submit'), {
+      page,
+      method: 'POST',
+      urlPattern: new RegExp(`/api/leave-requests/${input.requestId}/corrections(?:\\?|$)`),
+    })
+    const payload = result.json as LeaveCorrectionResponse
+    const correctionId = payload.correction?.id ?? payload.id
+    if (!correctionId) throw new HarnessError('AUTOMATION', 'P-5 correction response did not include its correction key.')
+    return {
+      status: result.status,
+      correctionId,
+      kind: input.kind,
+      ranges,
+      attendedDates: preview.attended_dates ?? [],
+      nonWorkingDates: preview.non_working_dates ?? [],
+    }
+  })
+}
+
+/** Decide a pending correction as the currently signed-in, eligible second user. */
+export async function decideLeaveCorrection(page: ActionPage, input: {
+  person: string
+  correctionId: string
+  decision: 'approve' | 'reject'
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'decideLeaveCorrection', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    const action = input.decision === 'approve' ? 'approve' : 'reject'
+    const button = page.getByTestId(`p5-correction-${action}-${input.correctionId}`)
+    await button.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    if (await button.isDisabled()) {
+      throw new ProductError('VISIBLE_ERROR', 'A correction proposer cannot approve or reject their own correction.')
+    }
+    const result = await clickAndWaitForApi(button, {
+      page,
+      method: 'POST',
+      urlPattern: new RegExp(`/api/leave-corrections/${input.correctionId}/${action}(?:\\?|$)`),
+    })
+    const payload = result.json as LeaveCorrectionResponse
+    return { status: result.status, correctionId: payload.correction?.id ?? input.correctionId, decision: input.decision }
+  })
+}
+
+/** Let the original proposer withdraw their own pending correction. */
+export async function withdrawLeaveCorrection(page: ActionPage, input: {
+  person: string
+  correctionId: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'withdrawLeaveCorrection', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    const button = page.getByTestId(`p5-withdraw-correction-${input.correctionId}`)
+    await button.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    if (await button.isDisabled()) {
+      throw new ProductError('VISIBLE_ERROR', 'The pending leave correction cannot be withdrawn by this user.')
+    }
+    const result = await clickAndWaitForApi(button, {
+      page,
+      method: 'POST',
+      urlPattern: new RegExp(`/api/leave-corrections/${input.correctionId}/withdraw(?:\\?|$)`),
+    })
+    const payload = result.json as LeaveCorrectionResponse
+    return { status: result.status, correctionId: payload.correction?.id ?? input.correctionId, decision: 'withdrawn' }
+  })
+}
+
+/** Read correction decisions alongside the request rows that show the superseded original and replacements. */
+export async function readLeaveHistory(page: ActionPage, input: { person: string; asOf?: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'readLeaveHistory', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    if (input.asOf) {
+      await asOfInput(page).fill(input.asOf)
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    const requestRows = await page.getByTestId('p5-request-row').evaluateAll(function (items) {
+      return Array.from(items, (item) => {
+        const cells = item.querySelectorAll('td')
+        const rawStatus = cells[5]?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+        const status = rawStatus.includes('استبدلت بتصحيح معتمد') ? 'superseded'
+          : rawStatus.includes('معتمدة') ? 'approved'
+            : rawStatus.includes('بانتظار الموافقة') ? 'requested'
+              : rawStatus.includes('مرفوضة') ? 'rejected'
+                : rawStatus.includes('ملغاة') ? 'cancelled' : 'unknown'
+        return {
+          requestId: item.getAttribute('data-row-key') ?? '',
+          leaveType: cells[1]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          dateRange: cells[2]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          status,
+        }
+      }).filter((row) => row.requestId.length > 0)
+    })
+    const history = page.getByTestId('p5-correction-history')
+    const correctionRows = await history.locator('[data-testid^="p5-correction-history-row-"]').evaluateAll(function (items) {
+      return Array.from(items, (item) => ({
+        summary: item.querySelector('.font-semibold')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        note: item.querySelector('.text-slate-500')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        retainedRanges: item.querySelector('.mt-1')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        status: item.lastElementChild?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      }))
+    })
+    return { requestRows, correctionRows }
   })
 }
 

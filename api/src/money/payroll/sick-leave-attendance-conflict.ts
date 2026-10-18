@@ -15,6 +15,8 @@ import { rosterDays } from '../../operations/rostering/projections/roster-day.js
 /** Persisted queue / halt key; retain the old sick-prefixed value for stored-row compatibility. */
 export const LEAVE_ATTENDANCE_CONFLICT_KIND = 'sick_leave_attendance_conflict' as const
 export const SICK_LEAVE_ATTENDANCE_CONFLICT = LEAVE_ATTENDANCE_CONFLICT_KIND
+/** Queue kind re-measured by the approved-leave correction workflow. */
+export const LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND = LEAVE_ATTENDANCE_CONFLICT_KIND
 
 export type SickLeaveAttendanceConflict = {
   personId: string

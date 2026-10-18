@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { id, moneyString, periodString } from '../common.js'
+import { instantString } from '../attendance/enums.js'
 import { settlementComponentListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { payslipLineRowSchema, settlementRowSchema } from './rows.js'
@@ -60,6 +61,7 @@ export type SettleSettlementResponse = z.infer<typeof settleSettlementResponseSc
 export const createSettlementComponentInputSchema = z.strictObject({
   payslip_id: id,
   settlement_category_id: id,
+  payroll_transmitted_difference_id: id.optional(),
   amount: moneyString,
   target_period: periodString,
   reason: z.string().trim().min(3).max(1000),
@@ -70,6 +72,7 @@ export type CreateSettlementComponentInput = z.infer<typeof createSettlementComp
 /** `PUT /settlement-components/{id}` — the mutable half of the same body. */
 export const updateSettlementComponentInputSchema = z.strictObject({
   settlement_category_id: id,
+  payroll_transmitted_difference_id: id.optional(),
   amount: moneyString,
   target_period: periodString,
   reason: z.string().trim().min(3).max(1000),
@@ -86,6 +89,7 @@ export type SettlementComponentDecision = z.infer<typeof settlementComponentDeci
  */
 export const settlementComponentRowSchema = payslipLineRowSchema.extend({
   person_id: id,
+  person_name_ar: z.string().nullable().optional(),
   period_ref: periodString,
   adjustment_id: id.nullable().optional(),
   adjustment_status: z.enum(['pending', 'approved', 'cancelled']).nullable().optional(),
@@ -94,6 +98,7 @@ export const settlementComponentRowSchema = payslipLineRowSchema.extend({
   adjustment_approved_by: id.nullable().optional(),
   adjustment_reason: z.string().nullable().optional(),
   read_only: z.boolean().optional(),
+  payroll_transmitted_difference_id: id.nullable().optional(),
 })
 export type SettlementComponentRow = z.infer<typeof settlementComponentRowSchema>
 
@@ -112,4 +117,51 @@ export const settlementComponentsListResponseSchema = z.strictObject({
 })
 export type SettlementComponentsListResponse = z.infer<
   typeof settlementComponentsListResponseSchema
+>
+
+/** P-11's explicit acknowledgement of an already-transmitted payroll difference. */
+export const acknowledgeTransmittedDifferenceSchema = z.strictObject({
+  reason_code_id: id,
+  note: z.string().trim().min(3).max(1000),
+})
+export type AcknowledgeTransmittedDifferenceInput = z.infer<
+  typeof acknowledgeTransmittedDifferenceSchema
+>
+
+/** Entity-scoped read model used by P-11 and the P-7 later-period فروقات workflow. */
+export const payrollTransmittedDifferenceRowSchema = z.strictObject({
+  id,
+  legal_entity_id: id,
+  person_id: id,
+  accounting_period_id: id.nullable(),
+  pay_cycle_id: id.nullable(),
+  person_name_ar: z.string().nullable().optional(),
+  period_ref: periodString,
+  old_settlement_id: id,
+  transmitted_file_id: id,
+  old_net: moneyString,
+  new_payroll_run_id: id,
+  new_payslip_ids: z.array(id),
+  new_net: moneyString,
+  already_carried_amount: moneyString,
+  signed_delta: moneyString,
+  source_event_ids: z.array(id),
+  status: z.enum(['open', 'acknowledged', 'superseded']),
+  carry_status: z.enum(['open', 'acknowledged', 'linked', 'superseded']),
+  created_at: instantString,
+  acknowledged_by: id.nullable(),
+  acknowledged_at: instantString.nullable(),
+  reason_code_id: id.nullable(),
+  note: z.string().nullable(),
+  superseded_by: id.nullable(),
+  superseded_at: instantString.nullable(),
+  settlement_component_id: id.nullable(),
+})
+export type PayrollTransmittedDifferenceRow = z.infer<typeof payrollTransmittedDifferenceRowSchema>
+
+export const payrollTransmittedDifferencesResponseSchema = z.strictObject({
+  rows: z.array(payrollTransmittedDifferenceRowSchema),
+})
+export type PayrollTransmittedDifferencesResponse = z.infer<
+  typeof payrollTransmittedDifferencesResponseSchema
 >

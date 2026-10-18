@@ -62,6 +62,12 @@ if (only === 's1') {
   process.exit(0)
 }
 
+if (only === 'p5-leave-correction-actions') {
+  const { runP5LeaveCorrectionActionsSmoke } = await import('./smoke-p5-leave-correction-actions.js')
+  await runP5LeaveCorrectionActionsSmoke()
+  process.exit(0)
+}
+
 if (only === 'classification-run') {
   const { runClassificationRunSmoke } = await import('./smoke-classification-run.js')
   await runClassificationRunSmoke()
@@ -71,6 +77,12 @@ if (only === 'classification-run') {
 if (only === 'p2-read-runs') {
   const { runP2ReadRunsSmoke } = await import('./smoke-p2-read-runs.js')
   await runP2ReadRunsSmoke()
+  process.exit(0)
+}
+
+if (only === 'g82-payroll-readers') {
+  const { runG82PayrollReadersSmoke } = await import('./smoke-g82-payroll-readers.js')
+  await runG82PayrollReadersSmoke()
   process.exit(0)
 }
 

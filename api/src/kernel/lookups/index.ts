@@ -122,6 +122,7 @@ export type LookupRowByKind = {
   'ss-reasons': ReasonListItemRow
   'advance-reasons': ReasonListItemRow
   'rules-reasons': ReasonListItemRow
+  'leave-correction-reasons': ReasonListItemRow
 }
 
 /** The `POST` body per kind. */
@@ -136,6 +137,7 @@ export type LookupCreateByKind = {
   'ss-reasons': CreateReasonListItemInput
   'advance-reasons': CreateReasonListItemInput
   'rules-reasons': CreateReasonListItemInput
+  'leave-correction-reasons': CreateReasonListItemInput
 }
 
 /**
@@ -155,6 +157,7 @@ export type LookupUpdateByKind = {
   'ss-reasons': UpdateReasonListItemInput
   'advance-reasons': UpdateReasonListItemInput
   'rules-reasons': UpdateReasonListItemInput
+  'leave-correction-reasons': UpdateReasonListItemInput
 }
 
 /**

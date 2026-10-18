@@ -37,7 +37,7 @@ import {
   type LeaveTypeDbRow,
 } from './leave-support.js'
 import type { LeaveRequestService } from '../index.js'
-import { approvedLeaveIsFinalError, missingLeaveTierScheduleError } from './errors.js'
+import { approvedLeaveIsFinalError, missingLeaveTierScheduleError, supersededLeaveIsFinalError } from './errors.js'
 import { refuseLeaveApprovalForAttendance } from '../sick-leave-attendance-conflict.js'
 
 /**
@@ -91,6 +91,7 @@ export type DecideWrite = {
   unpaidDays: string
   countsTowardRestWeek: boolean
   documentKey: string | null
+  directGrantDaysCredited?: string
 }
 
 const LEAVE_REQUEST_READ_COLUMNS = `
@@ -99,7 +100,8 @@ const LEAVE_REQUEST_READ_COLUMNS = `
   lr.entitlement_days_taken::text AS entitlement_days_taken, lr.unpaid_days::text AS unpaid_days,
   lr.status, lr.document_key, lr.approved_by,
   lr.capped_at_balance, lr.tier_applied, lr.requested_at, lr.decided_at,
-  lr.counts_toward_rest_week, p.name_ar AS person_name_ar, p.master_job_number,
+  lr.counts_toward_rest_week, lr.root_leave_request_id, lr.supersedes_leave_request_id,
+  lr.created_by_correction_id, p.name_ar AS person_name_ar, p.master_job_number,
   jt.name_ar AS job_title_ar, s.name_ar AS site_name_ar, d.name_ar AS department_name_ar,
   ec.effective_from::text AS start_date, approved.display_name AS approved_by_display_name,
   so.original_name AS document_filename`
@@ -119,9 +121,10 @@ class LeaveRequestRepository extends Repository<Record<string, unknown>> {
     await tx.query(
       `INSERT INTO leave_request
          (id, legal_entity_id, person_id, employment_contract_id, leave_type_id, from_date,
-          to_date, days, status, document_key, tier_applied, counts_toward_rest_week)
+          to_date, days, status, document_key, tier_applied, counts_toward_rest_week,
+          root_leave_request_id)
        VALUES ($1, COALESCE($2, default_legal_entity_id()), $3, $4, $5, $6::date, $7::date,
-               $8::numeric, 'requested', $9, '[]'::jsonb, NULL)`,
+               $8::numeric, 'requested', $9, '[]'::jsonb, NULL, $1)`,
       [
         id,
         entityId ?? null,
@@ -153,6 +156,7 @@ class LeaveRequestRepository extends Repository<Record<string, unknown>> {
               SET status = $2, decided_at = now(), days = $3::numeric, tier_applied = $4::jsonb,
                   capped_at_balance = $5, entitlement_days_taken = $6::numeric,
                   unpaid_days = $7::numeric, counts_toward_rest_week = $8,
+                  direct_grant_days_credited = $11::numeric,
                   document_key = COALESCE($9, document_key),
                   approved_by = CASE WHEN $2 IN ('approved', 'rejected')
                                      THEN (SELECT id FROM user_account WHERE id = $10)
@@ -169,6 +173,7 @@ class LeaveRequestRepository extends Repository<Record<string, unknown>> {
             write.countsTowardRestWeek,
             write.documentKey,
             actorId,
+            write.directGrantDaysCredited ?? '0',
           ],
         )
         return (await readRequestTx(inner, id)) as unknown as Record<string, unknown>
@@ -254,10 +259,14 @@ async function windowKind(tx: Tx, leaveTypeId: string): Promise<string> {
 /** The accrual anchor: the newest balance row's, else the contract's own `effective_from`. */
 async function resolveAnchor(tx: Tx, personId: string, leaveTypeId: string, fromDate: string): Promise<string> {
   const { rows } = await tx.query<{ anchor: string | null }>(
-    `SELECT contract_year_anchor::text AS anchor
-       FROM leave_balance
-      WHERE person_id = $1 AND leave_type_id = $2
-      ORDER BY as_of DESC, created_at DESC LIMIT 1`,
+    `SELECT lb.contract_year_anchor::text AS anchor
+       FROM leave_balance lb
+      WHERE lb.person_id = $1 AND lb.leave_type_id = $2
+        AND lb.reverses_leave_balance_id IS NULL AND lb.leave_correction_id IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM leave_request lr WHERE lr.id = lb.leave_request_id AND lr.status = 'superseded'
+        )
+      ORDER BY lb.as_of DESC, lb.created_at DESC LIMIT 1`,
     [personId, leaveTypeId],
   )
   if (rows[0]?.anchor) return rows[0].anchor
@@ -325,11 +334,15 @@ async function currentAvailable(
   }>(
     `SELECT COALESCE(SUM(opening_days + accrued - taken + adjusted), 0)::text AS available,
             COUNT(*)::text AS rows,
-            (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor,
+            (ARRAY_AGG(lb.contract_year_anchor::text ORDER BY lb.as_of DESC, lb.created_at DESC)
+              FILTER (WHERE lb.reverses_leave_balance_id IS NULL AND lb.leave_correction_id IS NULL
+                AND NOT EXISTS (
+                  SELECT 1 FROM leave_request lr WHERE lr.id = lb.leave_request_id AND lr.status = 'superseded'
+                )))[1] AS anchor,
             BOOL_OR(source IN ('opening', 'accrual')) AS has_entitlement_movement
-       FROM leave_balance
-      WHERE person_id = $1 AND leave_type_id = $2 AND as_of <= $3::date
-        AND ($4::text IS NULL OR legal_entity_id = $4)`,
+       FROM leave_balance lb
+      WHERE lb.person_id = $1 AND lb.leave_type_id = $2 AND lb.as_of <= $3::date
+        AND ($4::text IS NULL OR lb.legal_entity_id = $4)`,
     [personId, type.id, asOf, entityId ?? null],
   )
   const row = rows[0]
@@ -494,6 +507,7 @@ export function createLeaveRequestService(): LeaveRequestService {
       return await inTransaction(async (tx) => {
         const request = await readRequestScoped(tx, id, entityId)
         if (request.status === 'approved') throw approvedLeaveIsFinalError(id)
+        if (request.status === 'superseded') throw supersededLeaveIsFinalError(id)
         const decidedOn = today()
 
         if (decision !== 'approve') {
@@ -511,6 +525,7 @@ export function createLeaveRequestService(): LeaveRequestService {
               unpaidDays: '0',
               countsTowardRestWeek: request.counts_toward_rest_week ?? false,
               documentKey: input.document_key,
+              directGrantDaysCredited: '0',
             },
             ctx.actorId,
           )
@@ -570,6 +585,9 @@ export function createLeaveRequestService(): LeaveRequestService {
         })
 
         const ownedBy = entityId ?? type.legal_entity_id
+        const correctionContext = ctx as WriteContext & { leaveCorrectionId?: string }
+        const isCorrectionReplacement = Boolean(request.created_by_correction_id || request.supersedes_leave_request_id)
+
         const { available, hasBalance } = await currentAvailable(
           tx,
           entityId,
@@ -651,7 +669,8 @@ export function createLeaveRequestService(): LeaveRequestService {
         // Bereavement is a direct grant (spec §2.7): credited BEFORE the cap. It is written
         // only after the attendance-first refusal has passed; direct grants are uncapped, so
         // the earlier balance read does not change the approval's entitlement result.
-        if (type.direct_grant) {
+        // A correction replacement inherits its root's grant and never credits it again.
+        if (type.direct_grant && !isCorrectionReplacement) {
           await insertBalanceMovement(tx, {
             id: ulid(),
             legalEntityId: ownedBy,
@@ -664,6 +683,9 @@ export function createLeaveRequestService(): LeaveRequestService {
             adjusted: type.annual_entitlement_days,
             source: 'adjustment',
             reasonCodeId: null,
+            leaveRequestId: request.id,
+            leaveCorrectionId: correctionContext.leaveCorrectionId ?? null,
+            leaveEventId: request.root_leave_request_id ?? request.id,
           })
         }
 
@@ -686,6 +708,7 @@ export function createLeaveRequestService(): LeaveRequestService {
             unpaidDays: daysText(unpaidDays),
             countsTowardRestWeek,
             documentKey: input.document_key ?? request.document_key,
+            directGrantDaysCredited: type.direct_grant && !isCorrectionReplacement ? type.annual_entitlement_days : '0',
           },
           ctx.actorId,
         )
@@ -703,6 +726,9 @@ export function createLeaveRequestService(): LeaveRequestService {
           unpaidDays: daysText(unpaidDays),
           source: 'request',
           reasonCodeId: null,
+          leaveRequestId: request.id,
+          leaveCorrectionId: correctionContext.leaveCorrectionId ?? null,
+          leaveEventId: request.root_leave_request_id ?? request.id,
         })
 
         return {

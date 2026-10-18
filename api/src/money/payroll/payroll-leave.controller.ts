@@ -3,14 +3,20 @@ import {
   createLeaveBalanceOpeningSchema,
   OpeningBatchPosted,
   createLeaveRequestSchema,
+  createLeaveCorrectionSchema,
+  decideLeaveCorrectionSchema,
   createLeaveTypeSchema,
   decideLeaveRequestSchema,
   leaveBalancesQuerySchema,
   leaveTypesQuerySchema,
   leaveRequestsQuerySchema,
+  leaveCorrectionsQuerySchema,
+  leaveCorrectionPreviewQuerySchema,
   updateLeaveTypeSchema,
   type CreateLeaveBalanceOpeningInput,
   type CreateLeaveRequestInput,
+  type CreateLeaveCorrectionInput,
+  type DecideLeaveCorrectionInput,
   type CreateLeaveTypeInput,
   type DecideLeaveRequestInput,
   type LeaveBalanceOpeningResponse,
@@ -21,6 +27,10 @@ import {
   type LeaveRequestResponse,
   type LeaveRequestsQuery,
   type LeaveRequestsResponse,
+  type LeaveCorrectionsQuery,
+  type LeaveCorrectionsResponse,
+  type LeaveCorrectionPreview,
+  type LeaveCorrectionPreviewQuery,
   type LeaveTypeResponse,
   type LeaveTypesResponse,
   type UpdateLeaveTypeInput,
@@ -31,7 +41,7 @@ import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
-import { createLeaveBalanceService, createLeaveRequestService, createLeaveTypeService } from './index.js'
+import { createLeaveBalanceService, createLeaveCorrectionService, createLeaveRequestService, createLeaveTypeService } from './index.js'
 
 /**
  * The leave HTTP surface (spec §4; A-7, P-5).
@@ -201,6 +211,82 @@ export class LeaveRequestController {
   ): Promise<LeaveRequestApproveResponse> {
     return await notFoundOn404(() =>
       createLeaveRequestService().decide(id, body, writeContextFrom(req), 'cancel'),
+    )
+  }
+
+  @RequirePermission('payroll.leave.correct')
+  @HttpCode(200)
+  @Post(':id/corrections')
+  async proposeCorrection(
+    @Param('id') id: string,
+    @Body(zodBody(createLeaveCorrectionSchema)) body: CreateLeaveCorrectionInput,
+    @Req() req: HttpRequest,
+  ) {
+    return await notFoundOn404(() =>
+      createLeaveCorrectionService().propose(id, body, writeContextFrom(req, body.note)),
+    )
+  }
+
+  @RequirePermission('payroll.leave.correct')
+  @Get(':id/correction-preview')
+  async correctionPreview(
+    @Param('id') id: string,
+    @Query(zodBody(leaveCorrectionPreviewQuerySchema)) query: LeaveCorrectionPreviewQuery,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveCorrectionPreview> {
+    return await notFoundOn404(() =>
+      createLeaveCorrectionService().preview(id, requestScope(req).principal.legalEntityId, query),
+    )
+  }
+}
+
+@Controller('leave-corrections')
+export class LeaveCorrectionController {
+  @RequirePermission('payroll.leave.read')
+  @Get()
+  async list(
+    @Query(zodBody(leaveCorrectionsQuerySchema)) query: LeaveCorrectionsQuery,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveCorrectionsResponse> {
+    return await createLeaveCorrectionService().list({ legalEntityId: requestScope(req).principal.legalEntityId }, query)
+  }
+
+  @RequirePermission('payroll.leave.correct_approve')
+  @HttpCode(200)
+  @Post(':id/approve')
+  async approveCorrection(
+    @Param('id') id: string,
+    @Body(zodBody(decideLeaveCorrectionSchema)) body: DecideLeaveCorrectionInput,
+    @Req() req: HttpRequest,
+  ) {
+    return await notFoundOn404(() =>
+      createLeaveCorrectionService().decide(id, body, writeContextFrom(req, body.decision_note ?? 'تصحيح إجازة معتمدة'), 'approve'),
+    )
+  }
+
+  @RequirePermission('payroll.leave.correct_approve')
+  @HttpCode(200)
+  @Post(':id/reject')
+  async rejectCorrection(
+    @Param('id') id: string,
+    @Body(zodBody(decideLeaveCorrectionSchema)) body: DecideLeaveCorrectionInput,
+    @Req() req: HttpRequest,
+  ) {
+    return await notFoundOn404(() =>
+      createLeaveCorrectionService().decide(id, body, writeContextFrom(req, body.decision_note ?? 'رفض تصحيح الإجازة'), 'reject'),
+    )
+  }
+
+  @RequirePermission('payroll.leave.correct')
+  @HttpCode(200)
+  @Post(':id/withdraw')
+  async withdrawCorrection(
+    @Param('id') id: string,
+    @Body(zodBody(decideLeaveCorrectionSchema)) body: DecideLeaveCorrectionInput,
+    @Req() req: HttpRequest,
+  ) {
+    return await notFoundOn404(() =>
+      createLeaveCorrectionService().decide(id, body, writeContextFrom(req, body.decision_note ?? 'سحب طلب التصحيح'), 'withdraw'),
     )
   }
 }

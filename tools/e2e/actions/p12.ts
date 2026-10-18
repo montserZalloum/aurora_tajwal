@@ -213,7 +213,10 @@ export async function readRunReadiness(page: ActionPage, input: { person: string
     await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
     await chooseMonth(await monthPicker(page, 'p12-month'), input.month)
     const readiness = page.getByTestId('p12-run-readiness')
-    await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+      await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const outdated = page.getByTestId('p12-outdated-frozen')
+      .or(page.getByText(/تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع/)).first()
+    const outdatedFrozen = await outdated.isVisible().catch(() => false)
     const assemble = page.getByTestId('p12-assemble')
     const settle = page.getByTestId('p12-settle')
     const assembleControlPresent = (await assemble.count()) > 0
@@ -221,11 +224,27 @@ export async function readRunReadiness(page: ActionPage, input: { person: string
     return {
       readinessVisible: true,
       readinessText: (await readiness.innerText()).replace(/\s+/g, ' ').trim(),
+      outdatedFrozen,
+      outdatedFrozenRemedy: outdatedFrozen ? (await outdated.innerText()).replace(/\s+/g, ' ').trim() : null,
       assembleControlPresent,
       settleControlPresent,
       assembleEnabled: assembleControlPresent && await assemble.isEnabled(),
       settleEnabled: settleControlPresent && await settle.isEnabled(),
     }
+  })
+}
+
+/** Read the Arabic P-12 refusal when a transmitted amount already covers the successor slips. */
+export async function readTransmittedDifferenceRefusal(page: ActionPage, input: { person: string; month: string }, opts: ActionOptions = {}) {
+  return p12Evidence(page, opts, {
+    name: 'readTransmittedDifferenceRefusal', screen: 'P-12', expected: 'visible transmitted-difference remedy for assembly or settlement',
+  }, async () => {
+    await selectPersonMonth(page, input, opts)
+    const refusal = page.getByTestId('p12-transmitted-difference-refusal')
+      .or(page.getByText(/فرق تحويل سابق بانتظار الإقرار|أُقرّ أن التحويل السابق يغطي/)).first()
+    const visible = await refusal.isVisible().catch(() => false)
+    const copy = visible ? (await refusal.innerText()).replace(/\s+/g, ' ').trim() : null
+    return { visible, copy, remedyVisible: copy?.includes('فروقات') ?? false }
   })
 }
 

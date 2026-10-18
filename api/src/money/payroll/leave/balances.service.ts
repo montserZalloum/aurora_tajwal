@@ -161,14 +161,18 @@ async function loadMovements(
     `SELECT COALESCE(SUM(opening_days), 0)::text AS opening,
             COALESCE(SUM(accrued), 0)::text AS accrued,
             COALESCE(SUM(taken), 0)::text AS taken,
-            COALESCE(SUM(unpaid_days), 0)::text AS unpaid_days,
+            COALESCE(SUM(unpaid_days - unpaid_days_reversed), 0)::text AS unpaid_days,
             COALESCE(SUM(adjusted), 0)::text AS adjusted,
-            (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor,
+            (ARRAY_AGG(lb.contract_year_anchor::text ORDER BY lb.as_of DESC, lb.created_at DESC)
+              FILTER (WHERE lb.reverses_leave_balance_id IS NULL AND lb.leave_correction_id IS NULL
+                AND NOT EXISTS (
+                  SELECT 1 FROM leave_request lr WHERE lr.id = lb.leave_request_id AND lr.status = 'superseded'
+                )))[1] AS anchor,
             (ARRAY_AGG(id ORDER BY as_of DESC, created_at DESC))[1] AS id,
             BOOL_OR(source IN ('opening', 'accrual')) AS has_entitlement_movement
-       FROM leave_balance
-      WHERE person_id = $1 AND leave_type_id = $2 AND as_of <= $3::date
-        AND ($4::text IS NULL OR legal_entity_id = $4)`,
+       FROM leave_balance lb
+      WHERE lb.person_id = $1 AND lb.leave_type_id = $2 AND lb.as_of <= $3::date
+        AND ($4::text IS NULL OR lb.legal_entity_id = $4)`,
     [personId, typeId, asOf, legalEntityId ?? null],
   )
   const row = rows[0]

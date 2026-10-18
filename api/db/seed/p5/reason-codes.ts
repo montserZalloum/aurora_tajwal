@@ -1,5 +1,5 @@
 import { appPool } from '../../../src/platform/db/pool.js'
-import { payrollReasonCodeId } from './keys.js'
+import { leaveCorrectionReasonCodeId, payrollReasonCodeId } from './keys.js'
 import { ensureReservedReasonsForExistingEntities } from '../../../src/kernel/audit/reserved-reasons.js'
 
 /**
@@ -85,6 +85,22 @@ export async function loadPayrollReasonCodes(): Promise<void> {
         reason.requiresNote,
         reason.requiresApproval,
       ],
+    )
+  }
+  const correctionReason = 'عمل الموظف خلال الإجازة'
+  const correctionExists = await pool.query<{ id: string }>(
+    `SELECT id FROM reason_code WHERE legal_entity_id = default_legal_entity_id()
+      AND domain = 'leave_correction' AND retired_at IS NULL
+      AND lower(btrim(name_ar)) = lower(btrim($1)) LIMIT 1`,
+    [correctionReason],
+  )
+  if (!correctionExists.rows[0]) {
+    await pool.query(
+      `INSERT INTO reason_code
+         (id, legal_entity_id, domain, name_ar, requires_note, requires_approval)
+       VALUES ($1, default_legal_entity_id(), 'leave_correction', $2, true, true)
+       ON CONFLICT DO NOTHING`,
+      [leaveCorrectionReasonCodeId('employee_worked'), correctionReason],
     )
   }
 }

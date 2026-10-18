@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PayrollRunRow } from '@tajwal/contracts'
 import P11Close from '../../src/pages/payroll/P11Close'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * P-11 «إقفال الفترة» against the real API (phase-5 spec §6.5 «P-11»; gate.md §3 item 9).
@@ -168,10 +169,10 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
   return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
 }
 
-function serveBase() {
+function serveBase(periodStatus: 'open' | 'proposed' | 'closed' = 'open') {
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
     body: {
-      rows: [{ department_id: DEPARTMENT_ID, year_month: PERIOD_ID, status: 'open', blocking: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, owner_role_name_ar: OWNER_ROLE_NAME, subject: 'عامل إضافي · 14/05/2026', count: 1 }], target_day: 5, days_late: 2, alert: true }],
+      rows: [{ accounting_period_id: PERIOD_ID, department_id: DEPARTMENT_ID, year_month: RUN_MONTH, status: periodStatus, blocking: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, owner_role_name_ar: OWNER_ROLE_NAME, subject: 'عامل إضافي · 14/05/2026', count: 1 }], target_day: 5, days_late: 2, alert: true }],
       total_row_count: 1,
     },
   })
@@ -349,6 +350,113 @@ describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () =>
       expect(document.body.textContent ?? '', 'the frozen snapshot summary is not shown').toContain(`${RUN_MONTH} · مجمَّد`),
     )
     expect(document.body.textContent).not.toContain(SNAPSHOT_RUN_ID)
+  })
+
+  it('blocks close on an outdated frozen snapshot and shows the new-sequence remedy', async () => {
+    serveBase('proposed')
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+      body: {
+        items: [],
+        workflow: {
+          latest_payment_run_id: SNAPSHOT_RUN_ID,
+          latest_payment_run_status: 'frozen',
+          unsettled_slip_count: 0,
+          unready_instruction_count: 0,
+          state: 'input_changed_after_freeze',
+          input_change_at: '2026-10-18T10:00:00Z',
+          input_change_kind: 'allowance',
+          reason: 'payroll_run_input_changed_after_freeze',
+          ready: false,
+        },
+      },
+    })
+    mount()
+    await settle()
+
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p11.paymentRunReadiness).textContent).toContain('أعد احتساب نسخة دفع جديدة'))
+    const gate = screen.getByTestId(TESTIDS.p11.workflowGate)
+    expect(gate.textContent).toContain('تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع')
+    expect(gate.textContent).toContain('اسحب اقتراح الإقفال أولاً')
+    expect(gate.textContent).toContain('تشغيل الرواتب')
+    expect(gate.textContent).not.toMatch(/P-\d+/)
+    expect((screen.getByTestId(TESTIDS.p11.propose) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId(TESTIDS.p11.approve) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('shows an open transmitted difference and posts its reason and note from the P-11 form', async () => {
+    const differenceId = '01DIFFERENCE00000000000001'
+    serveBase()
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: {
+        user: { id: 'USER-ACK', login: 'payroll', display_name: 'مقرّ الفرق' },
+        realm: 'staff', roles: ['payroll_accountant'], permissions: ['payroll.settlement.settle'], scopes: [], field_visibility: {},
+      },
+    })
+    serve('GET', /^\/api\/payroll\/transmitted-differences(\?.*)?$/, {
+      body: {
+        rows: [{
+          id: differenceId,
+          legal_entity_id: 'TAJWAL',
+          accounting_period_id: PERIOD_ID,
+          pay_cycle_id: null,
+          person_id: '01PERSON0000000000000042',
+          person_name_ar: 'موظف الاختبار',
+          period_ref: RUN_MONTH,
+          old_settlement_id: '01SETTLEMENT00000000000001',
+          transmitted_file_id: '01PAYFILE0000000000000001',
+          old_net: '358.2100',
+          new_payroll_run_id: SNAPSHOT_RUN_ID,
+          new_payslip_ids: ['01PAYSLIP0000000000000001'],
+          new_net: '368.2123',
+          already_carried_amount: '0.0000',
+          signed_delta: '10.0000',
+          source_event_ids: ['01INPUTEVENT00000000000001'],
+          status: 'open',
+          carry_status: 'open',
+          created_at: '2026-10-18T10:00:00Z',
+          acknowledged_by: null,
+          acknowledged_at: null,
+          reason_code_id: null,
+          note: null,
+          superseded_by: null,
+          superseded_at: null,
+          settlement_component_id: null,
+        }],
+      },
+    })
+    serve('POST', new RegExp(`^/api/payroll/transmitted-differences/${differenceId}/acknowledge$`), { body: { id: differenceId } })
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+      body: {
+        items: [],
+        workflow: {
+          latest_payment_run_id: SNAPSHOT_RUN_ID,
+          latest_payment_run_status: 'frozen',
+          unsettled_slip_count: 0,
+          unready_instruction_count: 0,
+          state: 'transmitted_difference_pending',
+          open_transmitted_difference_count: 1,
+          transmitted_difference_run_ids: [SNAPSHOT_RUN_ID],
+          reason: 'payroll_transmitted_difference_acknowledgement_required',
+          ready: false,
+        },
+      },
+    })
+    mount()
+    await settle()
+
+    const row = await waitFor(() => screen.getByTestId(TESTIDS.p11.transmittedDifferenceRow))
+    expect(row.textContent).toContain('10.0000')
+    fireEvent.click(screen.getByTestId(TESTIDS.p11.acknowledgeDifference(differenceId)))
+    const dialog = screen.getByTestId(TESTIDS.p11.acknowledgeDifferenceDialog)
+    expect(dialog.textContent).toContain('التحويل السابق يبقى كما أُرسل')
+    fireEvent.change(screen.getByTestId(TESTIDS.p11.acknowledgeDifferenceReason), { target: { value: 'RC-REOPEN' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.p11.acknowledgeDifferenceNote), { target: { value: 'إقرار فرق التحويل للمعالجة اللاحقة' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.p11.acknowledgeDifferenceSubmit))
+    await waitFor(() => expect(callsTo('POST', new RegExp(`/api/payroll/transmitted-differences/${differenceId}/acknowledge$`))).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', new RegExp(`/api/payroll/transmitted-differences/${differenceId}/acknowledge$`))[0])).toEqual({
+      reason_code_id: 'RC-REOPEN',
+      note: 'إقرار فرق التحويل للمعالجة اللاحقة',
+    })
   })
 
   it('draws the timeline from GET /api/audit with the served actions and actors', async () => {

@@ -4,6 +4,29 @@ import { gotoScreen } from '../nav.js'
 import { choosePerson, onScreen, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
+/** Read outstanding transmitted payroll differences on the G-19 P-7 surface. */
+export async function readCarriedDifferences(page: ActionPage, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-7', 'readCarriedDifferences', opts, async () => {
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 }).catch(() => undefined)
+    const byTestId = page.getByTestId('p7-transmitted-difference')
+    if (await byTestId.count()) {
+      return {
+        rows: await byTestId.evaluateAll((items) => items.map((item) => ({
+          id: item.getAttribute('data-row-key') ?? '',
+          text: (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        }))),
+      }
+    }
+    const fallback = page.getByText(/(?:بانتظار الإقرار|مرتبط ببند فروقات لاحق|مُقرّ، بانتظار الربط بفروقات|استُبدل بفرق أحدث)/)
+    return {
+      rows: await fallback.evaluateAll((items) => items.map((item) => ({
+        id: item.getAttribute('data-row-key') ?? '',
+        text: (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      }))),
+    }
+  })
+}
+
 /** Propose a general one-off adjustment; approval by another user applies its money. */
 export async function addComponent(page: ActionPage, input: {
   personSearch: string

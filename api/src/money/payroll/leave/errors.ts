@@ -29,3 +29,14 @@ export function approvedLeaveIsFinalError(leaveRequestId: string): DomainError {
     details: { leave_request_id: leaveRequestId, status: 'approved' },
   })
 }
+
+/** A correction is the only route off an approved request; this status remains terminal too. */
+export function supersededLeaveIsFinalError(leaveRequestId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'الإجازة المستبدلة سجل تاريخي؛ لا يمكن تغييرها من مسارات القرار المعتادة',
+    messageEn: 'a superseded leave is historical evidence and cannot be changed through ordinary decision routes',
+    details: { leave_request_id: leaveRequestId, status: 'superseded' },
+  })
+}
