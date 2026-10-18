@@ -144,6 +144,8 @@ type RunHalt = {
   conflict_item_ids?: string[]
   /** G-93 dates measured for the person-window sick-leave halt. */
   conflict_dates?: string[]
+  /** Configured Arabic leave type names behind the person-window conflict. */
+  conflict_leave_type_names_ar?: string[]
   rule_ids?: string[]
   summed_net?: string
   payslip_id?: string
@@ -1496,6 +1498,9 @@ async function evaluateAndPersist(
       ...(input.halt.conflictDates !== undefined
         ? { conflict_dates: input.halt.conflictDates }
         : {}),
+      ...(input.halt.conflictLeaveTypeNamesAr !== undefined
+        ? { conflict_leave_type_names_ar: input.halt.conflictLeaveTypeNamesAr }
+        : {}),
     })
     return { slip, halts }
   }
@@ -2472,6 +2477,10 @@ export async function runComputeInline(
           conflictDates: [...new Set([
             ...(input.halt?.conflictDates ?? []),
             ...personConflicts.map((conflict) => conflict.entryDate),
+          ])].sort(),
+          conflictLeaveTypeNamesAr: [...new Set([
+            ...(input.halt?.conflictLeaveTypeNamesAr ?? []),
+            ...personConflicts.flatMap((conflict) => conflict.leaveTypeNamesAr),
           ])].sort(),
         },
       }

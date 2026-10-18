@@ -109,10 +109,10 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
       'وصلت بصمة جهاز تغطّي وقت حضور اعتمده المشرف. الكشف موقوف لهذا الموظف وحده حتى يُحسم التعارض في T-6؛ حضور اليوم المعتمد لم يتغيّر ولم تُزد الساعات.',
   },
   sick_leave_attendance_conflict: {
-    label: 'حضور يتداخل مع إجازة مرضية معتمدة',
+    label: 'حضور يتداخل مع إجازة معتمدة',
     rule: 'G-93 · PD-698',
     meaning:
-      'لا يُحتسب الأساسي ولا أجر الإجازة المرضية لهذا الشخص حتى يُصحّح الحضور المسجّل.',
+      'لا يُحتسب الأساسي ولا أجر الإجازة لهذا الشخص حتى يُصحّح الحضور المسجّل.',
   },
   negative_net: {
     label: 'صافي سالب',
@@ -562,7 +562,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {h.conflict_dates?.length
                   ? `الأيام المتعارضة: ${h.conflict_dates.join('، ')}. `
                   : 'افتح عناصر المراجعة لمعرفة الأيام المتعارضة. '}
-                المبلغ الموقوف لهذا الشخص صفر؛ لا يُحتسب الأساسي ولا أجر الإجازة المرضية.
+                {h.conflict_leave_type_names_ar?.length
+                  ? `الإجازة: ${h.conflict_leave_type_names_ar.map((name) => `«${name}»`).join('، ')}. `
+                  : ''}
+                المبلغ الموقوف لهذا الشخص صفر؛ لا يُحتسب الأساسي ولا أجر الإجازة.
               </p>
             </div>
           )}

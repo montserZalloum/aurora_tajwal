@@ -38,7 +38,7 @@ import {
 } from './leave-support.js'
 import type { LeaveRequestService } from '../index.js'
 import { approvedLeaveIsFinalError, missingLeaveTierScheduleError } from './errors.js'
-import { refuseSickLeaveApprovalForAttendance } from '../sick-leave-attendance-conflict.js'
+import { refuseLeaveApprovalForAttendance } from '../sick-leave-attendance-conflict.js'
 
 /**
  * Leave requests and their approval (spec §1.4, §2.7; FR-PAY-15; PD-372).
@@ -518,15 +518,6 @@ export function createLeaveRequestService(): LeaveRequestService {
         }
 
         const type = await readTypeScoped(tx, request.leave_type_id, entityId)
-        if (type.kind === 'sick') {
-          await refuseSickLeaveApprovalForAttendance(tx, {
-            legalEntityId: entityId ?? request.legal_entity_id,
-            personId: request.person_id,
-            employmentContractId: request.employment_contract_id,
-            fromDate: request.from_date,
-            toDate: request.to_date,
-          })
-        }
         const { rows: scheduleRows } = await tx.query<{ has_live_tiers: boolean }>(
           `SELECT EXISTS (
              SELECT 1 FROM leave_tier
@@ -579,23 +570,6 @@ export function createLeaveRequestService(): LeaveRequestService {
         })
 
         const ownedBy = entityId ?? type.legal_entity_id
-        // Bereavement is a direct grant (spec §2.7): credited BEFORE the cap.
-        if (type.direct_grant) {
-          await insertBalanceMovement(tx, {
-            id: ulid(),
-            legalEntityId: ownedBy,
-            personId: request.person_id,
-            leaveTypeId: type.id,
-            asOf: decidedOn,
-            anchor,
-            accrued: '0',
-            taken: '0',
-            adjusted: type.annual_entitlement_days,
-            source: 'adjustment',
-            reasonCodeId: null,
-          })
-        }
-
         const { available, hasBalance } = await currentAvailable(
           tx,
           entityId,
@@ -655,6 +629,42 @@ export function createLeaveRequestService(): LeaveRequestService {
           }
           const unpaidCount = new Dec(entries.filter((entry) => entry.unpaid_sick_day === true).length)
           unpaidDays = unpaidCount.greaterThan(excessDays) ? excessDays : unpaidCount
+        }
+
+        // G-93 refusal must precede every approval write, including bereavement's direct
+        // grant. Eligibility is derived from the final snapshot payroll will price: sick is
+        // always protected; other kinds need at least one positive applied day. A paid
+        // request still covers its zero-percent tail dates once eligible.
+        const conflictEligible = type.kind === 'sick' || entries.some((entry) =>
+          new Dec(typeof entry.pct === 'string' ? entry.pct : entry.pay_percentage).greaterThan(0))
+        if (conflictEligible) {
+          await refuseLeaveApprovalForAttendance(tx, {
+            legalEntityId: entityId ?? request.legal_entity_id,
+            personId: request.person_id,
+            employmentContractId: request.employment_contract_id,
+            fromDate: request.from_date,
+            toDate: request.to_date,
+            leaveTypeNameAr: type.name_ar,
+          })
+        }
+
+        // Bereavement is a direct grant (spec §2.7): credited BEFORE the cap. It is written
+        // only after the attendance-first refusal has passed; direct grants are uncapped, so
+        // the earlier balance read does not change the approval's entitlement result.
+        if (type.direct_grant) {
+          await insertBalanceMovement(tx, {
+            id: ulid(),
+            legalEntityId: ownedBy,
+            personId: request.person_id,
+            leaveTypeId: type.id,
+            asOf: decidedOn,
+            anchor,
+            accrued: '0',
+            taken: '0',
+            adjusted: type.annual_entitlement_days,
+            source: 'adjustment',
+            reasonCodeId: null,
+          })
         }
 
         const countsTowardRestWeek = await resolveCountsTowardRestWeek(

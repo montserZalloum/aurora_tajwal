@@ -747,9 +747,10 @@ export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: 
       .filter((href): href is string => typeof href === 'string' && href.length > 0)
     return {
       text,
+      detailsText,
       conflictDates: [...detailsText.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map((match) => match[0]),
       zeroPay: detailsText.includes('المبلغ الموقوف لهذا الشخص صفر')
-        && detailsText.includes('لا يُحتسب الأساسي ولا أجر الإجازة المرضية'),
+        && detailsText.includes('لا يُحتسب الأساسي ولا أجر الإجازة'),
       queueHref: queueHrefs[0] ?? null,
       queueHrefs,
       actionable: text.includes('شبكة الدوام الشهرية') && text.includes('المسؤول المخوّل'),

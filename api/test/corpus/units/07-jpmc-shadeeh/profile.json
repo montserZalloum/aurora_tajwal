@@ -160,6 +160,13 @@
       "person_key": "نديم نسيم جريان العبادي",
       "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
       "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "BI",
+      "file_value": "29",
+      "person_key": "اكرم خليل الطوره",
+      "reason": "Accepted difference for SALARY!BI32: file JOD 29.00 versus system JOD 112.00, observed +JOD 83.00. G-93 extended on 18 Oct 2026 explains only JOD 14: BI32 is a date-less 72 h annual total, but only 8 attendance-free 8 h roster days accept 64 h; the remaining 8 h would price at JOD 14 under the configured 14 ÷ 8 = JOD 1.75/h rule. The other JOD 97 is a pre-existing daily-wage annual-leave rate convention difference, hidden on main because BI32 was never compared there: the workbook's rule value is 290 ÷ 248 ÷ 3 = JOD 28.06, while a fully placed 72 h at configured 14 ÷ 8 and 100% is JOD 126; 126 − file's hand-typed JOD 29.00 = JOD 97. Thus +97 − 14 = the observed +83. exceptions.json BI32 records kind خاصة, file_value 29.00, rule_value 28.06 and delta 0.94. The BI32 amount cannot be applied as an exact hour-class leave_pay override because 29 ÷ 1.75 = 16.571428... h, not a whole number of stored seconds; it remains an accepted comparison difference without rounding or bypassing the standard override path. OWNER-Q3 (open): confirm the intended daily-wage annual-leave rate convention; this is not a G-93 effect. QA-CQ-LEAVE-OVERLAP remains open for the date-less allocation.",
+      "rule": "G-93 placement effect: 8 h unplaced × JOD 14 ÷ 8 = JOD 14. Pre-existing rate convention: full 72 h × JOD 14 ÷ 8 at 100% = JOD 126, versus the file's JOD 29.00 خاصة cell (290 ÷ 248 ÷ 3 gives rule_value 28.06; delta 0.94), so JOD 97 rate-convention difference − JOD 14 unplaced-hours effect = observed +JOD 83. OWNER-Q3 (open): confirm intended daily-wage annual-leave rate."
     }
   ],
   "column_map": {

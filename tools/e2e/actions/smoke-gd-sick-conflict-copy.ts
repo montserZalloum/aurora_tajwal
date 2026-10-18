@@ -7,7 +7,7 @@ import * as t7 from './t7.js'
 
 const REQUEST_ID = 'LEAVE-SICK-SMOKE-1'
 const DATE = '2026-05-12'
-const MESSAGE = 'لا يمكن اعتماد الإجازة المرضية: يوجد حضور مسجّل في الأيام 2026-05-12، 2026-05-13. صحّح الحضور من شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.'
+const MESSAGE = 'لا يمكن اعتماد طلب «إجازة سنوية»: يوجد حضور مسجّل في الأيام 2026-05-12، 2026-05-13. صحّح الحضور من شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.'
 
 export async function runGdSickConflictCopySmoke(): Promise<void> {
   const config = loadConfig()
@@ -33,15 +33,19 @@ export async function runGdSickConflictCopySmoke(): Promise<void> {
     assert.deepEqual(p5Copy.dates, [DATE, '2026-05-13'])
     assert.equal(p5Copy.actionable, true)
     assert.equal(p5Copy.containsInternalScreenCode, false)
+    assert.match(p5Copy.messageAr, /إجازة سنوية/)
+    assert.equal((p5Copy.messageAr.match(/فتواصل مع المسؤول المخوّل/g) ?? []).length, 1)
 
     await page.setContent(`<main>
-      <aside data-testid="t7-sick-leave-attendance-conflict">حضور مسجّل خلال إجازة مرضية معتمدة. صحّح الحضور من شبكة الدوام الشهرية. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
+      <aside data-testid="t7-sick-leave-attendance-conflict">حضور مسجّل خلال إجازة سنوية معتمدة. التاريخ المتعارض: 2026-05-12. يوجد حضور مسجّل في 2026-05-12 خلال إجازة «إجازة سنوية» معتمدة. راجع التاريخ في شبكة الدوام الشهرية وصحّح الحضور، ثم تابع البند من طابور المراجعة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
         <a data-testid="t7-sick-leave-attendance-conflict-t1" href="/attendance/monthly-grid">فتح شبكة الدوام الشهرية لتصحيح الحضور</a>
       </aside>
     </main>`)
     const t7Copy = await t7.readSickLeaveAttendanceConflict(page, {}, { config })
     assert.equal(t7Copy.t1Link, '/attendance/monthly-grid')
     assert.match(t7Copy.text, /شبكة الدوام الشهرية/)
+    assert.match(t7Copy.text, /إجازة سنوية/)
+    assert.equal((t7Copy.text.match(/فتواصل مع المسؤول المخوّل/g) ?? []).length, 1)
     assert.doesNotMatch(t7Copy.text, /(?:T|P)-\d/)
     assert.equal(t7Copy.resolveControlCount, 0)
     assert.equal(t7Copy.deferControlCount, 0)
@@ -49,7 +53,7 @@ export async function runGdSickConflictCopySmoke(): Promise<void> {
 
     await page.setContent(`<table><tbody><tr>
       <td><p data-testid="p2-sick-leave-attendance-conflict">صحّح الحضور من <a data-testid="p2-sick-leave-attendance-conflict-t1" href="/attendance/monthly-grid">شبكة الدوام الشهرية</a> ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.</p>
-        <p data-testid="p2-sick-leave-attendance-conflict-details">الأيام المتعارضة: 2026-05-12، 2026-05-13. المبلغ الموقوف لهذا الشخص صفر؛ لا يُحتسب الأساسي ولا أجر الإجازة المرضية.</p>
+        <p data-testid="p2-sick-leave-attendance-conflict-details">الأيام المتعارضة: 2026-05-12، 2026-05-13. الإجازة: «إجازة سنوية». المبلغ الموقوف لهذا الشخص صفر؛ لا يُحتسب الأساسي ولا أجر الإجازة.</p>
       </td>
       <td><a data-testid="p2-queue-item" href="/attendance/queues?item=RQ-SICK-SMOKE-1">فتح تعارض 1</a>
         <a data-testid="p2-queue-item" href="/attendance/queues?item=RQ-SICK-SMOKE-2">فتح تعارض 2</a></td>
@@ -63,6 +67,8 @@ export async function runGdSickConflictCopySmoke(): Promise<void> {
       '/attendance/queues?item=RQ-SICK-SMOKE-2',
     ])
     assert.equal(p2Copy.actionable, true)
+    assert.match(p2Copy.detailsText, /إجازة سنوية/)
+    assert.equal((p2Copy.text.match(/فتواصل مع المسؤول المخوّل/g) ?? []).length, 1)
     assert.equal(p2Copy.monthlyGridHref, '/attendance/monthly-grid')
     assert.doesNotMatch(p2Copy.text, /(?:T|P)-\d/)
     await page.close()

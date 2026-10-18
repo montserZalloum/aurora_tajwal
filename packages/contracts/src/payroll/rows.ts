@@ -234,6 +234,8 @@ export const payslipRowSchema = z.strictObject({
   trace_id: id.nullable(),
   status: payslipStatus,
   halt_reason: payslipHaltReason.nullable(),
+  /** Leave names carried by measured G-93 queue evidence for this person and period. */
+  conflict_leave_type_names_ar: z.array(nameAr).optional(),
   period_ref: periodString,
   negative_net_decision_stale: negativeNetDecisionStaleNoticeSchema.nullable().optional(),
   person_name_ar: nameAr.nullable().optional(),

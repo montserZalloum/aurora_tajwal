@@ -729,11 +729,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   )}
                   {detail.kind === 'sick_leave_attendance_conflict' && (() => {
                     const subject = detail.subject_ref as unknown as Record<string, unknown>
+                    const evidence = detail.evidence as unknown as Record<string, unknown>
                     const entryDate = typeof subject['entry_date'] === 'string' ? subject['entry_date'] : null
+                    const leaveTypeNames = Array.isArray(evidence['leave_type_names_ar'])
+                      ? evidence['leave_type_names_ar'].filter((name): name is string => typeof name === 'string')
+                      : []
+                    const leaveNames = leaveTypeNames.length
+                      ? leaveTypeNames.map((name) => `«${name}»`).join('، ')
+                      : 'الإجازة المدفوعة'
+                    const resolutionInstruction = typeof evidence['resolution_instruction_ar'] === 'string'
+                      ? evidence['resolution_instruction_ar']
+                      : `يوجد حضور مسجّل في ${entryDate ?? 'التاريخ المعروض'} خلال ${leaveNames}. راجع التاريخ في شبكة الدوام الشهرية وصحّح الحضور، ثم تابع البند من طابور المراجعة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.`
                     return (
-                      <Callout data-testid={TESTIDS.t7.sickLeaveAttendanceConflict} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="حضور مسجّل خلال إجازة مرضية معتمدة">
+                      <Callout data-testid={TESTIDS.t7.sickLeaveAttendanceConflict} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title={`حضور مسجّل خلال ${leaveNames} معتمدة`}>
                         {entryDate && <>التاريخ المتعارض: <Code>{entryDate}</Code>.{' '}</>}
-                        صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
+                        {resolutionInstruction}{' '}
                         {' '}{canOpenGrid
                           ? <Link data-testid={TESTIDS.t7.sickLeaveAttendanceConflictT1} to="/attendance/monthly-grid" className="font-bold underline">فتح شبكة الدوام الشهرية لتصحيح الحضور</Link>
                           : <span className="font-bold">تصحيح الحضور من شبكة الدوام الشهرية يتطلب صلاحية تعديل سجل الحضور</span>}

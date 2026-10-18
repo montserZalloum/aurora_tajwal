@@ -591,21 +591,26 @@ describe('P-4 takes the held/negative state from the served slip status', () => 
     ).toHaveLength(0)
   })
 
-  it('renders the sick-leave attendance halt with actionable Arabic guidance', async () => {
+  it('renders the paid-leave attendance halt with leave-general Arabic guidance', async () => {
     const halted: AssembledPayslipResponse = {
       ...ASSEMBLED,
       status: 'halted',
-      slips: [{ ...SLIPS[0], status: 'halted', halt_reason: 'sick_leave_attendance_conflict' }, SLIPS[1]],
+      slips: [{
+        ...SLIPS[0], status: 'halted', halt_reason: 'sick_leave_attendance_conflict',
+        conflict_leave_type_names_ar: ['إجازة سنوية'],
+      }, SLIPS[1]],
     }
     serveP4(halted)
     mount()
     await awaitAssembled()
 
     await waitFor(() => {
-      expect(document.body.textContent).toContain('تعارض الحضور مع الإجازة المرضية')
+      expect(document.body.textContent).toContain('تعارض الحضور مع الإجازة «إجازة سنوية»')
       expect(document.body.textContent).toContain('صحّح الحضور')
       expect(document.body.textContent).toContain('المسؤول المخوّل')
       expect(document.body.textContent).toContain('شبكة الدوام الشهرية')
+      expect(document.body.textContent).not.toContain('الإجازة المرضية')
+      expect((document.body.textContent?.match(/تواصل مع المسؤول المخوّل/g) ?? [])).toHaveLength(1)
     })
     expect(screen.queryAllByText(/^sick_leave_attendance_conflict$/)).toHaveLength(0)
     expect(document.body.textContent).not.toMatch(/(?:T|P)-\d/)

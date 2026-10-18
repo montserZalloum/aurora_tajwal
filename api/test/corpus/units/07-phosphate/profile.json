@@ -69,6 +69,20 @@
       "person_key": "مجدي محمد محمد السيد صبح",
       "reason": "SALARY!BJ = IF(COUNT(F:AI) ≥ 8, C × 7.5 %, 0): COUNT() counts the 31 typed zeros as attendance days and deducts SS from a person with 0 hours; the engine's INV-7 counts a typed zero-hour day only when classification says work (spec §2 G4, spec.md:539; تحقق برمجي §1) — file defect, never reproduced",
       "rule": "G4 / INV-7"
+    },
+    {
+      "column": "BG",
+      "file_value": "6",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "reason": "G-93 (owner decision 18 Oct 2026): Annual row 39 is dated 6 h on 26 Jul, on the same 6 h roster date as positive attendance. The harness skips only that attended date and records it in seedNotes; it preserves the other dated leave days. This is dated customer evidence of same-day annual leave/attendance payment, so it is accepted pending customer clarification QA-CQ-LEAVE-OVERLAP. Under PD-765 as extended 18 Oct 2026, payroll rule is unchanged: the system never pays leave and attendance for the same date. File BG39 is 6 (6 h); harness value is 0; delta system−file is -6.",
+      "rule": "dated same-day annual leave/attendance overlap in the workbook; customer clarification QA-CQ-LEAVE-OVERLAP; payroll rule unchanged under PD-765 as extended 18 Oct 2026"
+    },
+    {
+      "column": "BH",
+      "file_value": "27.670000000000005",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "reason": "G-93 (owner decision 18 Oct 2026): Annual row 39 is dated 6 h on 26 Jul, on the same 6 h roster date as positive attendance. The harness skips only that attended date and records it in seedNotes; it preserves the other dated leave days. This is dated customer evidence of same-day annual leave/attendance payment, so it is accepted pending customer clarification QA-CQ-LEAVE-OVERLAP. Under PD-765 as extended 18 Oct 2026, payroll rule is unchanged: the system never pays leave and attendance for the same date. File BH39 is 27.670000000000005 JOD; harness value is 0 JOD; delta system−file is -27.670000000000005 JOD.",
+      "rule": "dated same-day annual leave/attendance overlap in the workbook; customer clarification QA-CQ-LEAVE-OVERLAP; payroll rule unchanged under PD-765 as extended 18 Oct 2026"
     }
   ],
   "column_map": {
