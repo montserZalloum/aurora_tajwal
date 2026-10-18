@@ -102,13 +102,16 @@ async function seedAmended() {
   await service.createAllowance(month.contract.id, { ...base, scope: 'purpose', amount: '10.0000', valid_from: '2026-06-01', valid_to: null, note: null }, ctx)
 
   const types = await seedLeaveTypesFixture()
+  // Keep these unrelated ownership rows on the fixture's Friday rest day. G-93 now correctly
+  // halts payroll when approved paid leave overlaps positive attendance; these two requests
+  // only prove which contract owns dates before and after the amendment boundary.
   const leaveAfter = await seedLeaveRequestFixture({
     personId: month.person.id, contractId: month.contract.id, leaveTypeId: types['ANNUAL']!,
-    from: '2026-05-20', to: '2026-05-21', days: 2, status: 'approved',
+    from: '2026-05-22', to: '2026-05-22', days: 1, status: 'approved',
   })
   const leaveBefore = await seedLeaveRequestFixture({
     personId: month.person.id, contractId: month.contract.id, leaveTypeId: types['ANNUAL']!,
-    from: '2026-05-04', to: '2026-05-05', days: 2, status: 'approved',
+    from: '2026-05-01', to: '2026-05-01', days: 1, status: 'approved',
   })
 
   const result = await service.amend(
