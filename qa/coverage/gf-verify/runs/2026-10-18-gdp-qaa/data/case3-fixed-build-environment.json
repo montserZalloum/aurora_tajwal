@@ -1,0 +1,15 @@
+{
+  "build": "800cc4b7 (merge 969950e2)",
+  "database": "tajwal_qa_gdpa_gold05_imp",
+  "migration": {
+    "version": 1300,
+    "databaseUrlExplicit": true,
+    "databaseUrlValueRecorded": false
+  },
+  "services": {
+    "api": { "rebuilt": true, "port": 3761, "health": "healthy" },
+    "app": { "rebuilt": true, "port": 4961, "health": "healthy" },
+    "stoppedAfterReadback": true
+  },
+  "databaseClone": "existing G-93 imported-stage clone; stored leave movement rows were not rewritten"
+}

@@ -8,10 +8,10 @@
   "failedCommands": null,
   "scriptReruns": null,
   "runScriptsCreated": null,
-  "runScriptFilesInFolder": 63,
-  "typescriptScriptFilesInFolder": 55,
+  "runScriptFilesInFolder": 65,
+  "typescriptScriptFilesInFolder": 57,
   "runSqlFilesInFolder": 0,
-  "sqlReadbackFilesInFolder": 365,
+  "sqlReadbackFilesInFolder": 366,
   "runScriptsEditedAfterCreate": null,
   "sharedActionFilesTouched": 1,
   "sharedActionSmokeFilesTouched": 1,
@@ -76,15 +76,45 @@
   "evidence": {
     "screenshots": 59,
     "sanitizedTraces": 27,
-    "dataFiles": 41,
-    "total": 127
+    "dataFiles": 44,
+    "total": 131
   },
   "businessCases": 5,
   "businessResults": {
-    "pass": 4,
-    "productFail": 1,
-    "workflowGatedSubchecks": 1,
-    "harnessIssuesRecorded": 3
+    "pass": 5,
+    "productFail": 0,
+    "workflowGatedSubchecks": 0,
+    "harnessIssuesRecorded": 3,
+    "coverageGaps": 2,
+    "fixedProductFindingsRetestedPass": 1
+  },
+  "delta2FixedBuildRetest": {
+    "build": "800cc4b7 (merge 969950e2)",
+    "database": "tajwal_qa_gdpa_gold05_imp",
+    "migrationHead": 1300,
+    "services": "API and app rebuilt and restarted on ports 3761 and 4961",
+    "action": "p5.readSummary",
+    "alias": "D13",
+    "expected": { "accrued": "5.83", "taken": "3.00", "available": "2.83" },
+    "observed": { "accrued": "5.83", "taken": "3.00", "available": "2.83" },
+    "restoredDaysComparedWithPreCorrection": "2.00",
+    "verdict": "PASS",
+    "additionalFreshCorrection": "N/A: May closed and no June accounting period exists",
+    "gaps": [
+      "P-11 conflict-specific UI refusal is gated by settlement readiness; API spec cited in REPORT.md",
+      "Public-holiday exclusion was not exercised"
+    ],
+    "evidence": [
+      "data/fixed-readback-actor-setup.json",
+      "data/case3-fixed-build-environment.json",
+      "data/case3-fixed-build-balance-readback.json",
+      "sql/1792337002300-case3-fixed-build-post-correction-balance-moveme.txt"
+    ],
+    "runScriptsAdded": [
+      "scripts/create-fixed-readback-actor.ts",
+      "scripts/case3-fixed-build-balance-readback.ts"
+    ],
+    "sharedActionsAddedOrChanged": []
   },
   "checkpointOnlyCountsBeforeContinuation": {
     "shellCommands": 346,

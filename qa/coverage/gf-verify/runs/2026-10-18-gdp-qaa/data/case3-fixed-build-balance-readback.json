@@ -1,0 +1,67 @@
+{
+  "build": "800cc4b7 (merged as 969950e2)",
+  "migrationHead": 1300,
+  "action": "p5.readSummary",
+  "alias": "D13",
+  "derived": true,
+  "postApprovalReadOnly": true,
+  "history": {
+    "originalSupersededVisible": true,
+    "replacementApprovedVisible": true,
+    "requestRows": [
+      {
+        "leaveType": "إجازة سنوية",
+        "dateRange": "05/05/202607/05/2026",
+        "status": "approved"
+      },
+      {
+        "leaveType": "إجازة سنوية",
+        "dateRange": "03/05/202607/05/2026",
+        "status": "superseded"
+      }
+    ],
+    "correctionRows": [
+      {
+        "summary": "03/05/2026 … 07/05/2026 · عمل الموظف خلال الإجازة",
+        "note": "DERIVED G-93: retain clean annual dates after recording work on May 3 and 4.",
+        "retainedRanges": "الإجازة المحتفظ بها: 05/05/2026–07/05/2026",
+        "status": "تصحيح معتمد"
+      }
+    ]
+  },
+  "balance": {
+    "before": {
+      "opening": "0.00",
+      "accrued": "5.83",
+      "taken": "5.00",
+      "adjusted": "0.00",
+      "available": "0.83"
+    },
+    "expectedAfter": {
+      "opening": 0,
+      "accrued": "5.83",
+      "taken": "3.00",
+      "adjusted": 0,
+      "available": "2.83"
+    },
+    "afterUi": {
+      "opening": "0.00",
+      "accrued": "5.83",
+      "taken": "3.00",
+      "adjusted": "0.00",
+      "available": "2.83"
+    },
+    "afterLedger": {
+      "opening": "0.00",
+      "accrued": "0.00",
+      "taken": "3.00",
+      "adjusted": "0.00",
+      "movementSources": [
+        "request"
+      ]
+    },
+    "restoredDays": 2,
+    "verdict": "PASS"
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-gdp-qaa/qa/coverage/gf-verify/runs/2026-10-18-gdp-qaa/sql/1792337002300-case3-fixed-build-post-correction-balance-moveme.txt"
+}

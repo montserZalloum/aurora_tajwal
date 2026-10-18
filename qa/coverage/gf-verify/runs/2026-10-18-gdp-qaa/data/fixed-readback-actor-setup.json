@@ -1,0 +1,7 @@
+{
+  "setup": "A-13 invitation, HR role, legal-entity scope, and acceptance through the admin user screen",
+  "actor": "HR-READBACK",
+  "distinct": true,
+  "purpose": "P-5 read-only fixed-build balance verification",
+  "passwordStoredInEvidence": false
+}
