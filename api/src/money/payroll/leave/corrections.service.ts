@@ -9,6 +9,8 @@ import {
   type DecideLeaveCorrectionInput,
   type LeaveCorrectionRow,
   type LeaveCorrectionPreview,
+  type LeaveCorrectionTierImpact,
+  type LeaveCorrectionQueueItem,
   type LeaveCorrectionsQuery,
   type LeaveCorrectionsResponse,
 } from '@tajwal/contracts'
@@ -25,10 +27,13 @@ import {
   recheckQueueItems,
 } from '../../../operations/attendance/index.js'
 import { rosterDays } from '../../../operations/rostering/index.js'
-import { dateRange, insertBalanceMovement } from './leave-support.js'
+import { addYears, dateRange, insertBalanceMovement } from './leave-support.js'
 import { createLeaveRequestService } from './requests.service.js'
-import { SICK_LEAVE_ATTENDANCE_CONFLICT, sickAttendanceConflictDatesForApproval } from '../sick-leave-attendance-conflict.js'
-import { markPayrollRunsForInputChange } from '../run/freshness.js'
+import {
+  LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND,
+  sickAttendanceConflictDatesForApproval,
+} from '../sick-leave-attendance-conflict.js'
+import { lockPayrollInputChangeSubjects, markPayrollRunsForInputChange } from '../run/freshness.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 
 type CorrectionRange = { from_date: string; to_date: string }
@@ -49,6 +54,7 @@ type RequestForCorrection = {
   tier_applied: unknown[]
   root_leave_request_id: string | null
   direct_grant_days_credited: string
+  decided_at: unknown
 }
 type CorrectionContext = WriteContext & { legalEntityId: string }
 type CorrectionRead = {
@@ -81,6 +87,8 @@ type CorrectionRead = {
   direct_grant_days_credited: string
   ranges: CorrectionRange[]
   replacement_request_ids: string[]
+  later_tier_impacts: LeaveCorrectionTierImpact[]
+  motivating_queue_items: LeaveCorrectionQueueItem[]
 }
 
 function correctionConflict(messageAr: string, messageEn: string, details: Record<string, unknown> = {}): DomainError {
@@ -131,6 +139,8 @@ function rowForWire(row: CorrectionRead): LeaveCorrectionRow {
     decision_note: row.decision_note,
     ranges: row.ranges,
     replacement_request_ids: row.replacement_request_ids,
+    later_tier_impacts: row.later_tier_impacts,
+    motivating_queue_items: row.motivating_queue_items,
   }
 }
 
@@ -140,7 +150,7 @@ async function readRequest(tx: Tx, id: string, entityId: string, forUpdate = fal
             from_date::text AS from_date, to_date::text AS to_date, days::text AS days,
             entitlement_days_taken::text AS entitlement_days_taken, unpaid_days::text AS unpaid_days,
             status, document_key, approved_by, tier_applied, root_leave_request_id,
-            direct_grant_days_credited::text AS direct_grant_days_credited
+            direct_grant_days_credited::text AS direct_grant_days_credited, decided_at
        FROM leave_request
       WHERE id = $1 AND legal_entity_id = $2${forUpdate ? ' FOR UPDATE' : ''}`,
     [id, entityId],
@@ -165,7 +175,17 @@ async function readCorrection(tx: Tx, id: string, entityId: string, forUpdate = 
               'from_date', cr.from_date::text, 'to_date', cr.to_date::text
             ) ORDER BY cr.ordinal) FROM leave_correction_range cr WHERE cr.correction_id = lc.id), '[]'::jsonb) AS ranges,
             COALESCE((SELECT array_agg(replacement.id ORDER BY replacement.from_date, replacement.id)
-                        FROM leave_request replacement WHERE replacement.created_by_correction_id = lc.id), '{}'::text[]) AS replacement_request_ids
+                        FROM leave_request replacement WHERE replacement.created_by_correction_id = lc.id), '{}'::text[]) AS replacement_request_ids,
+            COALESCE(lc.later_tier_impacts, '[]'::jsonb) AS later_tier_impacts,
+            COALESCE((SELECT jsonb_agg(jsonb_build_object(
+              'review_queue_item_id', lqi.review_queue_item_id,
+              'date', lqi.date::text,
+              'kind', q.kind,
+              'status', q.status
+            ) ORDER BY lqi.date, lqi.review_queue_item_id)
+              FROM leave_correction_queue_item lqi
+              JOIN review_queue_item q ON q.id = lqi.review_queue_item_id
+             WHERE lqi.leave_correction_id = lc.id), '[]'::jsonb) AS motivating_queue_items
        FROM leave_correction lc
        JOIN leave_request lr ON lr.id = lc.original_leave_request_id
        JOIN reason_code rc ON rc.id = lc.reason_code_id
@@ -183,15 +203,21 @@ async function affectedContractIds(
   personId: string,
   from: string,
   to: string,
+  originalContractId: string,
 ): Promise<string[]> {
   const { rows } = await tx.query<{ id: string }>(
-    `SELECT DISTINCT ec.id
-       FROM employment_contract ec
-      WHERE ec.legal_entity_id = $1 AND ec.person_id = $2
-        AND ec.effective_from <= $4::date
-        AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)
-      ORDER BY ec.id`,
-    [entityId, personId, from, to],
+    `SELECT id FROM (
+       SELECT DISTINCT ec.id
+         FROM employment_contract ec
+        WHERE ec.legal_entity_id = $1 AND ec.person_id = $2
+          AND ec.effective_from <= $4::date
+          AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)
+       UNION
+       SELECT ec.id FROM employment_contract ec
+        WHERE ec.id = $5 AND ec.legal_entity_id = $1 AND ec.person_id = $2
+     ) affected
+      ORDER BY id`,
+    [entityId, personId, from, to, originalContractId],
   )
   return [...new Set(rows.map((row) => row.id))]
 }
@@ -307,6 +333,172 @@ async function validateRangesAndAttendance(
   return { removedDates, attendedDates }
 }
 
+function correctionLedgerConflict(messageAr: string, messageEn: string, requestId: string): DomainError {
+  return correctionConflict(messageAr, messageEn, { leave_request_id: requestId, reconciliation_required: true })
+}
+
+/** Reject ambiguous 1298 backfills before either proposing or appending any reversal. */
+async function validateOriginalMovements(tx: Tx, request: RequestForCorrection): Promise<void> {
+  const rootId = request.root_leave_request_id ?? request.id
+  const { rows } = await tx.query<{
+    id: string
+    source: 'request' | 'adjustment'
+    taken: string
+    unpaid_days: string
+    adjusted: string
+    leave_request_id: string | null
+    leave_event_id: string | null
+  }>(
+    `SELECT id, source, taken::text AS taken, unpaid_days::text AS unpaid_days,
+            adjusted::text AS adjusted, leave_request_id, leave_event_id
+       FROM leave_balance
+      WHERE legal_entity_id = $1 AND person_id = $2 AND leave_type_id = $3
+        AND source IN ('request', 'adjustment')
+        AND reverses_leave_balance_id IS NULL
+        AND (leave_request_id = $4 OR (
+          leave_request_id IS NULL
+          AND created_at >= $5::timestamptz
+          AND created_at < $5::timestamptz + INTERVAL '1 millisecond'
+        ))
+      ORDER BY id`,
+    [request.legal_entity_id, request.person_id, request.leave_type_id, request.id, request.decided_at],
+  )
+  const debits = rows.filter((row) => row.source === 'request')
+  const requestDebit = debits.length === 1 ? debits[0] : null
+  if (!requestDebit || requestDebit.leave_request_id !== request.id
+      || Number(requestDebit.taken) !== Number(request.entitlement_days_taken)
+      || Number(requestDebit.unpaid_days) !== Number(request.unpaid_days)) {
+    throw correctionLedgerConflict(
+      'لا يمكن تصحيح الإجازة: حركة رصيد الخصم غير مرتبطة أو ملتبسة. اطلب تسوية دفتر الرصيد التاريخي أولاً.',
+      'the original request debit is missing, unlinked, or ambiguous; reconcile the historical leave ledger before correction',
+      request.id,
+    )
+  }
+  if (Number(request.direct_grant_days_credited) > 0) {
+    const grants = rows.filter((row) => row.source === 'adjustment' && Number(row.adjusted) > 0)
+    const grant = grants.length === 1 ? grants[0] : null
+    if (!grant || grant.leave_request_id !== request.id || grant.leave_event_id !== rootId
+        || Number(grant.adjusted) !== Number(request.direct_grant_days_credited)) {
+      throw correctionLedgerConflict(
+        'لا يمكن تصحيح هذه الإجازة: حركة المنحة المباشرة غير مرتبطة أو ملتبسة. اطلب تسوية المنحة ودفتر الرصيد أولاً.',
+        'the original direct-grant credit is missing, unlinked, or ambiguous; reconcile the grant ledger before correction',
+        request.id,
+      )
+    }
+  }
+}
+
+type TierSnapshotDay = { day_counter?: unknown; pay_percentage?: unknown; pct?: unknown; condition_kind?: unknown }
+type TierScheduleRow = { from_day: number; to_day: number | null; pay_percentage: string; condition_kind: string }
+
+function contractYearStartFor(anchor: string, date: string): string {
+  let start = anchor
+  while (addYears(start, 1) <= date) start = addYears(start, 1)
+  return start
+}
+
+function pctAtCounter(schedule: readonly TierScheduleRow[], counter: number): string {
+  return schedule.find((tier) => counter >= tier.from_day && (tier.to_day === null || counter <= tier.to_day))?.pay_percentage ?? '0.00'
+}
+
+/** Preview the counter shift without modifying any later approved PD-698 snapshot. */
+async function laterTierImpacts(
+  tx: Tx,
+  request: RequestForCorrection,
+  retainedRanges: readonly CorrectionRange[],
+): Promise<LeaveCorrectionTierImpact[]> {
+  const { rows: windowRows } = await tx.query<{ window_kind: string }>(
+    'SELECT window_kind FROM leave_accrual_window WHERE leave_type_id = $1',
+    [request.leave_type_id],
+  )
+  if (windowRows[0]?.window_kind !== 'per_contract_year') return []
+
+  const { rows: anchors } = await tx.query<{ anchor: string | null }>(
+    `SELECT contract_year_anchor::text AS anchor FROM leave_balance
+      WHERE person_id = $1 AND leave_type_id = $2 AND reverses_leave_balance_id IS NULL
+      ORDER BY as_of DESC, created_at DESC LIMIT 1`,
+    [request.person_id, request.leave_type_id],
+  )
+  const { rows: contracts } = await tx.query<{ effective_from: string }>(
+    'SELECT effective_from::text AS effective_from FROM employment_contract WHERE id = $1',
+    [request.employment_contract_id],
+  )
+  const anchor = anchors[0]?.anchor ?? contracts[0]?.effective_from ?? request.from_date
+  const yearFrom = contractYearStartFor(anchor, request.from_date)
+  const yearTo = addYears(yearFrom, 1)
+  const { rows: later } = await tx.query<{
+    id: string
+    from_date: string
+    to_date: string
+    days: string
+    old_prior_days: string
+    tier_applied: TierSnapshotDay[]
+  }>(
+    `SELECT later.id, later.from_date::text AS from_date, later.to_date::text AS to_date,
+            later.days::text AS days, later.tier_applied,
+            COALESCE((
+              SELECT SUM(prior.days) FROM leave_request prior
+               WHERE prior.person_id = later.person_id AND prior.leave_type_id = later.leave_type_id
+                 AND prior.status = 'approved' AND prior.from_date < later.from_date
+                 AND prior.from_date >= $3::date AND prior.from_date < $4::date
+            ), 0)::text AS old_prior_days
+       FROM leave_request later
+      WHERE later.person_id = $1 AND later.leave_type_id = $2 AND later.status = 'approved'
+        AND later.from_date > $5::date AND later.from_date >= $3::date AND later.from_date < $4::date
+      ORDER BY later.from_date, later.id`,
+    [request.person_id, request.leave_type_id, yearFrom, yearTo, request.from_date],
+  )
+  const impacts: LeaveCorrectionTierImpact[] = []
+  const schedules = new Map<string, TierScheduleRow[]>()
+  for (const candidate of later) {
+    const oldPrior = Number(candidate.old_prior_days)
+    const retainedBeforeLater = retainedRanges
+      .filter((range) => range.from_date < candidate.from_date)
+      .reduce((sum, range) => sum + dateRange(range.from_date, range.to_date).length, 0)
+    const oldPriorWhole = Math.floor(oldPrior)
+    const newPriorWhole = Math.floor(oldPrior - Number(request.days) + retainedBeforeLater)
+    const shift = oldPriorWhole - newPriorWhole
+    if (shift <= 0) continue
+
+    const days = Array.isArray(candidate.tier_applied) ? candidate.tier_applied : []
+    const oldCounters = days.map((day) => Number(day.day_counter)).filter(Number.isFinite)
+    const oldFrom = oldCounters.length ? Math.min(...oldCounters) : oldPriorWhole + 1
+    const oldTo = oldCounters.length ? Math.max(...oldCounters) : oldFrom + dateRange(candidate.from_date, candidate.to_date).length - 1
+    const newFrom = oldFrom - shift
+    const newTo = oldTo - shift
+    const conditionKinds = [...new Set(days.map((day) => typeof day.condition_kind === 'string' ? day.condition_kind : 'none'))]
+    const missingSchedules = conditionKinds.filter((condition) => !schedules.has(condition))
+    if (missingSchedules.length) {
+      const { rows } = await tx.query<TierScheduleRow>(
+        `SELECT from_day, to_day, pay_percentage::text AS pay_percentage, condition_kind
+           FROM leave_tier WHERE leave_type_id = $1 AND archived_at IS NULL
+             AND condition_kind = ANY($2::text[]) ORDER BY condition_kind, from_day`,
+        [request.leave_type_id, missingSchedules],
+      )
+      for (const condition of missingSchedules) schedules.set(condition, rows.filter((row) => row.condition_kind === condition))
+    }
+    const percentageWouldChange = days.some((day) => {
+      const oldCounter = Number(day.day_counter)
+      if (!Number.isFinite(oldCounter)) return false
+      const condition = typeof day.condition_kind === 'string' ? day.condition_kind : 'none'
+      const oldPct = String(day.pay_percentage ?? day.pct ?? '0.00')
+      const nextPct = pctAtCounter(schedules.get(condition) ?? [], oldCounter - shift)
+      return Number(oldPct) !== Number(nextPct)
+    })
+    impacts.push({
+      request_id: candidate.id,
+      from_date: candidate.from_date,
+      to_date: candidate.to_date,
+      old_day_index_from: oldFrom,
+      old_day_index_to: oldTo,
+      new_day_index_from: newFrom,
+      new_day_index_to: newTo,
+      percentage_would_change: percentageWouldChange,
+    })
+  }
+  return impacts
+}
+
 async function audit(
   ctx: WriteContext,
   legalEntityId: string,
@@ -348,8 +540,9 @@ async function invalidatePayrollForLeaveCorrection(
     actorId: string | null
   },
 ): Promise<void> {
-  // Approval already holds the ordered period rows and leave rows. The shared helper
-  // re-locks periods, then cycles and contracts, and never takes payroll's subject lock.
+  // Approval acquired the shared period → cycle → contract lock set before leave rows.
+  // The helper repeats those locks re-entrantly while marking runs and never takes the
+  // payroll start/compute subject advisory lock.
   await markPayrollRunsForInputChange(tx, {
     legalEntityId: input.legalEntityId,
     contractIds: input.contractIds,
@@ -371,7 +564,7 @@ function monthsBetween(from: string, to: string): string[] {
 async function remeasureAfterCommit(legalEntityId: string, personId: string, from: string, to: string): Promise<void> {
   for (const period of monthsBetween(from, to)) {
     await recheckQueueItems({
-      kinds: [SICK_LEAVE_ATTENDANCE_CONFLICT],
+      kinds: [LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND],
       legalEntityId,
       personIds: [personId],
       period,
@@ -498,9 +691,18 @@ async function validateCorrectionReasonCode(tx: Tx, id: string, entityId: string
   await validateReason(tx, entityId, id)
 }
 
-export function createLeaveCorrectionService() {
+export type LeaveCorrectionServiceOptions = {
+  remeasureAfterCommit?: typeof remeasureAfterCommit
+}
+
+export function createLeaveCorrectionService(options: LeaveCorrectionServiceOptions = {}) {
+  const remeasure = options.remeasureAfterCommit ?? remeasureAfterCommit
   return {
-    async preview(leaveRequestId: string, legalEntityId: string): Promise<LeaveCorrectionPreview> {
+    async preview(
+      leaveRequestId: string,
+      legalEntityId: string,
+      draft?: { kind?: 'cancel' | 'replace'; ranges?: readonly CorrectionRange[] },
+    ): Promise<LeaveCorrectionPreview> {
       return withTransaction(async (tx) => {
         const request = await readRequest(tx, leaveRequestId, legalEntityId)
         if (request.status !== 'approved') {
@@ -519,7 +721,9 @@ export function createLeaveCorrectionService() {
           const day = rosterByDate.get(date)
           return !day || day.source === 'none' || day.day_kind !== 'work' || day.roster_seconds === 0
         })
-        return { attended_dates: attendedDates, non_working_dates: nonWorkingDates }
+        const tierRanges = draft?.kind === 'replace' ? draft.ranges ?? [] : []
+        const laterImpacts = draft?.kind ? await laterTierImpacts(tx, request, tierRanges) : []
+        return { attended_dates: attendedDates, non_working_dates: nonWorkingDates, later_tier_impacts: laterImpacts }
       })
     },
 
@@ -538,7 +742,17 @@ export function createLeaveCorrectionService() {
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('from_date', cr.from_date::text, 'to_date', cr.to_date::text)
                            ORDER BY cr.ordinal) FROM leave_correction_range cr WHERE cr.correction_id = lc.id), '[]'::jsonb) AS ranges,
                 COALESCE((SELECT array_agg(replacement.id ORDER BY replacement.from_date, replacement.id)
-                           FROM leave_request replacement WHERE replacement.created_by_correction_id = lc.id), '{}'::text[]) AS replacement_request_ids
+                           FROM leave_request replacement WHERE replacement.created_by_correction_id = lc.id), '{}'::text[]) AS replacement_request_ids,
+                COALESCE(lc.later_tier_impacts, '[]'::jsonb) AS later_tier_impacts,
+                COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                  'review_queue_item_id', lqi.review_queue_item_id,
+                  'date', lqi.date::text,
+                  'kind', q.kind,
+                  'status', q.status
+                ) ORDER BY lqi.date, lqi.review_queue_item_id)
+                  FROM leave_correction_queue_item lqi
+                  JOIN review_queue_item q ON q.id = lqi.review_queue_item_id
+                 WHERE lqi.leave_correction_id = lc.id), '[]'::jsonb) AS motivating_queue_items
            FROM leave_correction lc
            JOIN leave_request lr ON lr.id = lc.original_leave_request_id
            JOIN reason_code rc ON rc.id = lc.reason_code_id
@@ -571,14 +785,22 @@ export function createLeaveCorrectionService() {
       return await withTransaction(async (tx) => {
         const initial = await readRequest(tx, leaveRequestId, ctx.legalEntityId)
         await lockPersonSegments(tx, initial.person_id)
-        const contracts = await affectedContractIds(tx, ctx.legalEntityId, initial.person_id, initial.from_date, initial.to_date)
+        const contracts = await affectedContractIds(tx, ctx.legalEntityId, initial.person_id, initial.from_date, initial.to_date, initial.employment_contract_id)
+        await lockPayrollInputChangeSubjects(tx, {
+          legalEntityId: ctx.legalEntityId,
+          contractIds: contracts,
+          from: initial.from_date,
+          to: initial.to_date,
+        })
         await lockAndGuardPeriods(tx, contracts, initial.from_date, initial.to_date)
         const request = await readRequest(tx, leaveRequestId, ctx.legalEntityId, true)
         if (request.status !== 'approved') {
           throw correctionConflict('لا يمكن تصحيح إلا إجازة معتمدة', 'only an approved leave request can be corrected', { leave_request_id: leaveRequestId, status: request.status })
         }
+        await validateOriginalMovements(tx, request)
         await validateCorrectionReasonCode(tx, input.reason_code_id, ctx.legalEntityId)
         const { removedDates, attendedDates } = await validateRangesAndAttendance(tx, request, input.kind, input.ranges)
+        const tierImpacts = await laterTierImpacts(tx, request, input.ranges)
         const { rows: existing } = await tx.query<{ id: string }>(
           `SELECT id FROM leave_correction WHERE original_leave_request_id = $1 AND status = 'proposed' LIMIT 1`,
           [leaveRequestId],
@@ -589,9 +811,9 @@ export function createLeaveCorrectionService() {
         const id = ulid()
         const { rows } = await tx.query<Record<string, unknown>>(
           `INSERT INTO leave_correction
-             (id, legal_entity_id, original_leave_request_id, kind, reason_code_id, note, proposed_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-          [id, ctx.legalEntityId, leaveRequestId, input.kind, input.reason_code_id, input.note.trim(), ctx.actorId],
+             (id, legal_entity_id, original_leave_request_id, kind, reason_code_id, note, proposed_by, later_tier_impacts)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING *`,
+          [id, ctx.legalEntityId, leaveRequestId, input.kind, input.reason_code_id, input.note.trim(), ctx.actorId, JSON.stringify(tierImpacts)],
         )
         for (const [index, range] of input.ranges.entries()) {
           await tx.query(
@@ -608,13 +830,14 @@ export function createLeaveCorrectionService() {
               WHERE q.legal_entity_id = $2 AND q.kind = $3 AND q.person_id = $4
                 AND q.status <> 'resolved' AND q.subject_ref->>'entry_date' = ANY($5::text[])
              ON CONFLICT DO NOTHING`,
-            [id, ctx.legalEntityId, SICK_LEAVE_ATTENDANCE_CONFLICT, request.person_id, removedDates],
+            [id, ctx.legalEntityId, LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND, request.person_id, removedDates],
           )
         }
         const after = rows[0]!
         await audit(ctx, ctx.legalEntityId, 'leave_correction', id, 'create', null, {
           ...after,
           ranges: input.ranges,
+          later_tier_impacts: tierImpacts,
           removed_dates: removedDates,
           attended_removed_dates: attendedDates.filter((date) => removedDates.includes(date)),
         }, input.reason_code_id, input.note)
@@ -632,8 +855,16 @@ export function createLeaveCorrectionService() {
       const result = await withTransaction(async (tx) => {
         const initial = await readCorrection(tx, correctionId, ctx.legalEntityId)
         await lockPersonSegments(tx, initial.person_id)
-        const contracts = await affectedContractIds(tx, ctx.legalEntityId, initial.person_id, initial.from_date, initial.to_date)
-        await lockAndGuardPeriods(tx, contracts, initial.from_date, initial.to_date)
+        const contracts = await affectedContractIds(tx, ctx.legalEntityId, initial.person_id, initial.from_date, initial.to_date, initial.employment_contract_id)
+        if (decision === 'approve') {
+          await lockPayrollInputChangeSubjects(tx, {
+            legalEntityId: ctx.legalEntityId,
+            contractIds: contracts,
+            from: initial.from_date,
+            to: initial.to_date,
+          })
+          await lockAndGuardPeriods(tx, contracts, initial.from_date, initial.to_date)
+        }
         const original = await readRequest(tx, initial.original_leave_request_id, ctx.legalEntityId, true)
         const correction = await readCorrection(tx, correctionId, ctx.legalEntityId, true)
         if (correction.status !== 'proposed') {
@@ -660,6 +891,8 @@ export function createLeaveCorrectionService() {
           }
           const ranges = correction.ranges
           await validateRangesAndAttendance(tx, original, correction.kind, ranges)
+          await validateOriginalMovements(tx, original)
+          const tierImpacts = await laterTierImpacts(tx, original, ranges)
           const rootId = original.root_leave_request_id ?? original.id
           const replacements = ranges.length
           const { rows: descendants } = await tx.query<{ id: string }>(
@@ -722,12 +955,17 @@ export function createLeaveCorrectionService() {
 
           const status = 'approved'
           const { rows: updated } = await tx.query<Record<string, unknown>>(
-            `UPDATE leave_correction SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4
+            `UPDATE leave_correction
+                SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4,
+                    later_tier_impacts = $5::jsonb
               WHERE id = $1 RETURNING *`,
-            [correctionId, status, ctx.actorId, input.decision_note],
+            [correctionId, status, ctx.actorId, input.decision_note, JSON.stringify(tierImpacts)],
           )
           const after = updated[0]!
-          await audit(ctx, ctx.legalEntityId, 'leave_correction', correctionId, 'approve', correction as unknown as Record<string, unknown>, after, correction.reason_code_id, input.decision_note ?? correction.note)
+          await audit(ctx, ctx.legalEntityId, 'leave_correction', correctionId, 'approve', correction as unknown as Record<string, unknown>, {
+            ...after,
+            later_tier_impacts: tierImpacts,
+          }, correction.reason_code_id, input.decision_note ?? correction.note)
           await auditCorrectionMovements(tx, correctionId, ctx, correction.reason_code_id, correction.note)
 
           for (const period of monthsBetween(original.from_date, original.to_date)) {
@@ -768,10 +1006,22 @@ export function createLeaveCorrectionService() {
         await audit(ctx, ctx.legalEntityId, 'leave_correction', correctionId, decision === 'reject' ? 'reject' : 'update', correction as unknown as Record<string, unknown>, after, correction.reason_code_id, input.decision_note ?? correction.note)
         return { personId: original.person_id, from: original.from_date, to: original.to_date, correctionId, correction: rowForWire(await readCorrection(tx, correctionId, ctx.legalEntityId)) }
       })
+      let correction = result.correction
       if (result.correction.status === 'approved') {
-        await remeasureAfterCommit(ctx.legalEntityId, result.personId, result.from, result.to)
+        try {
+          await remeasure(ctx.legalEntityId, result.personId, result.from, result.to)
+          correction = await withTransaction((tx) => readCorrection(tx, result.correctionId, ctx.legalEntityId))
+            .then(rowForWire)
+        } catch (error) {
+          console.error('leave correction committed; measured conflict recheck failed and hourly sweep will retry', {
+            correction_id: result.correctionId,
+            legal_entity_id: ctx.legalEntityId,
+            person_id: result.personId,
+            error,
+          })
+        }
       }
-      return { correction: result.correction }
+      return { correction }
     },
   }
 }

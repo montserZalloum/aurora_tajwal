@@ -232,6 +232,26 @@ export type LeaveCorrectionKind = (typeof LEAVE_CORRECTION_KINDS)[number]
 
 const leaveCorrectionRangeSchema = z.strictObject({ from_date: dateString, to_date: dateString })
 
+export const leaveCorrectionTierImpactSchema = z.strictObject({
+  request_id: id,
+  from_date: dateString,
+  to_date: dateString,
+  old_day_index_from: z.int().positive(),
+  old_day_index_to: z.int().positive(),
+  new_day_index_from: z.int().positive(),
+  new_day_index_to: z.int().positive(),
+  percentage_would_change: z.boolean(),
+})
+export type LeaveCorrectionTierImpact = z.infer<typeof leaveCorrectionTierImpactSchema>
+
+export const leaveCorrectionQueueItemSchema = z.strictObject({
+  review_queue_item_id: id,
+  date: dateString,
+  kind: z.string().min(1),
+  status: z.string().min(1),
+})
+export type LeaveCorrectionQueueItem = z.infer<typeof leaveCorrectionQueueItemSchema>
+
 /** Controlled back-office correction of an already approved leave (PD-698 extension). */
 export const createLeaveCorrectionSchema = z.strictObject({
   kind: z.enum(LEAVE_CORRECTION_KINDS),
@@ -279,6 +299,8 @@ export const leaveCorrectionRowSchema = z.strictObject({
   decision_note: z.string().nullable(),
   ranges: z.array(leaveCorrectionRangeSchema),
   replacement_request_ids: z.array(id),
+  later_tier_impacts: z.array(leaveCorrectionTierImpactSchema),
+  motivating_queue_items: z.array(leaveCorrectionQueueItemSchema),
 })
 export type LeaveCorrectionRow = z.infer<typeof leaveCorrectionRowSchema>
 
@@ -298,8 +320,18 @@ export type LeaveCorrectionsResponse = z.infer<typeof leaveCorrectionsResponseSc
 export const leaveCorrectionPreviewSchema = z.strictObject({
   attended_dates: z.array(dateString),
   non_working_dates: z.array(dateString),
+  later_tier_impacts: z.array(leaveCorrectionTierImpactSchema),
 })
 export type LeaveCorrectionPreview = z.infer<typeof leaveCorrectionPreviewSchema>
+
+export const leaveCorrectionPreviewQuerySchema = z.strictObject({
+  kind: z.enum(LEAVE_CORRECTION_KINDS).optional(),
+  ranges: z.preprocess((value) => {
+    if (typeof value !== 'string') return value
+    try { return JSON.parse(value) as unknown } catch { return value }
+  }, z.array(leaveCorrectionRangeSchema).max(64).optional()),
+})
+export type LeaveCorrectionPreviewQuery = z.infer<typeof leaveCorrectionPreviewQuerySchema>
 
 /** Reason text is used by the reject/cancel path when the caller explains the decision. */
 export const leaveDecisionReasonSchema = z.strictObject({

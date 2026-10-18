@@ -9,6 +9,7 @@ import { createLeavePayCalculator as createPayCalculator } from './leave/pay.cal
 import { createLeaveRequestService as createRequests } from './leave/requests.service.js'
 import { createLeaveTypeService as createTypes } from './leave/types.service.js'
 import { createLeaveCorrectionService as createCorrections } from './leave/corrections.service.js'
+import type { LeaveCorrectionServiceOptions } from './leave/corrections.service.js'
 
 /**
  * P5-T08 — the leave engine: types, tiers, window, balances in days, requests, pay; the
@@ -32,8 +33,8 @@ export function createLeaveBalanceService(): LeaveBalanceService {
   return createBalances()
 }
 
-export function createLeaveCorrectionService() {
-  return createCorrections()
+export function createLeaveCorrectionService(options?: LeaveCorrectionServiceOptions) {
+  return createCorrections(options)
 }
 
 export function createLeavePayCalculator(): LeavePayCalculator {

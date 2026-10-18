@@ -419,6 +419,28 @@ export async function decideLeaveCorrection(page: ActionPage, input: {
   })
 }
 
+/** Let the original proposer withdraw their own pending correction. */
+export async function withdrawLeaveCorrection(page: ActionPage, input: {
+  person: string
+  correctionId: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'withdrawLeaveCorrection', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    const button = page.getByTestId(`p5-withdraw-correction-${input.correctionId}`)
+    await button.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    if (await button.isDisabled()) {
+      throw new ProductError('VISIBLE_ERROR', 'The pending leave correction cannot be withdrawn by this user.')
+    }
+    const result = await clickAndWaitForApi(button, {
+      page,
+      method: 'POST',
+      urlPattern: new RegExp(`/api/leave-corrections/${input.correctionId}/withdraw(?:\\?|$)`),
+    })
+    const payload = result.json as LeaveCorrectionResponse
+    return { status: result.status, correctionId: payload.correction?.id ?? input.correctionId, decision: 'withdrawn' }
+  })
+}
+
 /** Read correction decisions alongside the request rows that show the superseded original and replacements. */
 export async function readLeaveHistory(page: ActionPage, input: { person: string; asOf?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-5', 'readLeaveHistory', opts, async () => {

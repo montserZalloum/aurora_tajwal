@@ -12,6 +12,8 @@ import type { Tx } from '../../platform/db/tx.js'
 import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
 
 export const SICK_LEAVE_ATTENDANCE_CONFLICT = 'sick_leave_attendance_conflict' as const
+/** Queue kind owned by the leave-attendance conflict measurement lane. */
+export const LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND = SICK_LEAVE_ATTENDANCE_CONFLICT
 
 export type SickLeaveAttendanceConflict = {
   personId: string

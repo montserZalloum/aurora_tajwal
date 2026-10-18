@@ -259,10 +259,14 @@ async function windowKind(tx: Tx, leaveTypeId: string): Promise<string> {
 /** The accrual anchor: the newest balance row's, else the contract's own `effective_from`. */
 async function resolveAnchor(tx: Tx, personId: string, leaveTypeId: string, fromDate: string): Promise<string> {
   const { rows } = await tx.query<{ anchor: string | null }>(
-    `SELECT contract_year_anchor::text AS anchor
-       FROM leave_balance
-      WHERE person_id = $1 AND leave_type_id = $2
-      ORDER BY as_of DESC, created_at DESC LIMIT 1`,
+    `SELECT lb.contract_year_anchor::text AS anchor
+       FROM leave_balance lb
+      WHERE lb.person_id = $1 AND lb.leave_type_id = $2
+        AND lb.reverses_leave_balance_id IS NULL AND lb.leave_correction_id IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM leave_request lr WHERE lr.id = lb.leave_request_id AND lr.status = 'superseded'
+        )
+      ORDER BY lb.as_of DESC, lb.created_at DESC LIMIT 1`,
     [personId, leaveTypeId],
   )
   if (rows[0]?.anchor) return rows[0].anchor
@@ -330,11 +334,15 @@ async function currentAvailable(
   }>(
     `SELECT COALESCE(SUM(opening_days + accrued - taken + adjusted), 0)::text AS available,
             COUNT(*)::text AS rows,
-            (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor,
+            (ARRAY_AGG(lb.contract_year_anchor::text ORDER BY lb.as_of DESC, lb.created_at DESC)
+              FILTER (WHERE lb.reverses_leave_balance_id IS NULL AND lb.leave_correction_id IS NULL
+                AND NOT EXISTS (
+                  SELECT 1 FROM leave_request lr WHERE lr.id = lb.leave_request_id AND lr.status = 'superseded'
+                )))[1] AS anchor,
             BOOL_OR(source IN ('opening', 'accrual')) AS has_entitlement_movement
-       FROM leave_balance
-      WHERE person_id = $1 AND leave_type_id = $2 AND as_of <= $3::date
-        AND ($4::text IS NULL OR legal_entity_id = $4)`,
+       FROM leave_balance lb
+      WHERE lb.person_id = $1 AND lb.leave_type_id = $2 AND lb.as_of <= $3::date
+        AND ($4::text IS NULL OR lb.legal_entity_id = $4)`,
     [personId, type.id, asOf, entityId ?? null],
   )
   const row = rows[0]

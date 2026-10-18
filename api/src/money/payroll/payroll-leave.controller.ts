@@ -11,6 +11,7 @@ import {
   leaveTypesQuerySchema,
   leaveRequestsQuerySchema,
   leaveCorrectionsQuerySchema,
+  leaveCorrectionPreviewQuerySchema,
   updateLeaveTypeSchema,
   type CreateLeaveBalanceOpeningInput,
   type CreateLeaveRequestInput,
@@ -29,6 +30,7 @@ import {
   type LeaveCorrectionsQuery,
   type LeaveCorrectionsResponse,
   type LeaveCorrectionPreview,
+  type LeaveCorrectionPreviewQuery,
   type LeaveTypeResponse,
   type LeaveTypesResponse,
   type UpdateLeaveTypeInput,
@@ -227,9 +229,13 @@ export class LeaveRequestController {
 
   @RequirePermission('payroll.leave.correct')
   @Get(':id/correction-preview')
-  async correctionPreview(@Param('id') id: string, @Req() req: HttpRequest): Promise<LeaveCorrectionPreview> {
+  async correctionPreview(
+    @Param('id') id: string,
+    @Query(zodBody(leaveCorrectionPreviewQuerySchema)) query: LeaveCorrectionPreviewQuery,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveCorrectionPreview> {
     return await notFoundOn404(() =>
-      createLeaveCorrectionService().preview(id, requestScope(req).principal.legalEntityId),
+      createLeaveCorrectionService().preview(id, requestScope(req).principal.legalEntityId, query),
     )
   }
 }

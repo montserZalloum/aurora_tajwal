@@ -13,15 +13,18 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { withTransaction, type Tx } from '../../../src/platform/db/tx.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { seedLookupsFixture } from '../../fixtures/p1/index.js'
 import { seedImportBatchFixture, seedPunchEventsFixture } from '../../fixtures/p3/index.js'
 import {
   seedLeaveBalanceFixture,
+  seedContractAllowanceFixture,
   seedLeaveRequestFixture,
   seedLeaveTypesFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
   seedAccountingPeriodFixture,
   seedPayrollRunFixture,
+  seedPayCycleFixture,
 } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -596,6 +599,77 @@ describe('P-5 · approved leave correction real-connection concurrency', () => {
       await compute.catch(() => undefined)
       await payrollFirstApproval?.catch(() => undefined)
     }
+  })
+
+  it('serializes correction approval with an allowance write for a cycle crossing the previous month', async () => {
+    await seedPayrollRuleLayer()
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-04', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [], restWeekdays: [], classify: false,
+    })
+    await seedLeaveBalanceFixture({
+      personId: month.person.id, leaveTypeId: types.SICK!, asOf: '2026-04-01', openingDays: '20.00', anchor: '2026-01-01',
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.SICK!,
+      from: '2026-04-30', to: '2026-05-13', days: '14.00', status: 'requested',
+    })
+    await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...ORIGINAL_APPROVER, legalEntityId: month.org.legalEntityId })
+    await seedPayrollMonthFixture({
+      period: '2026-04', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [30],
+      personId: month.person.id, org: month.org, departmentId: month.department.id,
+      jobTitleId: month.lookups.jobTitleIds[1], restWeekdays: [], classify: false,
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'leave_correction', code: 'employee_worked', requiresNote: true })
+    const proposer = await app.asStaff()
+    const proposal = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`).send({
+      kind: 'replace', ranges: [{ from_date: '2026-05-01', to_date: '2026-05-13' }],
+      reason_code_id: reasonCodeId, note: 'عمل الموظف في يوم الحضور المثبت',
+    })
+    expect(proposal.status, proposal.text).toBe(200)
+
+    await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-04' })
+    await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const lookups = await seedLookupsFixture()
+    const allowance = await seedContractAllowanceFixture({
+      contractId: month.contract.id, allowanceTypeId: lookups.allowanceTypeIds[0]!, scope: 'general',
+      amount: '50.0000', validFrom: '2026-04-28', validTo: '2026-05-15',
+    })
+    await seedPayCycleFixture({
+      kind: 'free_date', periodStart: '2026-04-28', periodEnd: '2026-05-14',
+      endMode: 'planned_editable', status: 'open', declaredStandardDayHours: 8,
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+
+    const april = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM accounting_period WHERE department_id = $1 AND trim(year_month::text) = '2026-04'`,
+      [month.department.id],
+    )
+    const resolvedSubjects = await ownerPool().query<{
+      subject_kind: string; period_ref: string; accounting_period_id: string | null; subject_id: string
+    }>(
+      `SELECT * FROM payroll_input_change_resolve_subjects($1, $2::text[], $3::date, $4::date)`,
+      [month.org.legalEntityId, [month.contract.id], '2026-04-30', '2026-05-13'],
+    )
+    expect(resolvedSubjects.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ subject_kind: 'accounting_period', period_ref: '2026-04', accounting_period_id: april.rows[0]!.id }),
+      expect.objectContaining({ subject_kind: 'pay_cycle', period_ref: '2026-04' }),
+      expect.objectContaining({ subject_kind: 'pay_cycle', period_ref: '2026-05' }),
+    ]))
+    const approver = await app.asStaff()
+    const allowanceWrite = ownerPool().query('UPDATE contract_allowance SET amount = amount + 1 WHERE id = $1', [allowance.id])
+    const approval = approver.agent.post(`/api/leave-corrections/${String(proposal.body.correction.id)}/approve`)
+      .send({ decision_note: 'تم التحقق من الحضور' })
+    const [, decided] = await withDeadline(
+      Promise.all([allowanceWrite, approval]),
+      'correction approval vs cross-month allowance write',
+    )
+    expect(decided.status, decided.text).toBe(200)
+    const updated = await ownerPool().query<{ amount: string }>('SELECT amount::text FROM contract_allowance WHERE id = $1', [allowance.id])
+    expect(updated.rows[0]?.amount).toBe('51.0000')
   })
 
   it('the same measured recheck used by the boot/hourly sweep recovers a committed correction with an open stale item', async () => {

@@ -19,7 +19,7 @@ import {
   useLeaveBalances,
   useLeaveRequests,
   useLeaveTypes,
-  useLeaveCorrections,
+  useAllLeaveCorrections,
   useLeaveCorrectionPreview,
   useLeaveCorrectionReasons,
   useProposeLeaveCorrection,
@@ -281,11 +281,14 @@ function LeaveCorrectionDialog({
   request: LeaveRequestRow | null
   onClose: () => void
 }) {
-  const preview = useLeaveCorrectionPreview(request?.id)
-  const reasons = useLeaveCorrectionReasons()
-  const propose = useProposeLeaveCorrection()
   const [kind, setKind] = useState<'cancel' | 'replace'>('cancel')
   const [ranges, setRanges] = useState<CorrectionRangeDraft[]>([])
+  const preview = useLeaveCorrectionPreview(request?.id, request ? {
+    kind,
+    ranges: kind === 'replace' ? ranges : [],
+  } : undefined)
+  const reasons = useLeaveCorrectionReasons()
+  const propose = useProposeLeaveCorrection()
   const [reasonCodeId, setReasonCodeId] = useState('')
   const [note, setNote] = useState('')
 
@@ -301,7 +304,8 @@ function LeaveCorrectionDialog({
     if (request && preview.data) {
       setRanges(retainedRangesAfterAttendance(request.from_date, request.to_date, preview.data.attended_dates))
     }
-  }, [request?.id, preview.data])
+  // A draft range change refreshes tier impact but must not reset the employee's edits.
+  }, [request?.id, preview.data?.attended_dates.join('|')])
 
   useEffect(() => {
     if (!reasonCodeId && reasons.data?.rows[0]) setReasonCodeId(reasons.data.rows[0].id)
@@ -329,7 +333,6 @@ function LeaveCorrectionDialog({
       onClose={onClose}
       title="تصحيح إجازة معتمدة"
       icon={<CalendarOff className="w-4 h-4" />}
-      refId="PD-698"
       footer={(
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>إلغاء</Button>
@@ -361,6 +364,12 @@ function LeaveCorrectionDialog({
             {preview.data?.non_working_dates.length ? (
               <p className="mt-1 text-slate-600">أيام غير عاملة: {preview.data.non_working_dates.map(fmtDate).join('، ')}</p>
             ) : null}
+            {preview.data?.later_tier_impacts.map((impact) => (
+              <p key={impact.request_id} className="mt-1 text-amber-900" data-testid={TESTIDS.p5.correctionTierWarning}>
+                طلب لاحق {fmtDate(impact.from_date)}–{fmtDate(impact.to_date)}: تتغير أرقام أيام الشريحة من {impact.old_day_index_from}–{impact.old_day_index_to} إلى {impact.new_day_index_from}–{impact.new_day_index_to}.
+                {impact.percentage_would_change ? ' قد تختلف نسبة الأجر وفق الشرائح الحالية.' : ' نسبة الأجر لا تتغير وفق الشرائح الحالية.'}
+              </p>
+            ))}
           </div>
           <Field label="طريقة التصحيح" required>
             <Select data-testid={TESTIDS.p5.correctionKind} value={kind} onChange={(event) => setKind(event.target.value as 'cancel' | 'replace')}>
@@ -429,7 +438,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     limit: requestsPage.limit,
     status: statusFilter === 'all' ? undefined : statusFilter,
   })
-  const correctionsQuery = useLeaveCorrections(personId)
+  const correctionsQuery = useAllLeaveCorrections(personId)
 
   const decide = useDecideLeaveRequest()
   const decideCorrection = useDecideLeaveCorrection()
@@ -716,8 +725,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div className="text-slate-600">{correction.note}</div>
                     {isSameActor && <div className="text-amber-800">يلزم مستخدم آخر للموافقة على هذا التصحيح.</div>}
                   </div>
-                  {canApproveCorrection && (
-                    <div className="flex gap-2">
+                  <div className="flex gap-2">
+                    {canApproveCorrection && (
+                      <>
                       <Button data-testid={TESTIDS.p5.approveCorrection(correction.id)} variant="success" disabled={isSameActor || decideCorrection.isPending}
                         onClick={() => decideCorrection.mutate({ correctionId: correction.id, decision: 'approve', body: { decision_note: null } })}>
                         اعتماد التصحيح
@@ -726,8 +736,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         onClick={() => decideCorrection.mutate({ correctionId: correction.id, decision: 'reject', body: { decision_note: null } })}>
                         رفض التصحيح
                       </Button>
-                    </div>
-                  )}
+                      </>
+                    )}
+                    {canCorrect && correction.proposed_by === currentUserId && (
+                      <Button data-testid={TESTIDS.p5.withdrawCorrection(correction.id)} variant="secondary" disabled={decideCorrection.isPending}
+                        onClick={() => decideCorrection.mutate({ correctionId: correction.id, decision: 'withdraw', body: { decision_note: null } })}>
+                        سحب الطلب
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )
             })}
@@ -751,6 +768,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {correction.ranges.length > 0 && (
                       <div className="mt-1 text-slate-600">الإجازة المحتفظ بها: {correction.ranges.map((range) => `${fmtDate(range.from_date)}–${fmtDate(range.to_date)}`).join('، ')}</div>
                     )}
+                    {correction.motivating_queue_items.length > 0 && (
+                      <div className="mt-1 text-slate-600">عناصر مراجعة مرتبطة: {correction.motivating_queue_items.map((item) => fmtDate(item.date)).join('، ')}</div>
+                    )}
+                    {correction.later_tier_impacts.map((impact) => (
+                      <div key={impact.request_id} className="mt-1 text-amber-900" data-testid={TESTIDS.p5.correctionTierWarning}>
+                        طلب لاحق {fmtDate(impact.from_date)}–{fmtDate(impact.to_date)}: تتغير أرقام أيام الشريحة من {impact.old_day_index_from}–{impact.old_day_index_to} إلى {impact.new_day_index_from}–{impact.new_day_index_to}.
+                        {impact.percentage_would_change ? ' قد تختلف نسبة الأجر وفق الشرائح الحالية.' : ' نسبة الأجر لا تتغير وفق الشرائح الحالية.'}
+                      </div>
+                    ))}
                   </div>
                   <Badge tone={correction.status === 'approved' ? 'emerald' : correction.status === 'proposed' ? 'amber' : 'slate'}>{statusLabel}</Badge>
                 </div>

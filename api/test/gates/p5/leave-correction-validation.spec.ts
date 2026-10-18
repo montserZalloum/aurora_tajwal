@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createLeaveRequestService, createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createLeaveCorrectionService, createLeaveRequestService, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { seedDisbursementFixture } from '../../fixtures/p1/index.js'
+import { seedContractFixture, seedDisbursementFixture } from '../../fixtures/p1/index.js'
 import {
   approveAttendanceDaysFixture,
   seedAccountingPeriodFixture,
@@ -316,6 +316,250 @@ describe('P-5 · controlled leave-correction refusals and serialization', () => 
       'SELECT input_change_at FROM payroll_run WHERE id = $1', [mayRun.id],
     )
     expect(runMarker.rows[0]?.input_change_at).toBeNull()
+  })
+
+  it.each([
+    { periodStatus: 'proposed' as const, decision: 'reject' as const, expected: 'rejected' },
+    { periodStatus: 'closed' as const, decision: 'withdraw' as const, expected: 'withdrawn' },
+  ])('$decision remains available when the department period is $periodStatus', async ({ periodStatus, decision, expected }) => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    const request = await approvedAnnual(month, types.ANNUAL!, '2026-05-12', '2026-05-12')
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12],
+      contractId: month.contract.id, personId: month.person.id, org: month.org,
+    })
+    const proposer = await app.asStaff()
+    const created = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`)
+      .send(correctionBody(await reasonCode()))
+    expect(created.status, created.text).toBe(200)
+    await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05', status: periodStatus })
+
+    const decider = decision === 'withdraw' ? proposer : await app.asStaff()
+    const response = await decider.agent.post(`/api/leave-corrections/${String(created.body.correction.id)}/${decision}`)
+      .send({ decision_note: null })
+    expect(response.status, response.text).toBe(200)
+    expect(response.body.correction.status).toBe(expected)
+  })
+
+  it('does not return 500 after approval commits if the measured recheck throws', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    const request = await approvedAnnual(month, types.ANNUAL!, '2026-05-12', '2026-05-12')
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12],
+      contractId: month.contract.id, personId: month.person.id, org: month.org,
+    })
+    const proposer = await app.asStaff()
+    const created = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`)
+      .send(correctionBody(await reasonCode()))
+    expect(created.status, created.text).toBe(200)
+    const correctionId = String(created.body.correction.id)
+    const approver = await app.asStaff()
+    const recheck = vi.fn(async () => { throw new Error('sweep temporarily unavailable') })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const result = await createLeaveCorrectionService({ remeasureAfterCommit: recheck }).decide(
+        correctionId,
+        { decision_note: null },
+        { ...APPROVER, actorId: approver.userAccountId, legalEntityId: month.org.legalEntityId },
+        'approve',
+      )
+      expect(result.correction.status).toBe('approved')
+      expect(recheck).toHaveBeenCalledOnce()
+      expect(logged).toHaveBeenCalled()
+      const state = await ownerPool().query<{ status: string }>('SELECT status FROM leave_correction WHERE id = $1', [correctionId])
+      expect(state.rows).toEqual([{ status: 'approved' }])
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  it('refuses to propose when the original request debit is not linked', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    const request = await approvedAnnual(month, types.ANNUAL!, '2026-05-12', '2026-05-12')
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12],
+      contractId: month.contract.id, personId: month.person.id, org: month.org,
+    })
+    await ownerPool().query(
+      `UPDATE leave_balance SET leave_request_id = NULL
+        WHERE leave_request_id = $1 AND source = 'request'`, [request.id],
+    )
+    const proposer = await app.asStaff()
+    const response = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`)
+      .send(correctionBody(await reasonCode()))
+    expect(response.status, response.text).toBe(409)
+    expect(response.body.message_ar).toContain('حركة رصيد')
+    const rows = await ownerPool().query('SELECT id FROM leave_correction WHERE original_leave_request_id = $1', [request.id])
+    expect(rows.rows).toEqual([])
+  })
+
+  it('can correct an approved replacement using that replacement request debit', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    await seedLeaveBalanceFixture({ personId: month.person.id, leaveTypeId: types.ANNUAL!, asOf: '2026-05-01', openingDays: '5.00', anchor: '2026-01-01' })
+    const original = await approvedAnnual(month, types.ANNUAL!, '2026-05-11', '2026-05-13')
+    const firstAttendance = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12],
+      contractId: month.contract.id, personId: month.person.id, org: month.org,
+    })
+    const firstProposer = await app.asStaff()
+    const firstProposal = await firstProposer.agent.post(`/api/leave-requests/${original.id}/corrections`)
+      .send(correctionBody(await reasonCode(), [
+        { from_date: '2026-05-11', to_date: '2026-05-11' },
+        { from_date: '2026-05-13', to_date: '2026-05-13' },
+      ]))
+    expect(firstProposal.status, firstProposal.text).toBe(200)
+    const firstApprover = await app.asStaff()
+    const firstDecision = await firstApprover.agent.post(`/api/leave-corrections/${firstProposal.body.correction.id}/approve`)
+      .send({ decision_note: 'تم التحقق من الحضور' })
+    expect(firstDecision.status, firstDecision.text).toBe(200)
+    const firstReplacementId = String(firstDecision.body.correction.replacement_request_ids[0])
+    expect(firstReplacementId).toBeTruthy()
+
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [11],
+      personId: month.person.id, org: month.org, departmentId: month.department.id,
+      jobTitleId: month.lookups.jobTitleIds[1],
+    })
+    expect(firstAttendance.person.id).toBe(month.person.id)
+    const secondProposer = await app.asStaff()
+    const secondProposal = await secondProposer.agent.post(`/api/leave-requests/${firstReplacementId}/corrections`)
+      .send(correctionBody(await reasonCode()))
+    expect(secondProposal.status, secondProposal.text).toBe(200)
+    const secondApprover = await app.asStaff()
+    const secondDecision = await secondApprover.agent.post(`/api/leave-corrections/${secondProposal.body.correction.id}/approve`)
+      .send({ decision_note: 'تم التحقق من الحضور' })
+    expect(secondDecision.status, secondDecision.text).toBe(200)
+    const states = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM leave_request WHERE id = $1', [firstReplacementId],
+    )
+    expect(states.rows).toEqual([{ status: 'superseded' }])
+  })
+
+  it('refuses a direct-grant correction when the original grant movement is unlinked', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.BEREAVEMENT!,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'requested',
+    })
+    await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...APPROVER, legalEntityId: month.org.legalEntityId })
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12],
+      contractId: month.contract.id, personId: month.person.id, org: month.org,
+    })
+    await ownerPool().query(
+      `UPDATE leave_balance SET leave_request_id = NULL, leave_event_id = NULL
+        WHERE leave_request_id = $1 AND source = 'adjustment' AND adjusted > 0`, [request.id],
+    )
+    const proposer = await app.asStaff()
+    const response = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`)
+      .send(correctionBody(await reasonCode()))
+    expect(response.status, response.text).toBe(409)
+    expect(response.body.message_ar).toContain('منحة')
+    const rows = await ownerPool().query('SELECT id FROM leave_correction WHERE original_leave_request_id = $1', [request.id])
+    expect(rows.rows).toEqual([])
+  })
+
+  it('rechecks direct-grant linkage at approval before reversing the request debit', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.BEREAVEMENT!,
+      from: '2026-05-12', to: '2026-05-12', days: '1.00', status: 'requested',
+    })
+    await createLeaveRequestService().decide(request.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...APPROVER, legalEntityId: month.org.legalEntityId })
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12],
+      contractId: month.contract.id, personId: month.person.id, org: month.org,
+    })
+    const proposer = await app.asStaff()
+    const created = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`)
+      .send(correctionBody(await reasonCode()))
+    expect(created.status, created.text).toBe(200)
+    const correctionId = String(created.body.correction.id)
+    await ownerPool().query(
+      `UPDATE leave_balance SET leave_request_id = NULL, leave_event_id = NULL
+        WHERE leave_request_id = $1 AND source = 'adjustment' AND adjusted > 0`, [request.id],
+    )
+    const approver = await app.asStaff()
+    const refused = await approver.agent.post(`/api/leave-corrections/${correctionId}/approve`).send({ decision_note: null })
+    expect(refused.status, refused.text).toBe(409)
+    expect(refused.body.message_ar).toContain('منحة')
+    const ledger = await ownerPool().query<{ status: string; correction_movements: number }>(
+      `SELECT lr.status, count(lb.id)::int AS correction_movements
+         FROM leave_request lr LEFT JOIN leave_balance lb ON lb.leave_correction_id = $2
+        WHERE lr.id = $1 GROUP BY lr.status`, [request.id, correctionId],
+    )
+    expect(ledger.rows).toEqual([{ status: 'approved', correction_movements: 0 }])
+  })
+
+  it('includes the original leave contract even when it is no longer effective on the historical leave date', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', workedDays: [],
+    })
+    const request = await approvedAnnual(month, types.ANNUAL!, '2026-05-13', '2026-05-14')
+    await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: '2026-05' })
+    const run = await seedPayrollRunFixture({
+      accountingPeriodId: (await ownerPool().query<{ id: string }>(
+        `SELECT id FROM accounting_period WHERE department_id = $1 AND trim(year_month::text) = '2026-05'`,
+        [month.department.id],
+      )).rows[0]!.id,
+      versionKind: 'payment', status: 'completed',
+    })
+    await seedPayslipFixture({
+      payrollRunId: run.id, personId: month.person.id, contractId: month.contract.id,
+      periodRef: '2026-05', gross: '600.0000', deductions: '0.0000', net: '600.0000',
+    })
+    const attendanceContract = await seedContractFixture({
+      n: 879, personId: month.person.id, siteId: month.org.siteId, departmentId: month.department.id,
+      jobTitleId: month.lookups.jobTitleIds[1], effectiveFrom: '2026-05-13',
+      attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000',
+    })
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [13],
+      contractId: attendanceContract.id, personId: month.person.id, org: month.org,
+    })
+    await ownerPool().query('UPDATE employment_contract SET effective_to = $2::date WHERE id = $1', [month.contract.id, '2026-05-13'])
+    const proposer = await app.asStaff()
+    const created = await proposer.agent.post(`/api/leave-requests/${request.id}/corrections`)
+      .send(correctionBody(await reasonCode(), [{ from_date: '2026-05-14', to_date: '2026-05-14' }]))
+    expect(created.status, created.text).toBe(200)
+    const approver = await app.asStaff()
+    const approved = await approver.agent.post(`/api/leave-corrections/${String(created.body.correction.id)}/approve`)
+      .send({ decision_note: null })
+    expect(approved.status, approved.text).toBe(200)
+    const events = await ownerPool().query<{ employment_contract_id: string }>(
+      `SELECT DISTINCT employment_contract_id FROM payroll_run_input_change_event
+        WHERE payroll_run_id = $1 AND source_kind = 'leave_correction'`, [run.id],
+    )
+    expect(events.rows).toEqual([month.contract.id, attendanceContract.id].toSorted().map((employment_contract_id) => ({ employment_contract_id })))
+    await drainClassificationRequests()
+    const refreshes = await ownerPool().query<{ scope_ref: string }>(
+      `SELECT scope_ref FROM classification_request WHERE source_ref = $1 AND scope_kind = 'contract'`,
+      [created.body.correction.id],
+    )
+    expect(refreshes.rows).toEqual([month.contract.id, attendanceContract.id].toSorted().map((scope_ref) => ({ scope_ref })))
   })
 
   it('serializes concurrent proposals and approvals, returns 409 on repeated approval, and refuses all decide routes on superseded', async () => {

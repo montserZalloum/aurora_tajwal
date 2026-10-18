@@ -112,7 +112,9 @@ const KEYS = {
     ['leave', 'requests', person ?? null, asOf ?? null, status ?? null, page.page, page.limit] as const,
   corrections: (person: string | null | undefined, page: PageParams = OPTION_PAGE) =>
     ['leave', 'corrections', person ?? null, page.page, page.limit] as const,
-  correctionPreview: (requestId: string | null | undefined) => ['leave', 'correction-preview', requestId ?? null] as const,
+  correctionsAll: (person: string | null | undefined) => ['leave', 'corrections-all', person ?? null] as const,
+  correctionPreview: (requestId: string | null | undefined, draft?: Pick<CreateLeaveCorrectionInput, 'kind' | 'ranges'>) =>
+    ['leave', 'correction-preview', requestId ?? null, draft?.kind ?? null, JSON.stringify(draft?.ranges ?? [])] as const,
   correctionReasons: () => ['leave', 'correction-reasons'] as const,
   /** The prefix every leave read shares — a write invalidates them together. */
   all: () => ['leave'] as const,
@@ -134,12 +136,45 @@ export function useLeaveCorrections(
   )
 }
 
-export function useLeaveCorrectionPreview(requestId: string | null | undefined): UseQueryResult<LeaveCorrectionPreview, ApiError> {
+export function useAllLeaveCorrections(person: string | null | undefined): UseQueryResult<LeaveCorrectionsResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   return useQuery(
     {
-      queryKey: KEYS.correctionPreview(requestId),
-      queryFn: () => api.get<LeaveCorrectionPreview>(`/leave-requests/${requestId}/correction-preview`),
+      queryKey: KEYS.correctionsAll(person),
+      queryFn: async () => {
+        const limit = 100
+        const fetchPage = (page: number) => api.get<LeaveCorrectionsResponse>(
+          `/leave-corrections${qs({ person: person ?? undefined }, { page, limit })}`,
+        )
+        const first = await fetchPage(1)
+        const pages = Math.ceil(first.total_row_count / limit)
+        if (pages <= 1) return first
+        const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, index) => fetchPage(index + 2)))
+        return { ...first, rows: [
+          ...first.rows,
+          ...rest.flatMap((response) => response.rows),
+        ] }
+      },
+      enabled: hasProvider && !!person,
+    },
+    client,
+  )
+}
+
+export function useLeaveCorrectionPreview(
+  requestId: string | null | undefined,
+  draft?: Pick<CreateLeaveCorrectionInput, 'kind' | 'ranges'>,
+): UseQueryResult<LeaveCorrectionPreview, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.correctionPreview(requestId, draft),
+      queryFn: () => api.get<LeaveCorrectionPreview>(
+        `/leave-requests/${requestId}/correction-preview${qs({
+          kind: draft?.kind,
+          ranges: draft?.kind === 'replace' ? JSON.stringify(draft.ranges) : undefined,
+        })}`,
+      ),
       enabled: hasProvider && !!requestId,
     },
     client,

@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createAccountingPeriodService, createLeaveRequestService, createPayrollRunService } from '../../../src/money/payroll/index.js'
-import { SICK_LEAVE_ATTENDANCE_CONFLICT } from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
+import {
+  LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND,
+  SICK_LEAVE_ATTENDANCE_CONFLICT,
+} from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
 import { drainClassificationRequests } from '../../../src/operations/classification/index.js'
 import { attendanceDayFacts, attendanceDayFactsForUnassessedDayGaps } from '../../../src/operations/attendance/facts/day-facts.js'
 import { reconcileSickLeaveAttendanceConflicts } from '../../../src/money/payroll/sick-leave-attendance-conflict.js'
@@ -41,7 +44,7 @@ async function everyOpenLeaveAttendanceConflictItemForPersonDateIsClosed(
     `SELECT id, status FROM review_queue_item
       WHERE legal_entity_id = $1 AND kind = $2 AND person_id = $3
         AND subject_ref->>'entry_date' = $4 AND status <> 'resolved'`,
-    [legalEntityId, SICK_LEAVE_ATTENDANCE_CONFLICT, personId, date],
+    [legalEntityId, LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND, personId, date],
   )
   expect(rows, `all measured leave-attendance items for ${date} should have been rechecked`).toEqual([])
 }
@@ -431,8 +434,19 @@ describe('P-5 · controlled correction of an approved leave', () => {
     })
     expect(proposed.status, proposed.text).toBe(200)
     const correctionId = proposed.body.correction.id as string
+    expect(proposed.body.correction.motivating_queue_items).toEqual([expect.objectContaining({
+      review_queue_item_id: openItem.rows[0]!.id,
+      date: '2026-05-12',
+      kind: LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND,
+      status: 'open',
+    })])
     const decided = await approver.post(`/api/leave-corrections/${correctionId}/approve`).send({ decision_note: 'تمت المطابقة' })
     expect(decided.status, decided.text).toBe(200)
+    expect(decided.body.correction.motivating_queue_items).toEqual([expect.objectContaining({
+      review_queue_item_id: openItem.rows[0]!.id,
+      date: '2026-05-12',
+      status: 'resolved',
+    })])
 
     const queue = await ownerPool().query<{ status: string; resolution_kind: string; resolved_by: string | null }>(
       `SELECT status, resolution_kind, resolved_by FROM review_queue_item
@@ -594,6 +608,138 @@ describe('P-5 · controlled correction of an approved leave', () => {
     )
     expect(ledger.rows[0]).toEqual({ taken: '14.00', unpaid_days: '0.00', unpaid_days_reversed: '0.00' })
     expect(attendanceMonth.contract.id).toBeTruthy()
+  })
+
+  it('previews and records later approved sick requests whose tier position shifts, without rewriting their snapshot', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [], restWeekdays: [], classify: false,
+    })
+    await seedLeaveBalanceFixture({
+      personId: month.person.id, leaveTypeId: types.SICK!, asOf: '2026-05-01', openingDays: '20.00', anchor: '2026-01-01',
+    })
+    await ownerPool().query(
+      `UPDATE leave_tier SET condition_kind = 'medical_committee'
+        WHERE leave_type_id = $1 AND sequence = 1`, [types.SICK],
+    )
+    const prior = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.SICK!,
+      from: '2026-05-01', to: '2026-05-13', days: '13.00', status: 'requested',
+    })
+    const originalApprover = { ...APPROVER, legalEntityId: month.org.legalEntityId }
+    await createLeaveRequestService().decide(prior.id, {
+      note: null, document_key: 'prior-medical-committee-report', condition_kind: 'medical_committee',
+    }, originalApprover)
+    const worked = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.SICK!,
+      from: '2026-05-14', to: '2026-05-14', days: '1.00', status: 'requested',
+    })
+    const later = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.SICK!,
+      from: '2026-05-15', to: '2026-05-15', days: '1.00', status: 'requested',
+    })
+    await createLeaveRequestService().decide(worked.id, {
+      note: null, document_key: 'medical-committee-report', condition_kind: 'medical_committee',
+    }, originalApprover)
+    await createLeaveRequestService().decide(later.id, {
+      note: null, document_key: 'medical-committee-report', condition_kind: 'medical_committee',
+    }, originalApprover)
+    const beforeLater = await ownerPool().query<{ tier_applied: Array<{ day_counter: number; pct: string }> }>(
+      'SELECT tier_applied FROM leave_request WHERE id = $1', [later.id],
+    )
+    expect(beforeLater.rows[0]?.tier_applied.map(({ day_counter, pct }) => [day_counter, pct])).toEqual([[15, '50.00']])
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [14],
+      personId: month.person.id, org: month.org, departmentId: month.department.id,
+      jobTitleId: month.lookups.jobTitleIds[1], restWeekdays: [], classify: false,
+    })
+
+    const { agent: proposer } = await app.asStaff()
+    const { agent: approver } = await app.asStaff()
+    const preview = await proposer.get(`/api/leave-requests/${worked.id}/correction-preview?kind=cancel`)
+    expect(preview.status, preview.text).toBe(200)
+    expect(preview.body.later_tier_impacts).toEqual([{
+      request_id: later.id, from_date: '2026-05-15', to_date: '2026-05-15',
+      old_day_index_from: 15, old_day_index_to: 15,
+      new_day_index_from: 14, new_day_index_to: 14,
+      percentage_would_change: true,
+    }])
+    const reasonCodeId = await seedReasonCode({ domain: 'leave_correction', code: 'employee_worked', requiresNote: true })
+    const proposed = await proposer.post(`/api/leave-requests/${worked.id}/corrections`).send({
+      kind: 'cancel', ranges: [], reason_code_id: reasonCodeId, note: 'عمل الموظف في اليوم المثبت بالحضور',
+    })
+    expect(proposed.status, proposed.text).toBe(200)
+    const correctionId = proposed.body.correction.id as string
+    const decided = await approver.post(`/api/leave-corrections/${correctionId}/approve`).send({ decision_note: null })
+    expect(decided.status, decided.text).toBe(200)
+    expect(decided.body.correction.later_tier_impacts).toEqual(preview.body.later_tier_impacts)
+    const audit = await ownerPool().query<{ after: Record<string, unknown> }>(
+      `SELECT after FROM audit_event WHERE entity_type = 'leave_correction' AND entity_id = $1 AND action = 'approve'`,
+      [correctionId],
+    )
+    expect(audit.rows[0]?.after.later_tier_impacts).toEqual(preview.body.later_tier_impacts)
+    const afterLater = await ownerPool().query<{ tier_applied: Array<{ day_counter: number; pct: string }> }>(
+      'SELECT tier_applied FROM leave_request WHERE id = $1', [later.id],
+    )
+    expect(afterLater.rows).toEqual(beforeLater.rows)
+  })
+
+  it('keeps a current contract-year balance anchor after reversing a prior-year sick approval', async () => {
+    const types = await seedLeaveTypesFixture()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      workedDays: [], restWeekdays: [], classify: false,
+    })
+    await seedLeaveBalanceFixture({
+      personId: month.person.id, leaveTypeId: types.SICK!, asOf: '2025-06-01', openingDays: '8.00', anchor: '2025-06-01',
+    })
+    const original = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.SICK!,
+      from: '2026-05-11', to: '2026-05-12', days: '2.00', status: 'requested',
+    })
+    await createLeaveRequestService().decide(original.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...APPROVER, legalEntityId: month.org.legalEntityId })
+    await seedLeaveBalanceFixture({
+      personId: month.person.id, leaveTypeId: types.SICK!, asOf: '2026-06-01', openingDays: '10.00', anchor: '2026-06-01',
+    })
+    await seedPayrollMonthFixture({
+      period: '2026-05', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '300.0000', workedDays: [12],
+      personId: month.person.id, org: month.org, departmentId: month.department.id,
+      jobTitleId: month.lookups.jobTitleIds[1], restWeekdays: [], classify: false,
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'leave_correction', code: 'employee_worked', requiresNote: true })
+    const { agent: proposer } = await app.asStaff()
+    const { agent: approver } = await app.asStaff()
+    const proposed = await proposer.post(`/api/leave-requests/${original.id}/corrections`).send({
+      kind: 'replace', ranges: [{ from_date: '2026-05-11', to_date: '2026-05-11' }],
+      reason_code_id: reasonCodeId, note: 'عمل الموظف في اليوم المثبت بالحضور',
+    })
+    expect(proposed.status, proposed.text).toBe(200)
+    const decided = await approver.post(`/api/leave-corrections/${String(proposed.body.correction.id)}/approve`).send({ decision_note: null })
+    expect(decided.status, decided.text).toBe(200)
+    const reversal = await ownerPool().query<{ as_of: string; contract_year_anchor: string }>(
+      `SELECT as_of::text, contract_year_anchor::text FROM leave_balance
+        WHERE leave_correction_id = $1 AND reverses_leave_balance_id IS NOT NULL`, [proposed.body.correction.id],
+    )
+    expect(reversal.rows).toEqual([{ as_of: '2026-10-18', contract_year_anchor: '2025-06-01' }])
+
+    const currentRequest = await seedLeaveRequestFixture({
+      personId: month.person.id, contractId: month.contract.id, leaveTypeId: types.SICK!,
+      from: '2026-10-20', to: '2026-10-20', days: '1.00', status: 'requested',
+    })
+    const currentApproval = await createLeaveRequestService().decide(currentRequest.id, {
+      note: null, document_key: null, condition_kind: null,
+    }, { ...APPROVER, legalEntityId: month.org.legalEntityId })
+    const currentLedger = await ownerPool().query(
+      `SELECT as_of::text, opening_days::text, taken::text, adjusted::text, source,
+              contract_year_anchor::text, leave_correction_id, reverses_leave_balance_id
+         FROM leave_balance WHERE person_id = $1 AND leave_type_id = $2 ORDER BY as_of, created_at, id`,
+      [month.person.id, types.SICK],
+    )
+    expect(currentApproval.request.entitlement_days_taken, JSON.stringify({ request: currentApproval.request, ledger: currentLedger.rows })).toBe('1.00')
+    expect(currentApproval.request.unpaid_days).toBe('0.00')
   })
 
   it('fully cancels bereavement with one linked direct-grant reversal after all working dates were attended', async () => {
