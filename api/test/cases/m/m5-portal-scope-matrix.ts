@@ -22,7 +22,9 @@ export const PORTAL_SCOPE_ROWS = PERMISSION_MATRIX.filter(isPortalScopeRow)
 // 728 since phase 8: its fourteen reporting.* / payroll.opening_balance.* / audit.override.migrate
 // codes × the two external roles (all deny); the reporting.* rows run in the `reporting` shard.
 // 726 since phase 3 retired the payment-gate override permission.
-const EXPECTED_PORTAL_SCOPE_ROW_COUNT = 726
+// 730 since PD-772: payroll.leave.correct and payroll.leave.correct_approve × both external
+// roles (all deny), covering correction proposals and decisions in the portal-scope matrix.
+const EXPECTED_PORTAL_SCOPE_ROW_COUNT = 730
 
 export function portalScopeRowsForShard(shard: MatrixShardName): PermissionRow[] {
   return permissionRowsForShard(shard).filter(isPortalScopeRow)
