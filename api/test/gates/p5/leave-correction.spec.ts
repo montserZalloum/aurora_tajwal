@@ -34,19 +34,23 @@ const APPROVER: WriteContext = {
   requestId: 'GDP-CORRECT-ORIGINAL-APPROVAL',
 }
 
-/** The assertion is deliberately kind-agnostic: it passes vacuously before annual items land. */
+/** Assert that measured leave-attendance items exist and have all closed after correction. */
 async function everyOpenLeaveAttendanceConflictItemForPersonDateIsClosed(
   legalEntityId: string,
   personId: string,
   date: string,
 ): Promise<void> {
-  const { rows } = await ownerPool().query(
-    `SELECT id, status FROM review_queue_item
+  const { rows } = await ownerPool().query<{ id: string; status: string; leave_type_names_ar: string[] }>(
+    `SELECT id, status,
+            ARRAY(SELECT jsonb_array_elements_text(evidence->'leave_type_names_ar')) AS leave_type_names_ar
+       FROM review_queue_item
       WHERE legal_entity_id = $1 AND kind = $2 AND person_id = $3
-        AND subject_ref->>'entry_date' = $4 AND status <> 'resolved'`,
+        AND subject_ref->>'entry_date' = $4`,
     [legalEntityId, LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND, personId, date],
   )
-  expect(rows, `all measured leave-attendance items for ${date} should have been rechecked`).toEqual([])
+  expect(rows, `the measured annual leave-attendance item for ${date} should remain as history`).not.toHaveLength(0)
+  expect(rows.every((row) => row.status === 'resolved'), `all measured leave-attendance items for ${date} should have closed`).toBe(true)
+  expect(rows.every((row) => row.leave_type_names_ar.includes('إجازة سنوية'))).toBe(true)
 }
 
 function factsScope(month: Awaited<ReturnType<typeof seedPayrollMonthFixture>>): ScopeContext {
@@ -191,18 +195,19 @@ describe('P-5 · controlled correction of an approved leave', () => {
     }))
     const { agent: proposer, userAccountId: proposerId } = await app.asStaff()
     const { agent: approver, userAccountId: approverId } = await app.asStaff()
-    const openAttendanceConflicts = await ownerPool().query<{ entry_date: string }>(
-      `SELECT subject_ref->>'entry_date' AS entry_date FROM review_queue_item
+    const openAttendanceConflicts = await ownerPool().query<{ entry_date: string; leave_type_names_ar: string[] }>(
+      `SELECT subject_ref->>'entry_date' AS entry_date,
+              ARRAY(SELECT jsonb_array_elements_text(evidence->'leave_type_names_ar')) AS leave_type_names_ar
+         FROM review_queue_item
         WHERE legal_entity_id = $1 AND kind = $2 AND person_id = $3 AND status <> 'resolved'
           AND subject_ref->>'entry_date' = ANY($4::text[]) ORDER BY entry_date`,
-      [month.org.legalEntityId, SICK_LEAVE_ATTENDANCE_CONFLICT, month.person.id, ['2026-05-18', '2026-05-20']],
+      [month.org.legalEntityId, LEAVE_ATTENDANCE_CONFLICT_QUEUE_KIND, month.person.id, ['2026-05-18', '2026-05-20']],
     )
-    if (openAttendanceConflicts.rows.length > 0) {
-      expect(openAttendanceConflicts.rows.map(({ entry_date }) => entry_date)).toEqual(['2026-05-18', '2026-05-20'])
-      await expect(createPayrollRunService().freeze(predecessor.id, { reason: 'تجميد نسخة الدفع' }, {
-        ...APPROVER, actorId: proposerId, legalEntityId: month.org.legalEntityId,
-      })).rejects.toBeTruthy()
-    }
+    expect(openAttendanceConflicts.rows.map(({ entry_date }) => entry_date)).toEqual(['2026-05-18', '2026-05-20'])
+    expect(openAttendanceConflicts.rows.every(({ leave_type_names_ar }) => leave_type_names_ar.includes('إجازة سنوية'))).toBe(true)
+    await expect(createPayrollRunService().freeze(predecessor.id, { reason: 'تجميد نسخة الدفع' }, {
+      ...APPROVER, actorId: proposerId, legalEntityId: month.org.legalEntityId,
+    })).rejects.toBeTruthy()
     const beforeOriginal = await ownerPool().query<{
       status: string; approved_by: string | null; decided_at: string; tier_applied: unknown
     }>(
