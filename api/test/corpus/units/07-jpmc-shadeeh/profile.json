@@ -160,6 +160,13 @@
       "person_key": "نديم نسيم جريان العبادي",
       "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
       "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "BI",
+      "file_value": "29",
+      "person_key": "اكرم خليل الطوره",
+      "reason": "G-93 (owner decision 18 Oct 2026): SALARY!BI32 is the annual-leave money cell for a date-less monthly total of 72 h. Only 8 attendance-free 8 h roster days are available (64 h), so the harness places 64 h and leaves 8 h unplaced instead of inventing annual leave on attended dates. The workbook pays both monthly totals but gives no annual-day allocation; under PD-765 as extended 18 Oct 2026, the system never pays leave and attendance for the same date. File BI32 is JOD 29.00; the harness annual line is JOD 112.00; delta system−file is +83.00 JOD. Customer clarification QA-CQ-LEAVE-OVERLAP remains open.",
+      "rule": "date-less annual total exceeds attendance-free roster days; file pays both monthly totals; no same-day leave and attendance payment under PD-765 as extended 18 Oct 2026; QA-CQ-LEAVE-OVERLAP"
     }
   ],
   "column_map": {

@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
+import { ownerPool } from '../../setup.js'
 import {
   bucketCounts,
   configureProfile,
@@ -41,12 +42,47 @@ describe('p5 gate · corpus 07/phosphate', () => {
 
     entity = await seedCorpusEntity(unit)
     const inputs = await loadInputs(withLegalCoverHours(unit), entity)
+    expect(inputs.seedNotes.some((note) => note.includes('skipped positively attended date(s) 2026-07-26')),
+      'Annual row 39 records the skipped attended date in the seed notes').toBe(true)
     await configureProfile(unit, entity)
 
     const run = await runUnit(unit, inputs)
     const exceptions = await loadExceptions(unit, entity, run, inputs)
     const diff = diffUnit(unit, run)
     const reportPath = reportUnit(unit, diff, { run, exceptions, inputs })
+
+    const overlaps = await ownerPool().query<{ entry_date: string; leave_type: string }>(
+      `SELECT ar.entry_date::text, lt.kind AS leave_type
+         FROM leave_request lr
+         JOIN leave_type lt ON lt.id = lr.leave_type_id
+         JOIN attendance_record ar ON ar.legal_entity_id = lr.legal_entity_id
+                                  AND ar.person_id = lr.person_id
+                                  AND ar.entry_date BETWEEN lr.from_date AND lr.to_date
+        WHERE lr.legal_entity_id = $1 AND lr.status = 'approved'
+          AND ar.payable_seconds > 0 AND NOT ar.voided_by_reattribution
+        ORDER BY ar.entry_date, lt.kind`,
+      [entity.id],
+    )
+    expect(overlaps.rows, 'the corpus seed must not create paid leave on attended dates').toEqual([])
+
+    const annualLedgers = Array.isArray(unit.inputs.leave_ledgers)
+      ? unit.inputs.leave_ledgers as Array<Record<string, unknown>>
+      : []
+    const annualPersonKey = String(annualLedgers.find(
+      (ledger) => ledger['source_sheet'] === 'Annual' && ledger['source_row'] === 39,
+    )?.['person_key'] ?? '')
+    expect(annualPersonKey, 'Annual row 39 has a mapped employee').not.toBe('')
+    const annualCells = diff.differences.filter(
+      (difference) => difference.person_key === annualPersonKey && ['BG', 'BH'].includes(difference.column_code),
+    )
+    expect(annualCells
+      .map(({ column_code, file, system, delta, bucket }) => [column_code, file, system, delta, bucket])
+      .toSorted(([left], [right]) => String(left).localeCompare(String(right))),
+    'documented Annual row 39 cells BG39 and BH39 are accepted with their file/system values')
+      .toEqual([
+        ['BG', '6', '0', '-6', 'c'],
+        ['BH', '27.670000000000005', '0', '-27.670000000000005', 'c'],
+      ])
 
     expect(bucketCounts(diff).d, `report: ${reportPath}`).toBe(0)
   }, 1_200_000)

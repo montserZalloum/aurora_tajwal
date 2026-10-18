@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
+import { ownerPool } from '../../setup.js'
 import {
   bucketCounts,
   configureProfile,
@@ -41,12 +42,44 @@ describe('p5 gate · corpus 07/jpmc-shadeeh', () => {
 
     entity = await seedCorpusEntity(unit)
     const inputs = await loadInputs(withLegalCoverHours(unit), entity)
+    expect(inputs.seedNotes.some((note) => note.includes('placed 64h of 72h')),
+      'SALARY row 32 places its 64 attendance-free roster hours and notes the unplaced 8 h').toBe(true)
     await configureProfile(unit, entity)
 
     const run = await runUnit(unit, inputs)
     const exceptions = await loadExceptions(unit, entity, run, inputs)
     const diff = diffUnit(unit, run)
     const reportPath = reportUnit(unit, diff, { run, exceptions, inputs })
+
+    const overlaps = await ownerPool().query<{ entry_date: string; leave_type: string }>(
+      `SELECT ar.entry_date::text, lt.kind AS leave_type
+         FROM leave_request lr
+         JOIN leave_type lt ON lt.id = lr.leave_type_id
+         JOIN attendance_record ar ON ar.legal_entity_id = lr.legal_entity_id
+                                  AND ar.person_id = lr.person_id
+                                  AND ar.entry_date BETWEEN lr.from_date AND lr.to_date
+        WHERE lr.legal_entity_id = $1 AND lr.status = 'approved'
+          AND ar.payable_seconds > 0 AND NOT ar.voided_by_reattribution
+        ORDER BY ar.entry_date, lt.kind`,
+      [entity.id],
+    )
+    expect(overlaps.rows, 'the corpus seed must not create paid leave on attended dates').toEqual([])
+
+    const annualPersonKey = unit.inputs.employees.find((employee) => employee.source_row === 32)?.person_key
+    expect(annualPersonKey, 'SALARY row 32 annual ledger has a mapped employee').toBeDefined()
+    const annualCell = diff.differences.find(
+      (difference) => difference.person_key === annualPersonKey && difference.column_code === 'BI',
+    )
+    const annualProfileAcceptance = unit.profile.accepted_differences.find((entry) => {
+      if (typeof entry !== 'object' || entry === null) return false
+      const candidate = entry as Record<string, unknown>
+      return candidate['person_key'] === annualPersonKey && candidate['column'] === 'BI'
+    }) as Record<string, unknown> | undefined
+    expect(annualProfileAcceptance?.['reason']).toContain('QA-CQ-LEAVE-OVERLAP')
+    expect(exceptions.find((entry) => entry.exception.cell === 'BI32')?.outcome,
+      'the G-93 profile acceptance keeps the special leave-pay cell from being overridden').toBe('accepted')
+    expect(annualCell, 'file BI32 29 JOD, system 112 JOD, delta +83 JOD')
+      .toMatchObject({ file: '29', system: '112.00000000000000000000', delta: '83', bucket: 'a' })
 
     expect(bucketCounts(diff).d, `report: ${reportPath}`).toBe(0)
   }, 1_200_000)

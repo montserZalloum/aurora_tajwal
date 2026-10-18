@@ -594,13 +594,14 @@ type LeavePlacement = { from: string; to: string; days: number; placedHours: num
 
 /**
  * PD-408 ruling 2: where one ledger's hours land. When the ledger carries its own
- * `hours_by_day` those days are used (walked in calendar order; a gap ends the placement).
- * Otherwise the request starts at the first pattern WORK day the employee's grid leaves
- * empty and consumes the pattern's hours in calendar order. Sick ledgers have only a monthly
- * total in these workbooks, not dated cells: their inferred requests are split at every
- * attended date so an aggregate sick total cannot manufacture a same-day conflict. Other
- * leave kinds retain the historical contiguous placement. A pattern with too few eligible
- * days places what it can.
+ * `hours_by_day`, those days are used in calendar order, split into runs around gaps and
+ * positively attended dates.
+ * Otherwise the request starts at the first pattern WORK day without positive attendance and
+ * consumes the pattern's hours in calendar order. Date-less totals are split at attended dates
+ * for every leave kind, because a monthly total provides no allocation that would justify
+ * inventing same-day leave and attendance. Dated requests also split around attended dates,
+ * skipping only those dates. A pattern with too few eligible days places what it can and notes
+ * the remainder.
  */
 function leavePlacement(
   ledger: Record<string, unknown>,
@@ -608,7 +609,6 @@ function leavePlacement(
   pattern: CorpusRosterPattern | undefined,
   period: string,
   coverHours: number,
-  avoidAttendedDates = false,
 ): LeavePlacement[] {
   const hours = Number(ledger['hours'] ?? 0)
   const ledgerGrid = ledger['hours_by_day'] as Record<string, number> | undefined
@@ -616,17 +616,30 @@ function leavePlacement(
     const ledgerDays = Object.keys(ledgerGrid)
       .map(Number)
       .toSorted((a, b) => a - b)
-    const first = ledgerDays[0]!
-    let last = first
-    let placed = 0
-    let days = 0
-    for (const day of ledgerDays) {
-      if (day !== last && day !== last + 1) break
-      placed += (ledgerGrid[String(day)] ?? 0) / 3600
-      last = day
-      days += 1
+    const grid = employee?.hours_by_day ?? {}
+    const placements: LeavePlacement[] = []
+    let current: LeavePlacement | null = null
+    let currentLastDay = 0
+    const flush = () => {
+      if (current !== null) placements.push(current)
+      current = null
+      currentLastDay = 0
     }
-    return [{ from: `${period}-${pad2(first)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }]
+    for (const day of ledgerDays) {
+      const attended = Number(grid[String(day)] ?? 0) > 0
+      if (attended || (current !== null && day !== currentLastDay + 1)) flush()
+      if (attended) continue
+      const dayHours = Number(ledgerGrid[String(day)] ?? 0) / 3600
+      if (current === null) {
+        current = { from: `${period}-${pad2(day)}`, to: `${period}-${pad2(day)}`, days: 0, placedHours: 0 }
+      }
+      current.to = `${period}-${pad2(day)}`
+      current.days += 1
+      current.placedHours += dayHours
+      currentLastDay = day
+    }
+    flush()
+    return placements
   }
   const patternHours = pattern?.hours_by_day ?? {}
   const workDays = Object.keys(patternHours)
@@ -635,8 +648,7 @@ function leavePlacement(
   const grid = employee?.hours_by_day ?? {}
   const firstEmpty = workDays.find((day) => {
     const hasAttendedHours = Number(grid[String(day)] ?? 0) > 0
-    const gridCellIsOccupied = avoidAttendedDates ? hasAttendedHours : day in grid
-    return !gridCellIsOccupied && (patternHours[String(day)] ?? 0) > 0
+    return !hasAttendedHours && (patternHours[String(day)] ?? 0) > 0
   })
   if (firstEmpty === undefined || coverHours <= 0) return []
   // The engine's leave calculator counts the ROSTER seconds of every pattern work day in
@@ -644,23 +656,6 @@ function leavePlacement(
   // hours (a 6 h transition day stays 6 h), so the ledger is consumed at the PATTERN's
   // hours per eligible day — `coverHours` only where the pattern names no length.
   let remaining = hours
-  if (!avoidAttendedDates) {
-    let last = firstEmpty
-    let placed = 0
-    let days = 0
-    for (const day of workDays) {
-      if (day < firstEmpty) continue
-      const dayHours = (patternHours[String(day)] ?? 0) / 3600
-      if (dayHours <= 0) continue
-      remaining -= dayHours
-      placed += dayHours
-      last = day
-      days += 1
-      if (remaining <= 1e-9) break
-    }
-    return [{ from: `${period}-${pad2(firstEmpty)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }]
-  }
-
   const attendedDates = Object.keys(grid)
     .map(Number)
     .filter((day) => Number(grid[String(day)] ?? 0) > 0)
@@ -1070,24 +1065,29 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
       const employee = unit.inputs.employees.find((candidate) => candidate.person_key === personKey)
       const pattern = employee?.pattern_code ? patternsByCode.get(employee.pattern_code) : undefined
       const coverHours = legalCoverHoursFor(employee?.hours_by_day ?? {}, employee?.hours_per_day)
-      const placements = leavePlacement(
-        ledger,
-        employee,
-        pattern,
-        period,
-        coverHours,
-        leaveType.toLowerCase() === 'sick',
-      )
+      const placements = leavePlacement(ledger, employee, pattern, period, coverHours)
+      const ledgerGrid = ledger['hours_by_day'] as Record<string, number> | undefined
+      const skippedAttendedDays = Object.keys(ledgerGrid ?? {})
+        .map(Number)
+        .filter((day) => Number(employee?.hours_by_day?.[String(day)] ?? 0) > 0)
+        .toSorted((a, b) => a - b)
+      if (skippedAttendedDays.length > 0) {
+        seedNotes.push(
+          `leave ledger for ${personKey} (${leaveType} ${hours}h): skipped positively attended date(s) ${skippedAttendedDays.map((day) => `${period}-${pad2(day)}`).join(', ')} under G-93`,
+        )
+      }
       if (placements.length === 0) {
         seedNotes.push(
-          `leave ledger for ${personKey} (${leaveType} ${hours}h): no pattern work day with an empty grid cell — not placed`,
+          skippedAttendedDays.length > 0
+            ? `leave ledger for ${personKey} (${leaveType} ${hours}h): all dated hours fell on positively attended date(s) — no request seeded`
+            : `leave ledger for ${personKey} (${leaveType} ${hours}h): no pattern work day without positive attendance — not placed`,
         )
         continue
       }
       const placedHours = placements.reduce((total, placement) => total + placement.placedHours, 0)
       if (placedHours < hours) {
         seedNotes.push(
-          `leave ledger for ${personKey} (${leaveType}): placed ${placedHours}h of ${hours}h (fewer eligible days than the hours need)`,
+          `leave ledger for ${personKey} (${leaveType}): placed ${placedHours}h of ${hours}h on attendance-free roster days (fewer eligible days than the hours need)`,
         )
       }
       try {
@@ -2183,6 +2183,25 @@ export async function loadExceptions(
     // PD-414 ruling 1 had it.
     const sharedType = !lineTypeIsUnique(unit, lineType)
     const line = month ? await findLine(run.runId, month.person.id, lineType) : null
+    const acceptedDifference = acceptedDifferenceFor(unit, exception.person_key, exception.column)
+    const acceptedReason =
+      isRecord(acceptedDifference) && typeof acceptedDifference.reason === 'string'
+        ? acceptedDifference.reason
+        : ''
+    if (
+      declared &&
+      line !== null &&
+      lineType === 'leave_pay' &&
+      acceptedReason.includes('QA-CQ-LEAVE-OVERLAP')
+    ) {
+      loaded.push({
+        exception,
+        outcome: 'accepted',
+        overrideId: null,
+        message: 'G-93 overlap difference is documented in the profile; the payroll-priced leave line remains unchanged',
+      })
+      continue
+    }
     if (
       line?.lineType === 'advance_repayment' &&
       line.hourClass === null &&
