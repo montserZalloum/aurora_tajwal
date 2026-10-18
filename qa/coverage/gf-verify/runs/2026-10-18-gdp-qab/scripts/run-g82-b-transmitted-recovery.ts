@@ -14,7 +14,7 @@ import { readonlyQuery } from '../../../../../../tools/e2e/sql.js'
 type Person = { alias: string; jobNumber: string; personId: string; nameAr: string; employeeNumber?: string }
 const config = loadConfig()
 assertGuardedDatabase(config)
-if (!['tajwal_qa_gdpb_transmitted', 'tajwal_qa_gdpb_transmitted_trace'].includes(config.expectedDb ?? '')) throw new HarnessError('CONFIGURATION', 'G-82 transmitted recovery needs the transmitted clone.')
+if (!['tajwal_qa_gdpb_transmitted', 'tajwal_qa_gdpb_transmitted_trace', 'tajwal_qa_gdpb_d1_transmitted', 'tajwal_qa_gdpb_d1_transmitted10', 'tajwal_qa_gdpb_d1_transmittedfull'].includes(config.expectedDb ?? '')) throw new HarnessError('CONFIGURATION', 'G-82 transmitted recovery needs the transmitted clone.')
 const runDir = config.runDir
 const month = '2026-05'
 const scope = (JSON.parse(readFileSync(path.join(config.worktree, 'qa/coverage/2026-05/golden/runs/2026-10-14-run-01/data/stage2-gold05-p2-seq2-run.json'), 'utf8')) as { departmentId: string }).departmentId
@@ -59,7 +59,7 @@ async function mask(page: import('playwright-core').Page) {
 async function shot(page: import('playwright-core').Page, name: string) {
   await mask(page); const target=path.join(runDir,'screenshots',name); mkdirSync(path.dirname(target),{recursive:true,mode:0o700}); await page.screenshot({path:target,fullPage:true,animations:'disabled'})
 }
-function summarize(error: unknown) { return error instanceof ProductError ? { class:'product',status:error.status??null,code:error.code,message:error.message.replace(/\s+/g,' ').slice(0,200) } : error instanceof HarnessError ? { class:'harness',kind:error.kind,message:error.message.replace(/\s+/g,' ').slice(0,200) } : { class:'uncertain',kind:error instanceof Error ? error.name:'unknown' } }
+function summarize(error: unknown) { return error instanceof ProductError ? { class:'product',status:error.status??null,code:error.code,message:error.message.replace(/\s+/g,' ').slice(0,200) } : error instanceof HarnessError ? { class:'harness',kind:error.kind,message:error.message.replace(/\s+/g,' ').slice(0,200) } : { class:'uncertain',kind:error instanceof Error ? error.name:'unknown',message:error instanceof Error ? error.message.replace(/\s+/g,' ').slice(0,200) : String(error).slice(0,200) } }
 const browser = await launchBrowser(config)
 const payrollContext = await createContext(browser,{config,userId:payrollLogin})
 const hrContext = await createContext(browser,{config,userId:hrLogin})
@@ -126,7 +126,7 @@ try {
   const sql = sqlRead()
   if (sql.result.status!=='acknowledged'||!sql.result.notePresent||!sql.result.reasonPresent||!sql.result.acknowledgedByPresent||sql.result.oldFileHash!==data.initial.oldTransfer.sha256||sql.result.oldFileStatus!=='transmitted') throw new ProductError('UI_FEEDBACK_MISMATCH','Acknowledgement audit or original transmitted file changed unexpectedly.',{payload:sql.result})
   const audit=auditRead()
-  result = { openDifferenceDisplayed:beforeAck.result.status==='open'||Boolean(data.evidence?.screenshots?.includes('screenshots/g82-b-transmitted-open-difference.png')),closeProposalRefusedStatus:closeRefusalStatus,unauthorizedAcknowledgementStatus:unauthorized.status(),acknowledgement:{status:'acknowledged',reasonLabel,notePresent:true},p12:{blockedBNotRepaid:Boolean(p12Difference.visible),otherEligiblePeopleSettled:otherSettlements.length,eligibleAliases:eligible.aliases,eligibilityEvidence:eligible.evidence,readiness:p12Ready.readinessText},p10:{generatedStatus:file.status,instructionCount:body.instruction_count??null,total:body.total??null,filledChannelRows:filled,transmitStatus:transmitted.status()},closeStatus:closed.status,oldFileUnchanged:true,sql:sql.result,audit:audit.result,auditEvidence:audit.evidence,sqlEvidence:sql.evidence }
+  result = { openDifferenceDisplayed:beforeAck.result.status==='open'||Boolean(data.evidence?.screenshots?.includes('screenshots/g82-b-transmitted-open-difference.png')),closeProposalRefusedStatus:closeRefusalStatus,unauthorizedAcknowledgementStatus:unauthorized.status(),acknowledgement:{status:'acknowledged',reasonLabel,notePresent:true},p12:{blockedBNotRepaid:Boolean(p12Difference.visible),otherEligiblePeopleSettled:otherSettlements.length,eligibleAliases:eligible.aliases,eligibilityEvidence:eligible.evidence,readiness:p12Ready.readinessText},p10:{generatedStatus:file.status,instructionCount:body.instruction_count??null,total:body.total??null,filledChannelRows:filled,transmitStatus:transmitted.status},closeStatus:closed.status,oldFileUnchanged:true,sql:sql.result,audit:audit.result,auditEvidence:audit.evidence,sqlEvidence:sql.evidence }
 } catch(error) { failure=error }
 finally {
   for (const [context,target] of [[payrollContext,payrollTrace],[hrContext,hrTrace]] as const) {

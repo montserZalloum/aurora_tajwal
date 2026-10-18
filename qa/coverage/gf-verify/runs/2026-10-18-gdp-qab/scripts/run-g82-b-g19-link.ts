@@ -12,7 +12,7 @@ import { readonlyQuery } from '../../../../../../tools/e2e/sql.js'
 type Person = { alias: string; jobNumber: string; nameAr: string; personId: string; employeeNumber?: string }
 const config = loadConfig()
 assertGuardedDatabase(config)
-if (config.expectedDb !== 'tajwal_qa_gdpb_transmitted') throw new HarnessError('CONFIGURATION', 'G-19 link requires the isolated transmitted-difference clone.')
+if (!['tajwal_qa_gdpb_transmitted', 'tajwal_qa_gdpb_d1_transmitted', 'tajwal_qa_gdpb_d1_transmitted10'].includes(config.expectedDb ?? '')) throw new HarnessError('CONFIGURATION', 'G-19 link requires the isolated transmitted-difference clone.')
 
 const runDir = config.runDir
 const sourcePeriod = '2026-05'

@@ -18,7 +18,7 @@ type Person = { alias: string; jobNumber: string; personId: string; nameAr: stri
 type Run = { id: string; sequence: number; status: string }
 const config = loadConfig()
 assertGuardedDatabase(config)
-if (!['tajwal_qa_gdpb_transmitted', 'tajwal_qa_gdpb_transmitted_trace'].includes(config.expectedDb ?? '')) throw new HarnessError('CONFIGURATION', 'G-82 transmitted case requires its isolated transmitted clone.')
+if (!['tajwal_qa_gdpb_transmitted', 'tajwal_qa_gdpb_transmitted_trace', 'tajwal_qa_gdpb_d1_transmitted', 'tajwal_qa_gdpb_d1_transmitted10', 'tajwal_qa_gdpb_d1_transmittedfull'].includes(config.expectedDb ?? '')) throw new HarnessError('CONFIGURATION', 'G-82 transmitted case requires its isolated transmitted clone.')
 const runDir = config.runDir
 const month = '2026-05'
 const scope = (JSON.parse(readFileSync(path.join(config.worktree, 'qa/coverage/2026-05/golden/runs/2026-10-14-run-01/data/stage2-gold05-p2-seq2-run.json'), 'utf8')) as { departmentId: string }).departmentId
@@ -46,6 +46,7 @@ let openReadiness: Record<string, unknown> | null = null
 let acknowledgement: Record<string, unknown> | null = null
 let unauthorizedAckStatus: number | null = null
 let p12Readiness: Record<string, unknown> | null = null
+let p12DifferenceRefusal: Record<string, unknown> | null = null
 let initialP10File: Record<string, unknown> | null = null
 let recoveredP10File: Record<string, unknown> | null = null
 let closeStatus = ''
@@ -119,11 +120,11 @@ SELECT json_build_object('allowanceWrites',(SELECT COALESCE(json_agg(json_build_
   sqlEvidence = path.relative(runDir, evidence.path).split(path.sep).join('/')
   return JSON.parse(evidence.result)
 }
-async function getP10Scope(page: import('playwright-core').Page): Promise<{ scope: string; channel: p10.Channel }> {
-  const rows = await p10.readInstructions(page, { scope: month, channel: 'cash' }, { config })
-  const row = rows.rows.find(r => JSON.stringify(r).includes(person!.jobNumber))
-  if (!row || !await page.getByTestId('p10-export').isEnabled()) throw new HarnessError('DATABASE_GUARD', 'Alias B does not have a ready cash instruction in P-10.')
-  return { scope: month, channel: 'cash' }
+function eligibleUntransmittedAliases() {
+  const values = people.map(row => `(${q(row.alias)},${q(createHash('md5').update(row.jobNumber).digest('hex'))})`).join(',')
+  const evidence = readonlyQuery(`WITH target(alias,person_hash) AS (VALUES ${values}), latest AS (SELECT r.id FROM payroll_run r JOIN accounting_period ap ON ap.id=r.accounting_period_id WHERE ap.department_id=${q(scope)} AND ap.year_month=${q(month)} AND r.version_kind='payment' ORDER BY r.sequence DESC LIMIT 1) SELECT target.alias FROM target JOIN person p ON md5(p.master_job_number)=target.person_hash JOIN payslip ps ON ps.person_id=p.id WHERE ps.payroll_run_id=(SELECT id FROM latest) AND ps.status='computed' AND ps.net>0 AND target.alias<>'D05' ORDER BY target.alias`, { name: 'g82-b-transmitted-recovery-eligible-aliases', config })
+  const aliases = evidence.result.split(/\r?\n/).map(row => row.trim()).filter(row => /^D\d{2}$/.test(row))
+  return { aliases, evidence: path.relative(runDir, evidence.path).split(path.sep).join('/') }
 }
 const browser = await launchBrowser(config)
 const payrollContext = await createContext(browser, { config, userId: payrollLogin })
@@ -170,12 +171,12 @@ try {
 
     if (personal) {
       const oldAmount = cents4(personal.amount)
-      const newAmount = oldAmount + 100000n
+      const newAmount = oldAmount + 105263n
       allowanceAmount = fmt4(newAmount); allowanceDelta = '10.0000'; operation = 'amend'
       await e3.amendAllowance(hr, { person: person!.jobNumber, contract, allowance: personal.id, amount: allowanceAmount, effectiveFrom: '2026-05-01', reason: 'G-82 QA: amend B personal allowance after May transfer; signed difference oracle +10.0000.', asOf: '2026-05-01' }, { config })
     } else {
-      allowanceAmount = '10.0000'; allowanceDelta = '10.0000'; operation = 'create'
-      await e3.addAllowance(hr, { person: person!.jobNumber, contract, scope: 'personal', amount: allowanceAmount, validFrom: '2026-05-01', validTo: '2026-06-01', reason: 'G-82 QA: recurring B personal allowance added after May transfer; signed difference oracle +10.0000.', note: 'G-82 lane B transmitted-difference recovery; BR-11 personal allowance is not prorated.' }, { config })
+      allowanceAmount = '10.5263'; allowanceDelta = '10.0000'; operation = 'create'
+      await e3.addAllowance(hr, { person: person!.jobNumber, contract, scope: 'personal', amount: allowanceAmount, validFrom: '2026-05-01', validTo: '2026-06-01', reason: 'G-82 QA: recurring B personal allowance added after May transfer; 5% configured tax leaves +10.0000 net.', note: 'G-82 lane B transmitted-difference recovery; BR-11 personal allowance is not prorated; seeded May tax bracket is 5%.' }, { config })
     }
     expectedDelta = allowanceDelta
     await screenshot(hr, 'g82-b-transmitted-e3-change.png')
@@ -212,21 +213,37 @@ try {
       if (!selectedReason) throw new HarnessError('SELECTOR_NOT_FOUND', 'P-11 did not offer an acknowledgement reason.')
       await dialog.getByRole('button', { name: /إلغاء|رجوع/ }).click().catch(() => payroll.keyboard.press('Escape'))
       const reason = selectedReason.label
-      const ack = await p11.acknowledgeTransmittedDifference(payroll, { month, scope, person: person!.jobNumber, differencePeriod: month, signedDelta: expectedDelta, reason, note: acknowledgementNote }, { config })
+      const ack = await p11.acknowledgeTransmittedDifference(payroll, { month, scope, person: person!.jobNumber, differencePeriod: month, signedDelta: expectedDelta, reason, note: acknowledgementNote, differenceId: String((difference as Record<string, unknown>).id ?? '') }, { config })
       acknowledgement = { status: ack.status, acknowledged: ack.acknowledged, reason: clean(reason), notePresent: acknowledgementNote.length >= 3 }
     } else {
       throw new HarnessError('SELECTOR_NOT_FOUND', 'P-11 did not expose the open transmitted-difference acknowledgement control.')
     }
     p12Readiness = await p12.readRunReadiness(payroll, { person: person!.jobNumber, month }, { config })
     if (p12Readiness.outdatedFrozen) throw new HarnessError('AUTOMATION', 'P-12 still reports the successor run outdated after recovery.')
-    try { await p12.settlePerson(payroll, { person: person!.jobNumber, month }, { config }) } catch (error) {
-      if (!(error instanceof ProductError)) throw error
-      throw new ProductError('UI_FEEDBACK_MISMATCH', 'P-12 remained blocked after the transmitted difference was acknowledged.', { status: error.status, payload: error.payload })
+    p12DifferenceRefusal = await p12.readTransmittedDifferenceRefusal(payroll, { person: person!.jobNumber, month }, { config })
+    if (!p12DifferenceRefusal.visible || !p12DifferenceRefusal.remedyVisible) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'P-12 did not keep the already-transmitted person blocked with the difference remedy after acknowledgement.')
     }
-    const readyChannel = await getP10Scope(payroll)
+    const eligible = eligibleUntransmittedAliases()
+    const settlePeople = people.filter(row => eligible.aliases.includes(row.alias))
+    if (!settlePeople.length) throw new HarnessError('DATABASE', 'No other eligible people remained for successor settlement.')
+    const otherSettlements = await p12.settle(payroll, { month, aliases: settlePeople.map(row => row.jobNumber) }, { config })
+    if (otherSettlements.length !== settlePeople.length) throw new HarnessError('AUTOMATION', 'P-12 did not settle every other eligible person.')
+    const readyChannel = { scope: month, channel: 'cash' as const }
+    const rows = await p10.readInstructions(payroll, readyChannel, { config })
+    let filledChannelRows = 0
+    for (const row of settlePeople) {
+      if (!rows.rows.some(item => JSON.stringify(item).includes(row.jobNumber))) continue
+      try {
+        await p10.fillChannelData(payroll, { ...readyChannel, instruction: row.jobNumber, fields: { voucher_no: `SYNTHETIC-G82B-RECOVERY-${row.alias}`, cashier_id: syntheticCashier, signature_key: `SYNTHETIC-G82B-ONLY-RECOVERY-${row.alias}` } }, { config })
+        filledChannelRows += 1
+      } catch (error) {
+        if (!(error instanceof HarnessError) || error.kind !== 'SELECTOR_NOT_FOUND') throw error
+      }
+    }
     const recovered = await p10.generateFile(payroll, readyChannel, { config })
     const recoveredBody = recovered.json as Record<string, unknown>
-    recoveredP10File = { status: recovered.status, count: recoveredBody.instruction_count ?? null, total: recoveredBody.total ?? null }
+    recoveredP10File = { status: recovered.status, count: recoveredBody.instruction_count ?? null, total: recoveredBody.total ?? null, filledChannelRows, p12OtherSettlements: otherSettlements.length, eligibleAliases: eligible.aliases, eligibilityEvidence: eligible.evidence }
     const recoveredTransmit = await p10.transmit(payroll, readyChannel, { config })
     if (recoveredTransmit.status < 200 || recoveredTransmit.status >= 300) throw new HarnessError('AUTOMATION', 'P-10 did not transmit the successor settlement after acknowledgement.')
     const ready = await p11.readReadiness(payroll, { month, scope }, { config })
@@ -243,7 +260,7 @@ try {
     if (final.status !== 'acknowledged' || final.oldFileHash !== (oldTransfer as Record<string, unknown>).oldFileHash || !final.notePresent || !final.reasonPresent) throw new ProductError('UI_FEEDBACK_MISMATCH', 'The acknowledgement or transmitted original file did not remain intact.', { payload: { final, oldTransfer } })
     difference = clean(final)
     const audit = readAudit()
-    return { operation, oldNet, newNet, allowanceAmount, expectedDelta, actualDelta, signedDelta: final.signedDelta, unauthorizedAckStatus, acknowledgement, closeStatus, oldTransferUnchanged: true, audit: clean(audit) }
+    return { operation, oldNet, newNet, allowanceAmount, expectedDelta, actualDelta, signedDelta: final.signedDelta, unauthorizedAckStatus, acknowledgement, p12DifferenceRefusal, p12OtherSettlements: otherSettlements.length, closeStatus, oldTransferUnchanged: true, audit: clean(audit) }
   }, config, { evidence: 'full', evidenceKey: 'g82-b-transmitted-post-freeze-money-path' })
 } catch (error) {
   stepError = error
@@ -257,7 +274,7 @@ const data = clean({
   initial: { oldSequence: oldRun?.sequence ?? null, oldRunStatus: oldRun?.status ?? null, p10File: initialP10File, oldTransfer },
   allowance: { operation, amountAfter: allowanceAmount, independentSignedDelta: expectedDelta, oracle: 'BR-11 personal allowance, no proration', proration: 'none' },
   successor: { sequence: newRun?.sequence ?? null, status: newRun?.status ?? null, baselineNet: oldNet, successorNet: newNet, netDelta: actualDelta, frozen: Boolean(newRun) },
-  difference: { row: difference, openReadiness, unauthorizedAcknowledgementStatus: unauthorizedAckStatus, acknowledgement, p12Readiness, recoveredP10File, closeStatus, outstandingForG19: (difference as Record<string, unknown> | null)?.status === 'acknowledged' },
+  difference: { row: difference, openReadiness, unauthorizedAcknowledgementStatus: unauthorizedAckStatus, acknowledgement, p12Readiness, p12DifferenceRefusal, recoveredP10File, closeStatus, outstandingForG19: (difference as Record<string, unknown> | null)?.status === 'acknowledged' },
   audit, sqlEvidence,
   evidence: { trace: 'traces/g82-b-transmitted-post-freeze-money-path.zip', screenshots: ['screenshots/g82-b-transmitted-frozen.png','screenshots/g82-b-transmitted-old-transfer.png','screenshots/g82-b-transmitted-e3-change.png','screenshots/g82-b-transmitted-successor-frozen.png','screenshots/g82-b-transmitted-open-difference.png','screenshots/g82-b-transmitted-recovery.png','screenshots/g82-b-transmitted-closed.png'] },
   result: stepError === undefined ? 'PASS' : apiError(stepError),

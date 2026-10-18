@@ -19,7 +19,7 @@ type PayrollRun = { id: string; sequence: number; status: string }
 
 const config = loadConfig()
 assertGuardedDatabase(config)
-if (config.expectedDb !== 'tajwal_qa_gdpb_notyet') {
+if (!['tajwal_qa_gdpb_notyet', 'tajwal_qa_gdpb_d1_notyet'].includes(config.expectedDb ?? '')) {
   throw new HarnessError('CONFIGURATION', 'The G-82 primary recovery case requires its isolated not-yet-settled clone.')
 }
 

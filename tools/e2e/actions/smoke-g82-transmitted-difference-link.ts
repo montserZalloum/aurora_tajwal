@@ -101,7 +101,7 @@ SELECT json_build_object(
 export async function runG82TransmittedDifferenceLinkSmoke() {
   const config = loadConfig()
   assertGuardedDatabase(config)
-  if (!['tajwal_qa_gdpb_transmitted', 'tajwal_qa_gdpb_transmitted_trace'].includes(config.expectedDb ?? '')) {
+  if (!['tajwal_qa_gdpb_transmitted', 'tajwal_qa_gdpb_transmitted_trace', 'tajwal_qa_gdpb_d1_transmitted', 'tajwal_qa_gdpb_d1_transmitted10', 'tajwal_qa_gdpb_d1_transmittedfull'].includes(config.expectedDb ?? '')) {
     throw new HarnessError('CONFIGURATION', 'G-82 P-7 link smoke requires the isolated transmitted-difference clone.')
   }
   const root = config.worktree
@@ -113,7 +113,6 @@ export async function runG82TransmittedDifferenceLinkSmoke() {
   const scope = (JSON.parse(readFileSync(scopePath, 'utf8')) as { departmentId?: string }).departmentId
   if (!scope) throw new HarnessError('CONFIGURATION', 'The Golden May P-2 department scope is missing.')
   const redactions = [person.nameAr, person.jobNumber, person.personId, person.employeeNumber]
-  let readback: LinkReadback | null = null
   let sqlEvidence = ''
 
   const browser = await launchBrowser(config)
@@ -139,12 +138,12 @@ export async function runG82TransmittedDifferenceLinkSmoke() {
         : 'No completed link result.',
     }, async () => {
       const laterRun = await p2.runPayroll(maker, { month: targetPeriod, scope, stage: 'payment' }, { config })
-      if (!laterRun.id) throw new HarnessError('DATABASE_GUARD', 'P-2 did not return the later-period run identity.')
+      if (!laterRun.id) throw new HarnessError('DATABASE', 'P-2 did not return the later-period run identity.')
       const beforeRows = await p7.readCarriedDifferences(maker, { config })
       const matches = beforeRows.rows.filter((row) => row.text.includes(periodRef)
         && row.text.includes('مُقرّ، بانتظار الربط بفروقات'))
       if (matches.length !== 1 || !matches[0]?.id) {
-        throw new HarnessError('DATABASE_GUARD', `P-7 expected one acknowledged row for ${periodRef}; found ${matches.length}.`)
+        throw new HarnessError('DATABASE', `P-7 expected one acknowledged row for ${periodRef}; found ${matches.length}.`)
       }
       differenceId = matches[0].id
       const signedToken = matches[0].text.match(/[+\-−]?\d+\.\d{4}/)?.[0]?.replace('−', '-')
@@ -180,9 +179,8 @@ export async function runG82TransmittedDifferenceLinkSmoke() {
       await maskIdentity(checker, redactions)
       await checker.screenshot({ path: checkerShot, animations: 'disabled', fullPage: true })
       const readbackResult = readAndAssertLinkedState(config, person)
-      readback = readbackResult.readback
       sqlEvidence = readbackResult.evidence
-      return { delta: signedDelta, targetPeriod, categoryLabel, approval: 'approved by a different user' }
+      return { delta: signedDelta, targetPeriod, categoryLabel, approval: 'approved by a different user', readback: readbackResult.readback }
     }, config, { evidence: 'full', evidenceKey: 'g82-b-p7-g19-link' })
 
     if (checkerTraceStarted) {
@@ -192,16 +190,14 @@ export async function runG82TransmittedDifferenceLinkSmoke() {
       checkerTraceStarted = false
     }
 
-    if (!readback) throw new HarnessError('AUTOMATION', 'The G-19 SQL read-back was not captured.')
-
     const data = {
       case: 'already-transmitted G-19 carry link',
       alias: 'B',
       sourcePeriod: periodRef,
       signedDelta,
-      component: { category: categoryLabel, targetPeriod, amount: signedDelta, status: readback.component.status },
-      approval: { maker: makerLogin, checker: checkerLogin, actorCount: readback.componentAudit.actorCount },
-      sqlReadback: readback,
+      component: { category: categoryLabel, targetPeriod, amount: signedDelta, status: result.readback.component.status },
+      approval: { maker: makerLogin, checker: checkerLogin, actorCount: result.readback.componentAudit.actorCount },
+      sqlReadback: result.readback,
       sqlEvidence,
       journeyEvidence: { screenshot: 'screenshots/g82-b-p7-g19-link-after.png', trace: 'traces/g82-b-p7-g19-link.zip', checkerTrace: 'traces/g82-b-p7-g19-checker-approval.zip' },
       result: { delta: result.delta, linked: true },
@@ -210,7 +206,7 @@ export async function runG82TransmittedDifferenceLinkSmoke() {
     mkdirSync(path.dirname(dataPath), { recursive: true, mode: 0o700 })
     writeFileSync(dataPath, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 })
     sanitizeTraceArchive(path.join(config.runDir, 'traces', 'g82-b-p7-g19-link.zip'), { identifiers: redactions })
-    process.stdout.write(`PASS g82-transmitted-difference-link ${JSON.stringify({ alias: 'B', signedDelta, targetPeriod, category: categoryLabel, status: readback.component.status })}\n`)
+    process.stdout.write(`PASS g82-transmitted-difference-link ${JSON.stringify({ alias: 'B', signedDelta, targetPeriod, category: categoryLabel, status: result.readback.component.status })}\n`)
   } finally {
     await closeContext(checkerContext)
     await closeContext(makerContext)
