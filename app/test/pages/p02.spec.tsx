@@ -7,6 +7,7 @@ import type {
   PayCycleHalf,
   PayCycleRow,
   PayrollRunHalt,
+  PayrollRunInputChangeEvent,
   PayrollRunPayslipsResponse,
   PayrollRunResponse,
   PayrollRunRow,
@@ -214,6 +215,7 @@ let calls: Array<{ method: string; url: string; init: RequestInit }> = []
 let runPolls = 0
 let paymentRunFrozen = false
 let paymentRunAllowanceStale = false
+let paymentRunInputOutdated = false
 
 function serve(method: string, path: RegExp, reply: Route['reply']) {
   routes.unshift({ method, path, reply })
@@ -227,6 +229,7 @@ beforeEach(() => {
   runPolls = 0
   paymentRunFrozen = false
   paymentRunAllowanceStale = false
+  paymentRunInputOutdated = false
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -310,6 +313,23 @@ function serveP2PaymentFreeze() {
     status: paymentRunFrozen ? 'frozen' : 'completed',
     frozen: paymentRunFrozen,
     allowance_stale_at: paymentRunAllowanceStale ? LEDGER : null,
+    input_change_at: paymentRunInputOutdated ? LEDGER : null,
+    input_change_kind: paymentRunInputOutdated ? 'allowance' : null,
+    input_change_events: paymentRunInputOutdated ? [
+      {
+        id: '01INPUTEVENT00000000000001',
+        source_kind: 'allowance',
+        source_table: 'contract_allowance',
+        source_id: '01ALLOWANCE00000000000001',
+        operation: 'update',
+        employment_contract_id: '01CONTRACT0000000000000001',
+        period_ref: '2026-05',
+        changed_from: '2026-05-01',
+        changed_to: null,
+        actor_id: null,
+        recorded_at: LEDGER,
+      } satisfies PayrollRunInputChangeEvent,
+    ] : [],
     year_month: '2026-05',
   })
   const paymentResponse = (): PayrollRunResponse => {
@@ -530,6 +550,24 @@ describe('P-2 blocks stale allowance results and starts a fresh sequence', () =>
     await waitFor(() => expect(callsTo('POST', /^\/api\/payroll\/runs$/)).toHaveLength(2))
     const recompute = callsTo('POST', /^\/api\/payroll\/runs$/)[1]
     expect(JSON.parse(String(recompute?.init.body ?? '{}'))).toEqual({ accounting_period_id: PERIOD_ID, version_kind: 'payment' })
+  })
+
+  it('marks a frozen payment snapshot outdated, shows its source event, and gives the new-sequence remedy', async () => {
+    paymentRunFrozen = true
+    paymentRunInputOutdated = true
+    serveP2PaymentFreeze()
+    mount()
+    await startRun('payment')
+
+    const notice = await screen.findByTestId(TESTIDS.p2.outdatedFrozen)
+    expect(screen.getByTestId(TESTIDS.p2.outdatedFrozenRow).textContent).toContain('تغيّرت المدخلات بعد التجميد')
+    expect(notice.textContent).toContain('نسخة دفع جديدة')
+    expect(notice.textContent).toContain('لا تعدّل النسخة المجمّدة')
+    expect(screen.getByTestId(TESTIDS.p2.inputChangeEvent).textContent).toContain('contract_allowance')
+    expect(screen.getByTestId(TESTIDS.p2.inputChangeEvent).textContent).toContain('01ALLOWANCE00000000000001')
+    expect(screen.getByTestId(TESTIDS.p2.recomputeAllowance)).toBeTruthy()
+    expect(screen.queryByTestId(TESTIDS.p2.freeze)).toBeNull()
+    expect(notice.textContent).not.toMatch(/P-\d+/)
   })
 })
 

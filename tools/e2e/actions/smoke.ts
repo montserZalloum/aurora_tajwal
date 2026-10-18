@@ -80,6 +80,12 @@ if (only === 'p2-read-runs') {
   process.exit(0)
 }
 
+if (only === 'g82-payroll-readers') {
+  const { runG82PayrollReadersSmoke } = await import('./smoke-g82-payroll-readers.js')
+  await runG82PayrollReadersSmoke()
+  process.exit(0)
+}
+
 if (only === 'p2-recompute-allowance') {
   const { runP2RecomputeAllowanceSmoke } = await import('./smoke-p2-recompute-allowance.js')
   await runP2RecomputeAllowanceSmoke()

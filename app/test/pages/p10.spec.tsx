@@ -327,6 +327,63 @@ describe('P-10 channel tabs come from the served instructions (spec §6.5 P-10)'
     expect(notice.textContent).not.toMatch(/P-\d+/)
   })
 
+  it('explains that generation needs a fresh frozen payment sequence after a freeze-time input change', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/files$/, {
+      status: 409,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'تغيّرت بيانات الرواتب بعد تجميد النسخة. افتح شاشة «الصرف وتعليمات الدفع»: أعد احتساب نسخة دفع جديدة وجمّدها قبل المتابعة.',
+        message_en: 'recompute and freeze a new payment sequence',
+        details: { reason: 'payroll_run_input_changed_after_freeze', run_id: '01RUNSTALE00000000000001' },
+        trace_id: '01TRACE0000000000000182',
+      },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف/)) throw new Error('P-10 exposes no payment-file control')
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p10.outdatedFrozenRefusal))
+    expect(notice.textContent).toContain('نسخة دفع جديدة')
+    expect(notice.querySelector('a')?.getAttribute('href')).toBe('/payroll/run')
+    expect(notice.textContent).not.toMatch(/P-\d+/)
+  })
+
+  it('explains that an existing generated file cannot be transmitted after its frozen run becomes outdated', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: {
+        rows: [instruction({ payment_file_id: FILE_ID, payment_file_status: 'generated', amount: FILE_TOTAL, settlement_net_payable: FILE_TOTAL })],
+        total_row_count: 1,
+        totals: { eligible_count: 0 },
+      },
+    })
+    serve('POST', new RegExp(`^/api/payments/files/${FILE_ID}/transmit$`), {
+      status: 409,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'تغيّرت بيانات الرواتب بعد تجميد النسخة. افتح شاشة «الصرف وتعليمات الدفع»: أعد احتساب نسخة دفع جديدة وجمّدها قبل المتابعة.',
+        message_en: 'recompute and freeze a new payment sequence',
+        details: { reason: 'payroll_run_input_changed_after_freeze', run_id: '01RUNSTALE00000000000001' },
+        trace_id: '01TRACE0000000000000183',
+      },
+    })
+    mount()
+    await settle()
+
+    const walletTab = Array.from(document.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes(PAYMENT_CHANNEL_LABEL_AR.wallet),
+    )
+    expect(walletTab, 'P-10 exposes the served wallet channel tab').toBeTruthy()
+    fireEvent.click(walletTab!)
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.transmitFile)).toBeTruthy())
+    fireEvent.click(screen.getByTestId(TESTIDS.p10.transmitFile))
+    const notice = await waitFor(() => screen.getByTestId(TESTIDS.p10.outdatedFrozenTransmitRefusal))
+    expect(notice.textContent).toContain('أعد احتساب نسخة دفع جديدة')
+    expect(notice.textContent).toContain('ألغِ ملف الصرف المُنشأ بسبب موثّق')
+    expect(notice.textContent).not.toMatch(/P-\d+/)
+  })
+
   it('points the clerk back to P-12 when the month has no settlement instructions yet', async () => {
     serveBase()
     serve('GET', /^\/api\/payments(\?.*)?$/, {

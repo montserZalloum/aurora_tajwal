@@ -764,7 +764,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Callout data-testid={TESTIDS.p10.error} tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر توليد ملف الدفع">
             {generateFile.error.details.reason === 'payroll_run_stale_allowance' ? (
               <span data-testid={TESTIDS.p10.staleFile}>تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم أعد توليد ملف الدفع.</span>
+            ) : generateFile.error.details.reason === 'payroll_run_stale_leave_correction' ? (
+              <span data-testid={TESTIDS.p10.staleFile}>صُحّحت إجازة معتمدة بعد آخر احتساب. أعد احتساب الرواتب في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> ثم أعد توليد ملف الدفع.</span>
+            ) : generateFile.error.details.reason === 'payroll_run_input_changed_after_freeze' ? (
+              <span data-testid={TESTIDS.p10.outdatedFrozenRefusal}>تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة وجمّدها في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link>، ثم أنشئ ملف الصرف.</span>
             ) : generateFile.error.messageAr}
+          </Callout>
+        )}
+
+        {transmitFile.error && (
+          <Callout data-testid={TESTIDS.p10.outdatedFrozenTransmitRefusal} tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إرسال ملف الصرف">
+            {transmitFile.error.details.reason === 'payroll_run_input_changed_after_freeze' ? (
+              <span>تغيّرت بيانات الرواتب بعد تجميد النسخة. ألغِ ملف الصرف المُنشأ بسبب موثّق، ثم أعد احتساب نسخة دفع جديدة وجمّدها في <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link> وأنشئ ملفاً جديداً.</span>
+            ) : transmitFile.error.messageAr}
           </Callout>
         )}
 

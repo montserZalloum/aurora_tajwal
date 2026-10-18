@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
+import { instantString } from '../attendance/enums.js'
 import { payrollPeriodListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { queueKind } from '../attendance/enums.js'
@@ -225,11 +226,17 @@ export const closeWorkflowReadinessSchema = z.strictObject({
   state: z.enum([
     'missing_run',
     'allowance_stale',
+    'input_changed_after_freeze',
+    'transmitted_difference_pending',
     'run_not_frozen',
     'settlement_pending',
     'disbursement_pending',
     'ready',
   ]),
+  input_change_at: instantString.nullable().optional(),
+  input_change_kind: z.enum(['allowance', 'leave_correction']).nullable().optional(),
+  reason: z.string().min(1).optional(),
+  open_transmitted_difference_count: z.int().nonnegative().optional(),
   ready: z.boolean(),
 })
 export type CloseWorkflowReadiness = z.infer<typeof closeWorkflowReadinessSchema>

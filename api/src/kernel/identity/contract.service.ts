@@ -1051,6 +1051,7 @@ export class PgContractService implements ContractService {
     }
 
     return inTransaction(async (tx) => {
+      await tx.query(`SELECT set_config('tajwal.payroll_input_actor_id', $1, true)`, [ctx.principal.userAccountId])
       const predecessor = await readContractRowOrThrow(tx, contractId, input.effective_from)
 
       if (input.effective_from === predecessor.effective_from) {
@@ -1349,6 +1350,7 @@ export class PgContractService implements ContractService {
   ): Promise<ContractAllowanceReadRow> {
     if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
     return inTransaction(async (tx) => {
+      await tx.query(`SELECT set_config('tajwal.payroll_input_actor_id', $1, true)`, [ctx.principal.userAccountId])
       const contract = await readContractRowOrThrow(tx, contractId, ctx.asOf)
       assertAllowanceWithinContract(contract, input.valid_from, input.valid_to, 'valid_from', 'valid_to')
       // The same closed-month floor every E-3 write carries (E2E-013/PD-565): a term that
@@ -1432,6 +1434,7 @@ export class PgContractService implements ContractService {
     if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
 
     return inTransaction(async (tx) => {
+      await tx.query(`SELECT set_config('tajwal.payroll_input_actor_id', $1, true)`, [ctx.principal.userAccountId])
       const contract = await readContractRowOrThrow(tx, contractId, input.effective_from)
       const predecessor = await readContractAllowanceOrThrow(tx, allowanceId)
       if (predecessor.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)
@@ -1554,6 +1557,7 @@ export class PgContractService implements ContractService {
   ): Promise<ContractAllowanceReadRow> {
     if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
     return inTransaction(async (tx) => {
+      await tx.query(`SELECT set_config('tajwal.payroll_input_actor_id', $1, true)`, [ctx.principal.userAccountId])
       const contract = await readContractRowOrThrow(tx, contractId, input.effective_to)
       const before = await readContractAllowanceOrThrow(tx, allowanceId)
       if (before.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)
@@ -1630,6 +1634,7 @@ export class PgContractService implements ContractService {
   ): Promise<ContractAllowanceReadRow> {
     if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
     return inTransaction(async (tx) => {
+      await tx.query(`SELECT set_config('tajwal.payroll_input_actor_id', $1, true)`, [ctx.principal.userAccountId])
       await tx.query('SELECT id FROM contract_allowance WHERE id = $1 FOR UPDATE', [allowanceId])
       const beforeDb = await readContractAllowanceOrThrow(tx, allowanceId)
       if (beforeDb.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)

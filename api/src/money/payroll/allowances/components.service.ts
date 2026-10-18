@@ -364,6 +364,7 @@ function mapComponentListRow(row: Record<string, unknown>): SettlementComponentR
     adjustment_proposed_by: (row['adjustment_proposed_by'] ?? null) as string | null,
     adjustment_approved_by: (row['adjustment_approved_by'] ?? null) as string | null,
     adjustment_reason: (row['adjustment_reason'] ?? null) as string | null,
+    payroll_transmitted_difference_id: (row['payroll_transmitted_difference_id'] ?? null) as string | null,
     person_id: String(row['person_id']),
     period_ref: String(row['period_ref']).trim(),
   }
@@ -394,6 +395,8 @@ export function createSettlementComponentService(): SettlementComponentService {
                         pl.payable, pl.source_status, pl.sequence, p.person_id, p.period_ref,
                         pl.adjustment_id, pl.adjustment_status, pl.adjustment_request,
                         pl.adjustment_proposed_by, pl.adjustment_approved_by, pl.adjustment_reason,
+                        CASE WHEN pl.adjustment_status = 'cancelled' THEN NULL
+                             ELSE pl.payroll_transmitted_difference_id END AS payroll_transmitted_difference_id,
                         (r.frozen OR EXISTS (
                           SELECT 1 FROM payroll_run newer JOIN payslip np ON np.payroll_run_id=newer.id
                            WHERE newer.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
@@ -466,6 +469,9 @@ export function createSettlementComponentService(): SettlementComponentService {
         if (slip.frozen) throw frozenRunError(slip.id)
         await assertCurrentSlip(tx, slip)
         await validateProposal(tx, input, slip)
+        if (input.payroll_transmitted_difference_id) {
+          await assertTransmittedDifferenceLink(tx, input.payroll_transmitted_difference_id, input, slip)
+        }
 
         const lineId = ulid()
         const sequence = await nextSequence(tx, slip.id)
@@ -482,9 +488,10 @@ export function createSettlementComponentService(): SettlementComponentService {
              (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds,
               quantity, unit_rate, exact_amount, amount, settlement_category_id, sequence,
               trace_id, leave_type_id, payable, adjustment_id, adjustment_status,
-              adjustment_request, adjustment_proposed_by, adjustment_reason, adjustment_suspense_balance_id)
+              adjustment_request, adjustment_proposed_by, adjustment_reason, adjustment_suspense_balance_id,
+              payroll_transmitted_difference_id)
            VALUES ($1, $2, $3, 'settlement_component', NULL, NULL, $4::numeric, NULL,
-                   ($5::numeric * 0), ($5::numeric * 0), $6, $7, $8, NULL, false, $1, 'pending', $9::jsonb, $10, $11, $12)`,
+                   ($5::numeric * 0), ($5::numeric * 0), $6, $7, $8, NULL, false, $1, 'pending', $9::jsonb, $10, $11, $12, $13)`,
           [
             lineId,
             slip.legal_entity_id,
@@ -494,10 +501,11 @@ export function createSettlementComponentService(): SettlementComponentService {
             input.settlement_category_id,
             sequence,
             traceId,
-            JSON.stringify({ settlement_category_id: input.settlement_category_id, amount: input.amount, target_period: input.target_period, reason: input.reason }),
+            JSON.stringify({ settlement_category_id: input.settlement_category_id, amount: input.amount, target_period: input.target_period, reason: input.reason, ...(input.payroll_transmitted_difference_id ? { payroll_transmitted_difference_id: input.payroll_transmitted_difference_id } : {}) }),
             ctx.actorId,
             input.reason,
             input.suspense_balance_id ?? null,
+            input.payroll_transmitted_difference_id ?? null,
           ],
         )
 
@@ -521,6 +529,7 @@ export function createSettlementComponentService(): SettlementComponentService {
             adjustment_request: { amount: input.amount, settlement_category_id: input.settlement_category_id, target_period: input.target_period, reason: input.reason },
             target_period: input.target_period,
             reason: input.reason,
+            payroll_transmitted_difference_id: input.payroll_transmitted_difference_id ?? null,
           },
           reason: input.reason,
           reasonCodeId: null,
@@ -538,12 +547,21 @@ export function createSettlementComponentService(): SettlementComponentService {
         const { line, slip } = await mutableComponent(tx, id, ctx)
         if (line.adjustment_status === 'cancelled') throw validationError('a cancelled adjustment cannot be edited', { id })
         await validateProposal(tx, input, slip)
+        const differenceId = input.payroll_transmitted_difference_id ?? line.payroll_transmitted_difference_id
+        if (line.payroll_transmitted_difference_id && input.payroll_transmitted_difference_id
+          && line.payroll_transmitted_difference_id !== input.payroll_transmitted_difference_id) {
+          throw validationError('a linked transmitted difference cannot be reassigned', { id })
+        }
+        if (differenceId) {
+          await assertTransmittedDifferenceLink(tx, differenceId, { ...input, payroll_transmitted_difference_id: differenceId }, slip, line.id)
+        }
         await tx.query(
           `UPDATE payslip_line SET adjustment_id = COALESCE(adjustment_id, id),
                   adjustment_status = 'pending', adjustment_request = $2::jsonb,
                   adjustment_proposed_by = $3, adjustment_approved_by = NULL,
+                  payroll_transmitted_difference_id = COALESCE($5, payroll_transmitted_difference_id),
                   adjustment_reason = $4 WHERE id = $1`,
-          [id, JSON.stringify(input), ctx.actorId, input.reason],
+          [id, JSON.stringify({ ...input, ...(differenceId ? { payroll_transmitted_difference_id: differenceId } : {}) }), ctx.actorId, input.reason, differenceId ?? null],
         )
         await auditComponent(tx, id, 'update', line, input.reason, slip, ctx)
         return { id }
@@ -560,6 +578,10 @@ export function createSettlementComponentService(): SettlementComponentService {
         if (line.adjustment_proposed_by === ctx.actorId) throw new SameActor({ subjectId: id, actorId: ctx.actorId })
         const request = parseInput(updateSettlementComponentInputSchema, line.adjustment_request)
         await validateProposal(tx, request, slip)
+        const differenceId = request.payroll_transmitted_difference_id ?? line.payroll_transmitted_difference_id
+        if (differenceId) {
+          await assertTransmittedDifferenceLink(tx, differenceId, { ...request, payroll_transmitted_difference_id: differenceId }, slip, line.id)
+        }
         const traceId = await recordComponentTrace(tx, { lineId: id, payslipId: slip.id, categoryId: request.settlement_category_id, amount: request.amount, targetPeriod: request.target_period, reason: request.reason })
         await tx.query(
           `UPDATE payslip_line SET exact_amount = $2::numeric, amount = $2::numeric,
@@ -606,6 +628,47 @@ function parseInput<T>(schema: { safeParse(value: unknown): { success: true; dat
   return parsed.data
 }
 
+async function assertTransmittedDifferenceLink(
+  tx: Tx,
+  differenceId: string,
+  input: { amount: string; target_period: string; payroll_transmitted_difference_id?: string },
+  slip: PayslipRow,
+  linkedLineId?: string,
+): Promise<void> {
+  const { rows } = await tx.query<{
+    legal_entity_id: string
+    person_id: string
+    period_ref: string
+    signed_delta: string
+    status: string
+    linked_line_id: string | null
+  }>(
+    `SELECT d.legal_entity_id, d.person_id, trim(d.period_ref) AS period_ref,
+            d.signed_delta::text AS signed_delta, d.status,
+            (SELECT pl.id FROM payslip_line pl
+              WHERE pl.payroll_transmitted_difference_id = d.id
+                AND pl.adjustment_status IS DISTINCT FROM 'cancelled'
+              LIMIT 1) AS linked_line_id
+       FROM payroll_transmitted_difference d
+      WHERE d.id = $1`,
+    [differenceId],
+  )
+  const difference = rows[0]
+  const invalid = !difference
+    || difference.legal_entity_id !== slip.legal_entity_id
+    || difference.person_id !== slip.person_id
+    || difference.status !== 'acknowledged'
+    || difference.period_ref >= String(slip.period_ref).trim()
+    || !new Dec(input.amount).eq(new Dec(difference.signed_delta))
+    || (difference.linked_line_id !== null && difference.linked_line_id !== linkedLineId)
+  if (invalid) {
+    throw validationError(
+      'a carried transmitted difference must be acknowledged, belong to this employee, be referenced from a later open-period slip, and be linked once for its exact signed delta',
+      { payroll_transmitted_difference_id: differenceId },
+    )
+  }
+}
+
 async function assertCurrentSlip(tx: Tx, slip: PayslipRow): Promise<void> {
   const { rows: active } = await tx.query<{ id: string }>(
     `SELECT r.id FROM payroll_run r JOIN payroll_run current_run ON current_run.id=$1
@@ -640,6 +703,7 @@ type ComponentState = Record<string, unknown> & {
   id: string; payslip_id: string; line_type: string;
   adjustment_status: string | null; adjustment_request: unknown;
   adjustment_proposed_by: string | null; adjustment_suspense_balance_id: string | null;
+  payroll_transmitted_difference_id: string | null;
 }
 async function mutableComponent(tx: Tx, id: string, ctx: WriteContext) {
   const entityId = (ctx as SettlementComponentWriteContext).legalEntityId

@@ -163,12 +163,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personLatestPaymentRuns = latestPaymentRuns.filter((run) => personSlipRunIds.has(run.id))
   const relevantLatestPaymentRuns = personLatestPaymentRuns.filter((run) => run.status === 'frozen')
   const allowanceStaleRun = relevantLatestPaymentRuns.length === 0
-    ? personLatestPaymentRuns.find((run) => run.allowance_stale_at !== null && run.status !== 'frozen')
+    ? personLatestPaymentRuns.find((run) => (run.input_change_at != null || run.allowance_stale_at !== null) && run.status !== 'frozen')
     : undefined
+  const outdatedFrozenRun = relevantLatestPaymentRuns.find((run) => run.input_change_at != null)
   const runReadinessReady = runReadinessQuery.isSuccess
     && !runReadinessQuery.truncated
     && relevantLatestPaymentRuns.length > 0
     && !allowanceStaleRun
+    && !outdatedFrozenRun
     && relevantLatestPaymentRuns.every((run) => run.status === 'frozen')
   const runReadinessMessage = runReadinessQuery.isPending
     ? 'جارٍ التحقق من نسخة الدفع للفترة.'
@@ -177,7 +179,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       : runReadinessQuery.truncated
         ? 'تعذّر التحقق من جميع نسخ الدفع. راجع تشغيل الرواتب قبل التسوية.'
       : allowanceStaleRun
-        ? 'تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب قبل متابعة التسوية.'
+        ? allowanceStaleRun.input_change_kind === 'leave_correction'
+          ? 'صُحّحت إجازة معتمدة بعد آخر احتساب. أعد احتساب الرواتب قبل متابعة التسوية.'
+          : 'تغيّرت بيانات البدلات بعد آخر احتساب. أعد احتساب الرواتب قبل متابعة التسوية.'
+      : outdatedFrozenRun
+        ? 'تغيّرت بيانات الرواتب بعد تجميد نسخة الدفع. أعد احتساب نسخة دفع جديدة وجمّدها قبل متابعة هذه الشاشة.'
           : (assembled?.slips.length ?? 0) === 0
           ? 'لا توجد قسائم للشخص المختار في هذه الفترة.'
           : relevantLatestPaymentRuns.length === 0
@@ -285,11 +291,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Callout
         data-testid={TESTIDS.p12.runReadiness}
         className="shrink-0"
-        tone={allowanceStaleRun ? 'red' : runReadinessReady ? 'emerald' : 'amber'}
+        tone={allowanceStaleRun || outdatedFrozenRun ? 'red' : runReadinessReady ? 'emerald' : 'amber'}
         icon={runReadinessReady ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-        title={allowanceStaleRun ? 'إعادة احتساب الرواتب مطلوبة' : runReadinessReady ? 'جاهز للتسوية' : 'التسوية بانتظار تجميد نسخة الدفع'}
+        title={allowanceStaleRun || outdatedFrozenRun ? 'إعادة احتساب الرواتب مطلوبة' : runReadinessReady ? 'جاهز للتسوية' : 'التسوية بانتظار تجميد نسخة الدفع'}
       >
-        {allowanceStaleRun ? (
+        {outdatedFrozenRun ? (
+          <div data-testid={TESTIDS.p12.outdatedFrozen}>{runReadinessMessage} <Link className="font-semibold underline" to="/payroll/run">تشغيل الرواتب</Link></div>
+        ) : allowanceStaleRun ? (
           <div data-testid={TESTIDS.p12.allowanceStale} className="flex items-center gap-1.5 flex-wrap">
             {runReadinessMessage} <Link className="font-semibold underline" to="/payroll/run">أعد احتساب الرواتب</Link>
           </div>

@@ -137,6 +137,7 @@ export function createPaymentFileService(): PaymentFileService {
         await assertPayrollRunsAllowanceFresh(
           tx,
           sourceRuns.map((source) => source.payroll_run_id),
+          'P-10',
         )
         const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
         const total = Money.sum(amounts, 2).toString()
@@ -314,6 +315,7 @@ export function createPaymentFileService(): PaymentFileService {
         await assertPayrollRunsAllowanceFresh(
           tx,
           sourceRuns.map((source) => source.payroll_run_id),
+          'P-10',
         )
         // E2E-R02-014: a filed instruction is frozen (PD-575) so a newer completed run's
         // refresh never edits its `amount` — it goes stale instead, and `amount <>
