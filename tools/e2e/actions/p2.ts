@@ -775,7 +775,7 @@ export async function readBlockers(page: ActionPage, _input: object = {}, opts: 
 
 /** Read the owner-defined P-2 person hold guidance and its T-7 queue link. */
 export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
-  return withEvidence(page, opts, { name: 'readSickLeaveAttendanceConflict', screen: 'P-2', expected: 'the conflicted person hold lists dates, states the zero-pay result, links to monthly attendance correction, and links to T-7' }, async () => {
+  return withEvidence(page, opts, { name: 'readSickLeaveAttendanceConflict', screen: 'P-2', expected: 'the conflicted person hold lists dates and zero-pay outcome, retains R8 hours-reduction guidance, points to the second-user approved-leave correction workflow, links to monthly attendance and T-7' }, async () => {
     const message = page.getByTestId('p2-sick-leave-attendance-conflict')
     await message.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const text = (await message.innerText()).replace(/\s+/g, ' ').trim()
@@ -794,7 +794,12 @@ export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: 
         && detailsText.includes('لا يُحتسب الأساسي ولا أجر الإجازة'),
       queueHref: queueHrefs[0] ?? null,
       queueHrefs,
-      actionable: text.includes('شبكة الدوام الشهرية') && text.includes('المسؤول المخوّل'),
+      r8HoursReductionGuidance: text.includes('خفّض ساعات الأجر') && text.includes('تسجيل السبب'),
+      leaveCorrectionGuidance: text.includes('تصحيح إجازة معتمدة') && text.includes('موافقة مستخدم ثانٍ'),
+      actionable: text.includes('شبكة الدوام الشهرية')
+        && text.includes('خفّض ساعات الأجر')
+        && text.includes('تصحيح إجازة معتمدة')
+        && text.includes('موافقة مستخدم ثانٍ'),
       monthlyGridHref: await message.getByTestId('p2-sick-leave-attendance-conflict-t1').count()
         ? await message.getByTestId('p2-sick-leave-attendance-conflict-t1').getAttribute('href')
         : null,

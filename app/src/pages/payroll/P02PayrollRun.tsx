@@ -564,9 +564,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             || Boolean(h.conflict_item_ids?.length)) && (
             <div className="mt-1 max-w-[34rem] text-[10px] leading-relaxed text-red-700">
               <p data-testid={TESTIDS.p2.sickLeaveAttendanceConflict}>
-                صحّح الحضور من{' '}{canOpenAttendanceGrid
+                إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من{' '}{canOpenAttendanceGrid
                   ? <Link data-testid={TESTIDS.p2.sickLeaveAttendanceConflictT1} className="font-bold underline" to="/attendance/monthly-grid">شبكة الدوام الشهرية</Link>
-                  : <span className="font-bold">شبكة الدوام الشهرية</span>}{' '}ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.
+                  : <span className="font-bold">شبكة الدوام الشهرية</span>}{' '}مع تسجيل السبب، ثم أعد تشغيل الرواتب. أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).
               </p>
               <p data-testid={TESTIDS.p2.sickLeaveAttendanceConflictDetails} className="mt-1 font-semibold">
                 {h.conflict_dates?.length

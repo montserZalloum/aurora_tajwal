@@ -792,7 +792,10 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     })
     await expect(overrideBlocker(period.id, {
       queue_item_id: queueItemId, reason_code_id: null, note: 'محاولة تجاوز اختبارية',
-    }, ctx)).rejects.toMatchObject({ code: 'ValidationFailed', status: 409 })
+    }, ctx)).rejects.toMatchObject({
+      code: 'ValidationFailed', status: 409,
+      messageAr: expect.stringContaining('تصحيح إجازة معتمدة'),
+    })
 
     const run = await seedPayrollRunFixture({
       versionKind: 'payment', accountingPeriodId: period.id, status: 'completed',
@@ -804,6 +807,7 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     const payroll = createPayrollRunService()
     await expect(payroll.freeze(run.id, { reason: 'تجميد نسخة الدفع' }, ctx)).rejects.toMatchObject({
       code: 'SickLeaveAttendanceConflict',
+      messageAr: expect.stringContaining('تصحيح إجازة معتمدة'),
       details: { queue_item_id: queueItemId, entry_date: '2026-05-12' },
     })
 
@@ -863,6 +867,7 @@ describe('G-93 · sick conflict payroll, freeze, and close protections', () => {
     )
     await expect(payroll.freeze(run.id, { reason: 'تجميد نسخة الدفع' }, ctx)).rejects.toMatchObject({
       code: 'SickLeaveAttendanceConflict',
+      messageAr: expect.stringContaining('تصحيح إجازة معتمدة'),
       details: { payslip_id: slip.id, person_id: month.person.id },
     })
     const stillRetained = await ownerPool().query<{ status: string }>(

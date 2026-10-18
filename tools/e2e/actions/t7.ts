@@ -322,9 +322,9 @@ export async function readResolutionControls(page: ActionPage, _input: Record<st
   )
 }
 
-/** Read paid-leave conflict correction guidance and confirm T-7 has no manual settlement controls. */
+/** Read both R8 and approved-leave correction guidance; T-7 has no manual settlement controls. */
 export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
-  return evidence(page, opts, 'T-7 paid-leave attendance conflict guidance', async () => {
+  return evidence(page, opts, 'T-7 R8 and approved-leave correction guidance', async () => {
     const guidance = page.getByTestId('t7-sick-leave-attendance-conflict')
     await guidance.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const text = (await guidance.innerText()).replace(/\s+/g, ' ').trim()
@@ -333,6 +333,8 @@ export async function readSickLeaveAttendanceConflict(page: ActionPage, _input: 
     return {
       text,
       t1Link: link,
+      r8HoursReductionGuidance: text.includes('خفّض ساعات الأجر') && text.includes('تسجيل السبب'),
+      leaveCorrectionGuidance: text.includes('تصحيح إجازة معتمدة') && text.includes('موافقة مستخدم ثانٍ'),
       resolveControlCount: await page.getByTestId('t7-resolve').count(),
       deferControlCount: await page.getByTestId('t7-defer').count(),
       escalationControlCount: await page.getByTestId('t7-escalate').count(),

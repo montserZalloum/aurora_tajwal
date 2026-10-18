@@ -289,7 +289,7 @@ export async function submitSickAttendanceConflictApproval(page: ActionPage, req
 
 /** Read the P-5 approval refusal after the server has rejected a paid-leave overlap. */
 export async function readSickAttendanceRefusal(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}) {
-  return withEvidence(page, opts, { name: 'readSickAttendanceRefusal', screen: 'P-5', expected: 'the paid-leave attendance refusal and Arabic guidance are visible' }, async () => {
+  return withEvidence(page, opts, { name: 'readSickAttendanceRefusal', screen: 'P-5', expected: 'the refusal preserves R8 hours-reduction guidance and points genuine-work cases to the second-user approved-leave correction workflow' }, async () => {
     const alert = page.getByTestId('p5-approval-error').or(page.getByText('لا يمكن اعتماد طلب', { exact: false })).first()
     await alert.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
     const messageAr = (await alert.innerText()).replace(/\s+/g, ' ').trim()
@@ -297,7 +297,12 @@ export async function readSickAttendanceRefusal(page: ActionPage, _input: Record
     return {
       messageAr,
       dates,
-      actionable: messageAr.includes('شبكة الدوام الشهرية') && messageAr.includes('المسؤول المخوّل'),
+      r8HoursReductionGuidance: messageAr.includes('خفّض ساعات الأجر') && messageAr.includes('تسجيل السبب'),
+      leaveCorrectionGuidance: messageAr.includes('تصحيح إجازة معتمدة') && messageAr.includes('موافقة مستخدم ثانٍ'),
+      actionable: messageAr.includes('شبكة الدوام الشهرية')
+        && messageAr.includes('خفّض ساعات الأجر')
+        && messageAr.includes('تصحيح إجازة معتمدة')
+        && messageAr.includes('موافقة مستخدم ثانٍ'),
       containsInternalScreenCode: /(?:T|P)-\d/.test(messageAr),
     }
   })

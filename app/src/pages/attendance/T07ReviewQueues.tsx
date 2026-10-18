@@ -739,7 +739,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       : 'الإجازة المدفوعة'
                     const resolutionInstruction = typeof evidence['resolution_instruction_ar'] === 'string'
                       ? evidence['resolution_instruction_ar']
-                      : `يوجد حضور مسجّل في ${entryDate ?? 'التاريخ المعروض'} خلال ${leaveNames}. راجع التاريخ في شبكة الدوام الشهرية وصحّح الحضور، ثم تابع البند من طابور المراجعة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.`
+                      : `يوجد حضور مسجّل في ${entryDate ?? 'التاريخ المعروض'} خلال ${leaveNames}. إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب؛ يعيد النظام قياس البند. أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).`
                     return (
                       <Callout data-testid={TESTIDS.t7.sickLeaveAttendanceConflict} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title={`حضور مسجّل خلال ${leaveNames} معتمدة`}>
                         {entryDate && <>التاريخ المتعارض: <Code>{entryDate}</Code>.{' '}</>}

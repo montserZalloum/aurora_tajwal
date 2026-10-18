@@ -606,11 +606,12 @@ describe('P-4 takes the held/negative state from the served slip status', () => 
 
     await waitFor(() => {
       expect(document.body.textContent).toContain('تعارض الحضور مع الإجازة «إجازة سنوية»')
-      expect(document.body.textContent).toContain('صحّح الحضور')
-      expect(document.body.textContent).toContain('المسؤول المخوّل')
+      expect(document.body.textContent).toContain('خفّض ساعات الأجر')
+      expect(document.body.textContent).toContain('تصحيح إجازة معتمدة')
+      expect(document.body.textContent).toContain('موافقة مستخدم ثانٍ')
+      expect(document.body.textContent).not.toContain('المسؤول المخوّل')
       expect(document.body.textContent).toContain('شبكة الدوام الشهرية')
       expect(document.body.textContent).not.toContain('الإجازة المرضية')
-      expect((document.body.textContent?.match(/تواصل مع المسؤول المخوّل/g) ?? [])).toHaveLength(1)
     })
     expect(screen.queryAllByText(/^sick_leave_attendance_conflict$/)).toHaveLength(0)
     expect(document.body.textContent).not.toMatch(/(?:T|P)-\d/)

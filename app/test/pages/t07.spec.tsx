@@ -776,7 +776,7 @@ describe('T-7 shows an over-20-hours item against its employee and attendance da
   })
 })
 
-describe('T-7 routes paid-leave attendance conflicts to the monthly attendance grid without manual resolution', () => {
+describe('T-7 guides paid-leave attendance conflicts to the correct workflow without manual resolution', () => {
   it('shows the configured leave name, date and correction screens without manual resolution controls', async () => {
     const itemId = 'RQ-SICK-ATTENDANCE-1'
     const personId = 'PERSON-SICK-ATTENDANCE-1'
@@ -796,7 +796,7 @@ describe('T-7 routes paid-leave attendance conflicts to the monthly attendance g
         leave_type_names_ar: ['إجازة سنوية'],
         entry_date: entryDate,
         resolution_instruction_ar:
-          'الإجازة «إجازة سنوية» في 2026-05-12. صحّح الحضور من شاشة «شبكة الدوام الشهرية» ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة من شاشة «طابور المراجعة».',
+          'يوجد حضور مسجّل في 2026-05-12 خلال إجازة «إجازة سنوية». إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب؛ يعيد النظام قياس البند. أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).',
       },
       blocks_close: true,
     }))
@@ -805,14 +805,14 @@ describe('T-7 routes paid-leave attendance conflicts to the monthly attendance g
     const guidance = await screen.findByTestId(TESTIDS.t7.sickLeaveAttendanceConflict)
     expect(guidance.textContent).toContain('2026-05-12')
     expect(guidance.textContent).toContain('إجازة سنوية')
-    expect(guidance.textContent).toContain('صحّح الحضور')
-    expect(guidance.textContent).toContain('المسؤول المخوّل')
+    expect(guidance.textContent).toContain('خفّض ساعات الأجر')
+    expect(guidance.textContent).toContain('تصحيح إجازة معتمدة')
+    expect(guidance.textContent).toContain('موافقة مستخدم ثانٍ')
+    expect(guidance.textContent).not.toContain('المسؤول المخوّل')
     expect(guidance.textContent).toContain('شبكة الدوام الشهرية')
-    expect(guidance.textContent).toContain('طابور المراجعة')
     expect(screen.getByTestId(TESTIDS.t7.sickLeaveAttendanceConflictT1).getAttribute('href'))
       .toBe('/attendance/monthly-grid')
     expect(guidance.textContent).not.toMatch(/T-\d|P-\d/)
-    expect((guidance.textContent?.match(/تواصل مع المسؤول المخوّل/g) ?? [])).toHaveLength(1)
     expect(screen.queryByTestId(TESTIDS.t7.resolve)).toBeNull()
     expect(screen.queryByTestId(TESTIDS.t7.discardReason)).toBeNull()
     expect(screen.queryByTestId(TESTIDS.t7.defer)).toBeNull()

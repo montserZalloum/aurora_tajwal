@@ -195,7 +195,7 @@ const EVIDENCE_REQUIRED_422: ErrorEnvelope = {
 
 const SICK_ATTENDANCE_CONFLICT_409: ErrorEnvelope = {
   code: 'SickLeaveAttendanceConflict',
-  message_ar: 'لا يمكن اعتماد طلب إجازة «إجازة سنوية»: يوجد حضور مسجّل في الأيام 2026-05-12، 2026-05-13. صحّح الحضور من شاشة شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+  message_ar: 'لا يمكن اعتماد طلب إجازة «إجازة سنوية»: يوجد حضور مسجّل في الأيام 2026-05-12، 2026-05-13. إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب، ثم أعد المحاولة. أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).',
   message_en: 'Sick leave approval conflicts with worked attendance days.',
   details: { conflicting_dates: ['2026-05-12', '2026-05-13'] },
   trace_id: '01TRACE000000000P05SICK01',
@@ -704,6 +704,9 @@ describe('P-5 approves a request and renders the per-day tier applied', () => {
     expect(approvalError.textContent).toContain('2026-05-12')
     expect(approvalError.textContent).toContain('2026-05-13')
     expect(approvalError.textContent).toContain('شبكة الدوام الشهرية')
+    expect(approvalError.textContent).toContain('تصحيح إجازة معتمدة')
+    expect(approvalError.textContent).toContain('موافقة مستخدم ثانٍ')
+    expect(approvalError.textContent).not.toContain('المسؤول المخوّل')
     expect(approvalError.textContent).not.toMatch(/(?:T|P)-\d/)
   })
 })

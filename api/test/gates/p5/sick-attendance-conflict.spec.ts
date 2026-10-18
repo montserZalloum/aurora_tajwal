@@ -143,8 +143,11 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
     expect(response.body.message_ar).toContain('2026-05-12')
     expect(response.body.message_ar).toContain('2026-05-13')
     expect(response.body.message_ar.indexOf('2026-05-12')).toBeLessThan(response.body.message_ar.indexOf('2026-05-13'))
-    expect(response.body.message_ar).toContain('صحّح الحضور')
-    expect(response.body.message_ar).toContain('المسؤول المخوّل')
+    expect(response.body.message_ar).toContain('خفّض ساعات الأجر')
+    expect(response.body.message_ar).toContain('تصحيح إجازة معتمدة')
+    expect(response.body.message_ar).toContain('موافقة مستخدم ثانٍ')
+    expect(response.body.message_ar).not.toContain('المسؤول المخوّل')
+    expect(response.body.message_en).toContain('correct the approved leave')
 
     const { rows } = await ownerPool().query<{ status: string; tier_applied: unknown[] }>(
       'SELECT status, tier_applied FROM leave_request WHERE id = $1',
@@ -354,7 +357,10 @@ describe('G-93 · sick leave approval versus payroll attendance', () => {
       expect(item.instruction).toContain(typeName)
       expect(item.instruction).toContain(item.date)
       expect(item.instruction).toContain('شبكة الدوام الشهرية')
-      expect(item.instruction).toContain('طابور المراجعة')
+      expect(item.instruction).toContain('خفّض ساعات الأجر')
+      expect(item.instruction).toContain('تصحيح إجازة معتمدة')
+      expect(item.instruction).toContain('موافقة مستخدم ثانٍ')
+      expect(item.instruction).not.toContain('المسؤول المخوّل')
     }
   })
 

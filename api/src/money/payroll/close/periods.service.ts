@@ -520,10 +520,11 @@ export async function overrideBlocker(
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 409,
       messageAr: sickConflict
-        ? `لا يمكن تجاوز تعارض الحضور مع ${leaveNames} — صحّح الحضور من شبكة الدوام الشهرية ثم أعد الإقفال`
+        ? `لا يمكن تجاوز تعارض الحضور مع ${leaveNames}. إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب، ثم أعد الإقفال. ` +
+          'أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).'
         : 'لا يمكن تجاوز تعارض الفترات — يُحل التعارض في سجل المراجعة ثم يُعاد الإقفال',
       messageEn: sickConflict
-        ? 'an attendance/approved paid-leave conflict cannot be overridden; correct attendance and re-run the close (G-93)'
+        ? 'an attendance/approved paid-leave conflict cannot be overridden; if attendance is incorrect, reduce payable hours with a recorded reason; if the employee worked, correct the approved leave through the second-user correction workflow before retrying close'
         : 'a segment conflict cannot be overridden; resolve it on the review queue and re-run the close (PD-673 §15.4)',
       details: {
         period_id: period.id,

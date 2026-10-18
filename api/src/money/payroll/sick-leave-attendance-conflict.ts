@@ -283,9 +283,12 @@ export async function refuseLeaveApprovalForAttendance(
     status: 409,
     messageAr:
       `لا يمكن اعتماد طلب «${input.leaveTypeNameAr}»: يوجد حضور مسجّل في الأيام ${conflictingDates.join('، ')}. ` +
-      'صحّح الحضور من شبكة الدوام الشهرية ثم أعد المحاولة. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+      'إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب، ثم أعد المحاولة. ' +
+      'أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).',
     messageEn:
-      `The ${input.leaveTypeNameAr} request cannot be approved because payroll-effective attendance exists on ${conflictingDates.join(', ')}. Correct the attendance before retrying; if the attendance is genuine, contact an authorised administrator to review the case.`,
+      `The ${input.leaveTypeNameAr} request cannot be approved because payroll-effective attendance exists on ${conflictingDates.join(', ')}. ` +
+      'If attendance is incorrect, reduce payable hours in the monthly attendance grid with a recorded reason before retrying. ' +
+      'If the employee worked, correct the approved leave on the Leave Requests and Balances screen using “Correct Approved Leave” (requires a second user’s approval).',
     details: { person_id: input.personId, conflicting_dates: conflictingDates },
   })
 }
@@ -377,8 +380,8 @@ export async function reconcileSickLeaveAttendanceConflicts(
       attendance_contract_ids: row.attendance_contract_ids,
       resolution_instruction_ar:
         `يوجد حضور مسجّل في ${row.entry_date} خلال إجازة «${row.leave_type_names_ar.join('، ')}» معتمدة. ` +
-        'راجع التاريخ في شبكة الدوام الشهرية وصحّح الحضور، ثم تابع البند من طابور المراجعة. ' +
-        'وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+        'إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب؛ يعيد النظام قياس البند. ' +
+        'أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).',
     },
   }))
   await raiseQueueItems(tx, items, () => sla)

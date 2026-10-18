@@ -1214,9 +1214,10 @@ export function createPayrollRunService() {
             status: 409,
             messageAr:
               `لا يمكن تجميد نسخة ما زالت تتضمن تعارض الحضور مع ${leaveNames}. ` +
-              'صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+              'إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب، ثم أعد تشغيل الرواتب. ' +
+              'أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).',
             messageEn:
-              'this run still contains a paid-leave/attendance conflict halt; correct attendance and start a fresh run before freezing',
+              'this run still contains a paid-leave/attendance conflict halt; if attendance is incorrect, reduce payable hours with a recorded reason and start a fresh run; if the employee worked, correct the approved leave through the second-user correction workflow before starting a fresh run',
             details: {
               run_id: run.id,
               payslip_id: staleSickConflictSlips[0].id,
@@ -1275,9 +1276,10 @@ export function createPayrollRunService() {
             status: 409,
             messageAr:
               `لا يمكن تجميد النسخة بسبب تعارض الحضور مع ${leaveNames} في ${unresolvedSickConflicts[0].entry_date}. ` +
-              'صحّح الحضور من شبكة الدوام الشهرية ثم أعد تشغيل الرواتب. وإذا كان الحضور صحيحاً، فتواصل مع المسؤول المخوّل لمراجعة الحالة.',
+              'إذا كان الحضور غير صحيح، فخفّض ساعات الأجر من شاشة «شبكة الدوام الشهرية» مع تسجيل السبب، ثم أعد تشغيل الرواتب. ' +
+              'أمّا إذا كان الموظف قد عمل فعلاً، فصحّح الإجازة المعتمدة من شاشة «طلبات الإجازات والأرصدة» ← «تصحيح إجازة معتمدة» (يتطلب موافقة مستخدم ثانٍ).',
             messageEn:
-              `the payroll run has an unresolved paid-leave/attendance conflict on ${unresolvedSickConflicts[0].entry_date}; correct attendance and rerun before freezing`,
+              `the payroll run has an unresolved paid-leave/attendance conflict on ${unresolvedSickConflicts[0].entry_date}; if attendance is incorrect, reduce payable hours with a recorded reason and rerun; if the employee worked, correct the approved leave through the second-user correction workflow before freezing`,
             details: {
               run_id: run.id,
               queue_item_id: unresolvedSickConflicts[0].id,
