@@ -231,6 +231,47 @@ describe('G-82 · transmitted-difference adversarial review', () => {
     }
   })
 
+  it('compares against the latest marked frozen run when its money was transmitted', async () => {
+    const base = await seedTransmittedBase()
+    const operator = await app.asStaff()
+    await ownerPool().query('UPDATE contract_allowance SET amount = 20 WHERE id = $1', [base.allowance.id])
+    const second = await freezeSuccessorForBase(operator.agent, base, 2, '110.0000', 'g82-transmitted-predecessor-f2')
+    await ownerPool().query("UPDATE settlement SET status = 'superseded' WHERE id = $1", [base.settlement.id])
+    const secondSettlement = await seedSettlementFixture({
+      personId: base.month.person.id,
+      periodRef: P5_PERIOD_MAY,
+      payslipIds: [second.payslipId!],
+      gross: '110.0000',
+      deductions: '0.0000',
+      net: '110.0000',
+      settled: true,
+    })
+    const secondInstruction = await seedPaymentInstructionFixture({
+      settlementId: secondSettlement.id,
+      personId: base.month.person.id,
+      channel: 'bank',
+      channelData: { bank_id: 'G82-BANK', iban: IBAN, account_name: 'SECOND RUN' },
+    })
+    const secondFile = await seedPaymentFileFixture({
+      channel: 'bank', scopeRef: P5_PERIOD_MAY, instructionIds: [secondInstruction.id], status: 'transmitted',
+    })
+
+    await ownerPool().query('UPDATE contract_allowance SET amount = 25 WHERE id = $1', [base.allowance.id])
+    const third = await freezeSuccessorForBase(operator.agent, base, 3, '115.0000', 'g82-transmitted-predecessor-f3')
+    const listed = await operator.agent.get('/api/payroll/transmitted-differences')
+    expect(listed.status, listed.text).toBe(200)
+    const secondDifference = (listed.body.rows as Array<Record<string, unknown>>)
+      .find((row) => row['new_payroll_run_id'] === third.runId && row['old_settlement_id'] === secondSettlement.id)
+    expect(secondDifference).toMatchObject({
+      old_settlement_id: secondSettlement.id,
+      transmitted_file_id: secondFile.id,
+      old_net: '110.0000',
+      new_net: '115.0000',
+      signed_delta: '5.0000',
+      status: 'open',
+    })
+  })
+
   it('compares the old and new slips from the recomputed department only', async () => {
     await seedPayrollRuleLayer()
     const changed = await seedPayrollMonthFixture({
@@ -329,6 +370,109 @@ describe('G-82 · transmitted-difference adversarial review', () => {
       signed_delta: '-100.0000',
       status: 'open',
     })
+  })
+
+  it('finds a marked frozen predecessor across an intervening computed run and gates close until acknowledgement', async () => {
+    const base = await seedTransmittedBase()
+    const operator = await app.asStaff()
+    await ownerPool().query('UPDATE contract_allowance SET amount = 20 WHERE id = $1', [base.allowance.id])
+    const intervening = await seedPayrollRunFixture({
+      accountingPeriodId: base.period.id,
+      versionKind: 'payment',
+      sequence: 2,
+      status: 'completed',
+    })
+    const successor = await freezeSuccessorForBase(operator.agent, base, 3, '110.0000', 'g82-intervening-run')
+
+    const listed = await operator.agent.get('/api/payroll/transmitted-differences')
+    expect(listed.status, listed.text).toBe(200)
+    const differences = (listed.body.rows as Array<Record<string, unknown>>)
+      .filter((row) => row['new_payroll_run_id'] === successor.runId)
+    // Independent oracle: the transmitted F1 amount was 100.00 and R3's subject net is
+    // 110.00, so exactly 10.00 remains open for acknowledgement.
+    expect(differences).toHaveLength(1)
+    expect(differences[0]).toMatchObject({
+      old_settlement_id: base.settlement.id,
+      old_net: '100.0000',
+      new_net: '110.0000',
+      signed_delta: '10.0000',
+      status: 'open',
+    })
+
+    await ownerPool().query('SELECT payroll_create_transmitted_differences_for_run($1)', [successor.runId])
+    await ownerPool().query('SELECT payroll_create_transmitted_differences_for_run($1)', [successor.runId])
+    const idempotentRows = await ownerPool().query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM payroll_transmitted_difference WHERE new_payroll_run_id = $1',
+      [successor.runId],
+    )
+    expect(idempotentRows.rows[0]?.count).toBe('1')
+
+    const readiness = await operator.agent.get(`/api/payroll/periods/${base.period.id}/close-blockers`)
+    expect(readiness.status, readiness.text).toBe(200)
+    expect(readiness.body.workflow).toMatchObject({
+      state: 'transmitted_difference_pending',
+      ready: false,
+      open_transmitted_difference_count: 1,
+    })
+    const blockedClose = await operator.agent.post(`/api/payroll/periods/${base.period.id}/propose-close`).send({})
+    expect(blockedClose.status, blockedClose.text).toBe(409)
+    expect(blockedClose.body.details).toMatchObject({ reason: 'payroll_transmitted_difference_acknowledgement_required' })
+
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'G82_INTERVENING_ACK' })
+    const acknowledged = await operator.agent.post(`/api/payroll/transmitted-differences/${differences[0]?.['id']}/acknowledge`)
+      .send({ reason_code_id: reasonCodeId, note: 'إقرار فرق التحويل ومعالجته لاحقاً كفروقات' })
+    expect(acknowledged.status, acknowledged.text).toBe(200)
+
+    // Seed the successor's already settled instruction/file so this close assertion isolates
+    // the acknowledgement gate. The corresponding P-12/P-10 refusal paths are covered above.
+    await ownerPool().query("UPDATE settlement SET status = 'superseded' WHERE id = $1", [base.settlement.id])
+    const settlement = await seedSettlementFixture({
+      personId: base.month.person.id,
+      periodRef: P5_PERIOD_MAY,
+      payslipIds: [successor.payslipId!],
+      gross: '110.0000',
+      deductions: '0.0000',
+      net: '110.0000',
+      settled: true,
+    })
+    const instruction = await seedPaymentInstructionFixture({
+      settlementId: settlement.id,
+      personId: base.month.person.id,
+      channel: 'bank',
+      channelData: { bank_id: 'G82-BANK', iban: IBAN, account_name: 'INTERVENING RUN' },
+    })
+    await seedPaymentFileFixture({
+      channel: 'bank', scopeRef: P5_PERIOD_MAY, instructionIds: [instruction.id], status: 'generated',
+    })
+
+    const ready = await operator.agent.get(`/api/payroll/periods/${base.period.id}/close-blockers`)
+    expect(ready.body.workflow).toMatchObject({ state: 'ready', ready: true, open_transmitted_difference_count: 0 })
+    const proposed = await operator.agent.post(`/api/payroll/periods/${base.period.id}/propose-close`).send({})
+    expect(proposed.status, proposed.text).toBe(200)
+    const checker = await app.asStaff()
+    const approved = await checker.agent.post(`/api/payroll/periods/${base.period.id}/approve-close`).send({})
+    expect(approved.status, approved.text).toBe(200)
+    const interveningState = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM payroll_run WHERE id = $1', [intervening.id],
+    )
+    expect(interveningState.rows).toEqual([{ status: 'completed' }])
+  })
+
+  it('ignores a failed intervening sequence when finding the marked frozen predecessor', async () => {
+    const base = await seedTransmittedBase()
+    const operator = await app.asStaff()
+    await ownerPool().query('UPDATE contract_allowance SET amount = 20 WHERE id = $1', [base.allowance.id])
+    await seedPayrollRunFixture({
+      accountingPeriodId: base.period.id,
+      versionKind: 'payment',
+      sequence: 2,
+      status: 'failed',
+    })
+    const successor = await freezeSuccessorForBase(operator.agent, base, 3, '110.0000', 'g82-failed-intervening-run')
+    const listed = await operator.agent.get('/api/payroll/transmitted-differences')
+    const difference = (listed.body.rows as Array<Record<string, unknown>>)
+      .find((row) => row['new_payroll_run_id'] === successor.runId)
+    expect(difference).toMatchObject({ old_net: '100.0000', new_net: '110.0000', signed_delta: '10.0000', status: 'open' })
   })
 
   it('blocks P-12 and P-10 actions while a transmitted difference is open', async () => {
@@ -529,7 +673,8 @@ describe('G-82 · transmitted-difference adversarial review', () => {
     await seedPaymentFileFixture({ channel: 'bank', scopeRef: '2026-06', instructionIds: [instruction.id], status: 'transmitted' })
     await ownerPool().query('UPDATE contract_allowance SET amount = 20 WHERE id = $1', [allowance.id])
 
-    const successor = await seedPayrollRunFixture({ payCycleId: cycle.id, versionKind: 'payment', sequence: 2, status: 'completed' })
+    await seedPayrollRunFixture({ payCycleId: cycle.id, versionKind: 'payment', sequence: 2, status: 'completed' })
+    const successor = await seedPayrollRunFixture({ payCycleId: cycle.id, versionKind: 'payment', sequence: 3, status: 'completed' })
     await seedPayslipFixture({
       payrollRunId: successor.id, personId: month.person.id, contractId: month.contract.id,
       periodRef: '2026-05', gross: '110.0000', deductions: '0.0000', net: '110.0000',
