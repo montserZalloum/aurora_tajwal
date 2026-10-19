@@ -1,0 +1,334 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "project_manager_reviewer",
+  "source": "T-2 readiness and T-6 readPunchesForPersonDay; read-only inspection, no pair repair submitted",
+  "sheet_blockers": [
+    {
+      "alias": "E04",
+      "date": "2026-07-09",
+      "kind": "over_20h_span",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "kind": "over_20h_span",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-20",
+      "kind": "over_20h_span",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "kind": "manual_attendance_missing",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "kind": "unpaired_punch",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "kind": "over_20h_span",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "kind": "over_24h_person_day",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "kind": "over_20h_span",
+      "hasResolutionLink": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-25",
+      "kind": "over_20h_span",
+      "hasResolutionLink": true
+    }
+  ],
+  "days": [
+    {
+      "alias": "E04",
+      "date": "2026-07-09",
+      "rawPunches": [
+        {
+          "time": "2026-07-09T12:18:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-10T11:53:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-09T12:18:00+03:00",
+          "outTime": "2026-07-10T11:53:00+03:00",
+          "durationSeconds": 84900
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0
+      },
+      "availableUnpairedInCount": 0,
+      "availableUnpairedOutCount": 0
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "rawPunches": [
+        {
+          "time": "2026-07-10T16:49:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-11T16:26:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-10T16:49:00+03:00",
+          "outTime": "2026-07-11T16:26:00+03:00",
+          "durationSeconds": 85020
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0
+      },
+      "availableUnpairedInCount": 0,
+      "availableUnpairedOutCount": 0
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-20",
+      "rawPunches": [
+        {
+          "time": "2026-07-20T17:26:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-21T17:15:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "discarded_noise",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-20T17:26:00+03:00",
+          "outTime": "2026-07-21T17:15:00+03:00",
+          "durationSeconds": 85740
+        }
+      ],
+      "totals": {
+        "kept": 1,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 1,
+        "unpaired": 0
+      },
+      "availableUnpairedInCount": 0,
+      "availableUnpairedOutCount": 0
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "rawPunches": [
+        {
+          "time": "2026-07-22T11:59:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-23T12:56:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-22T11:59:00+03:00",
+          "outTime": "2026-07-23T12:56:00+03:00",
+          "durationSeconds": 89820
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0
+      },
+      "availableUnpairedInCount": 0,
+      "availableUnpairedOutCount": 0
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "rawPunches": [
+        {
+          "time": "2026-07-23T15:55:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-24T14:17:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-23T15:55:00+03:00",
+          "outTime": "2026-07-24T14:17:00+03:00",
+          "durationSeconds": 80520
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0
+      },
+      "availableUnpairedInCount": 0,
+      "availableUnpairedOutCount": 0
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-25",
+      "rawPunches": [
+        {
+          "time": "2026-07-25T17:11:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-26T13:14:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-25T17:11:00+03:00",
+          "outTime": "2026-07-26T13:14:00+03:00",
+          "durationSeconds": 72180
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0
+      },
+      "availableUnpairedInCount": 0,
+      "availableUnpairedOutCount": 0
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "rawPunches": [
+        {
+          "time": "2026-07-22T05:44:00+03:00",
+          "direction": "check_in",
+          "device": "device-2",
+          "cleaningState": "kept",
+          "paired": false,
+          "resolutionStatus": "resolved",
+          "availableIn": true,
+          "availableOut": false
+        }
+      ],
+      "pairs": [],
+      "totals": {
+        "kept": 1,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 1
+      },
+      "availableUnpairedInCount": 1,
+      "availableUnpairedOutCount": 0
+    }
+  ]
+}

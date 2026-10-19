@@ -1,0 +1,11 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "alias": "E20",
+  "actor": "U-133/HR",
+  "screen": "E-2",
+  "status": 200,
+  "previous_hire_date": "2026-07-01",
+  "hire_date": "2026-06-30",
+  "reason": "workbook has no hire date; client input C17 pending",
+  "readback": "fresh E-2 UI value"
+}

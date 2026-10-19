@@ -1,0 +1,11 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "stage": "setup",
+  "database": "tajwal_qa_e20jul_after_setup",
+  "cloned_from": "tajwal_qa_e20jul",
+  "created": true,
+  "verification": "snapshot-db.py reported CREATE DATABASE after zero active source connections; clone remains isolated.",
+  "scope": "Pre-sheets checkpoint after E20 hire-date workaround, Annual tier setup, corrected and posted annual opening balance, July 5 and 6 approved leave requests, and the generic negative A-6 other-deduction category.",
+  "previous_checkpoint_preserved_as": "tajwal_qa_e20jul_setup_preleave_checkpoint",
+  "previous_checkpoint_note": "Earlier after_setup snapshot predated the leave requests and A-6 category; it was renamed, not modified or dropped."
+}

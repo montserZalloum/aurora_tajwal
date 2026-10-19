@@ -1,0 +1,15 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "screen": "P-8",
+  "actor": "U-104",
+  "subject_alias": "E20",
+  "month": "2026-07",
+  "outcome": "no_assessment_row",
+  "total_row_count": 0,
+  "pages_read": 1,
+  "assessment": null,
+  "payment_run_id": null,
+  "payment_run_version": null,
+  "note": "No matching July assessment row was visible; the payment P-2 attempt was refused before run creation."
+}

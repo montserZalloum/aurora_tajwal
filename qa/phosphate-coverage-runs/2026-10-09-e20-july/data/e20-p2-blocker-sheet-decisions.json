@@ -1,0 +1,61 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "route": "T-2 → T-16 → C-1",
+  "actors": [
+    {
+      "alias": "U-121",
+      "role": "department_preparer"
+    },
+    {
+      "alias": "U-112",
+      "role": "department_head"
+    },
+    {
+      "alias": "U-133",
+      "role": "hr"
+    },
+    {
+      "alias": "CR-E20-1",
+      "role": "external_client_rep"
+    }
+  ],
+  "dates": [
+    {
+      "date": "2026-07-02",
+      "source": "P-2 unapproved_days blocker",
+      "e20_identity": "not stored",
+      "already_locked": false,
+      "preparer_http_status": 200,
+      "department_head_http_status": 200,
+      "hr_http_status": 200,
+      "client_http_status": 200,
+      "final_locked": true,
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-03",
+      "source": "P-2 unapproved_days blocker",
+      "e20_identity": "not stored",
+      "already_locked": false,
+      "preparer_http_status": 200,
+      "department_head_http_status": 200,
+      "hr_http_status": 200,
+      "client_http_status": 200,
+      "final_locked": true,
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-30",
+      "source": "P-2 unapproved_days blocker",
+      "e20_identity": "not stored",
+      "already_locked": false,
+      "preparer_http_status": 200,
+      "department_head_http_status": 200,
+      "hr_http_status": 200,
+      "client_http_status": 200,
+      "final_locked": true,
+      "verdict": "PASS"
+    }
+  ]
+}

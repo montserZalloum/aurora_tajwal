@@ -1,0 +1,10 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "stage": "sheets",
+  "database": "tajwal_qa_e20jul_after_sheets",
+  "cloned_from": "tajwal_qa_e20jul",
+  "created": true,
+  "verification": "Created by scripts/snapshot-db.py after all API/app sessions were stopped and zero source connections were present.",
+  "scope": "After the final available July sheet approvals and blocker review; before payroll readbacks. July remains open.",
+  "preserved_prior_snapshot": "tajwal_qa_e20jul_sheets_pre_final_approvals"
+}

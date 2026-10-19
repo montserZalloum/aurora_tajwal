@@ -95,7 +95,7 @@ Settlement, payment instruction and payment-file work remain excluded as known p
 
 ## 12. Training arithmetic and deliberate simplifications
 
-The source E20 record missed July 5–6. The training has full exact attendance on all 16 September rostered dates, as requested for teaching. No September seeded holiday exists. It removes the source case's unauthorized extra half-hour, owner-ruling punch/rounding difference, nine date-level attendance mismatches, and any queue decisions. The training uses no leave, advance, allowance, one-off deduction, rest-day work, holiday work, daily-rate contract, or classification override.
+The source E20 July record had July 5–6 as paid annual leave (6 h + 12 h), not missed days, plus a 102 deduction. The training has full exact attendance on all 16 September rostered dates, as requested for teaching. No September seeded holiday exists. It removes the source case's unauthorized extra half-hour, owner-ruling punch/rounding difference, nine date-level attendance mismatches, and any queue decisions. The training uses no leave, advance, allowance, one-off deduction, rest-day work, holiday work, daily-rate contract, or classification override.
 
 Expected September classes: required 168.00h; actual 168.00h; paid basic 168.00h; paid overtime 0.00h; rest/holiday/leave 0.00h. Basic `780.1000 × (168 ÷ 168) = 780.1000`. Employee social security `min(780.1000, 3733.0000) × 7.5% = 58.5075`. Tax is `1.5050` as §2. Gross `780.1000`; deductions `58.5075 + 1.5050 = 60.0125`; net `780.1000 − 60.0125 = 720.0875`. Employer display is `780.1000 × 14.25% = 111.16425`; P-4 truncates to `111.1642`, not a worker deduction.
 

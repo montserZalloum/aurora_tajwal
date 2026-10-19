@@ -1,0 +1,40 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actor": "CR-E20-1",
+  "screen": "C-1 readClientSheets",
+  "date": "2026-07-14",
+  "row_count": 1,
+  "rows": [
+    {
+      "approval_available": true,
+      "rejection_available": true,
+      "pending_label_visible": true,
+      "completion_label_visible": false
+    }
+  ],
+  "history_entry_count": 3,
+  "history": [
+    {
+      "department_head_visible": false,
+      "hr_visible": false,
+      "client_rep_visible": false,
+      "approval_word_visible": false,
+      "rejection_word_visible": false
+    },
+    {
+      "department_head_visible": false,
+      "hr_visible": false,
+      "client_rep_visible": false,
+      "approval_word_visible": false,
+      "rejection_word_visible": false
+    },
+    {
+      "department_head_visible": false,
+      "hr_visible": false,
+      "client_rep_visible": false,
+      "approval_word_visible": false,
+      "rejection_word_visible": false
+    }
+  ]
+}

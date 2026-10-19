@@ -1,0 +1,37 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "alias": "E20",
+  "readback": "P-5 shared p5.readBalances action, U-133/HR",
+  "asOf": "2026-10-09",
+  "leaveType": "ANNUAL",
+  "contractYearAnchor": "2026-07-01",
+  "openingDays": "2.75",
+  "takenDays": "2.00",
+  "availableDays": "0.75",
+  "source": "تراكم",
+  "requests": [
+    {
+      "date": "2026-07-05",
+      "sourceHours": "6",
+      "uiRequestUnit": "whole calendar day",
+      "requestedDays": "1.00",
+      "status": "approved",
+      "annualLeaveTierPercentage": "100.00"
+    },
+    {
+      "date": "2026-07-06",
+      "sourceHours": "12",
+      "uiRequestUnit": "whole calendar day",
+      "requestedDays": "1.00",
+      "status": "approved",
+      "annualLeaveTierPercentage": "100.00"
+    }
+  ],
+  "limitation": {
+    "classification": "product",
+    "sourceHoursTotal": "18",
+    "submittedDayUnitsTotal": "2.00",
+    "detail": "P-5 accepts dates and whole calendar days; it cannot enter a 6-hour or 12-hour partial-day quantity. One date/day was entered for each source date, but the request does not preserve the two source hour quantities. Downstream paid/leave hours are read separately from the system."
+  },
+  "sqlMovementNote": "The read-only leave_balance rows are individual movements; each request row repeats taken=1 and available=-1. P-5 sums all movements, and its UI aggregate above is the current balance. Do not interpret a movement row as the aggregate balance."
+}

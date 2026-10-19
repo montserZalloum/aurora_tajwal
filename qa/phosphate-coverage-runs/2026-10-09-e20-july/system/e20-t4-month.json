@@ -1,0 +1,224 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "screen": "T-4",
+  "actor_role": "project_manager_read_only",
+  "month": "2026-07",
+  "subject_alias": "E20",
+  "days": [
+    {
+      "date": "2026-07-01",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-02",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-03",
+      "day_class": "جمعة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-04",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-05",
+      "day_class": "عمل",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-06",
+      "day_class": "عمل",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-07",
+      "day_class": "عمل",
+      "displayed_hours": "11.8",
+      "payable_seconds": 42420
+    },
+    {
+      "date": "2026-07-08",
+      "day_class": "عمل",
+      "displayed_hours": "11.8",
+      "payable_seconds": 42420
+    },
+    {
+      "date": "2026-07-09",
+      "day_class": "عمل",
+      "displayed_hours": "11.9",
+      "payable_seconds": 42840
+    },
+    {
+      "date": "2026-07-10",
+      "day_class": "عمل",
+      "displayed_hours": "12",
+      "payable_seconds": 43320
+    },
+    {
+      "date": "2026-07-11",
+      "day_class": "عمل",
+      "displayed_hours": "12",
+      "payable_seconds": 43260
+    },
+    {
+      "date": "2026-07-12",
+      "day_class": "عمل",
+      "displayed_hours": "2.6",
+      "payable_seconds": 9480
+    },
+    {
+      "date": "2026-07-13",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-14",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-15",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-16",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-17",
+      "day_class": "جمعة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-18",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-19",
+      "day_class": "عمل",
+      "displayed_hours": "5.2",
+      "payable_seconds": 18720
+    },
+    {
+      "date": "2026-07-20",
+      "day_class": "عمل",
+      "displayed_hours": "12",
+      "payable_seconds": 43020
+    },
+    {
+      "date": "2026-07-21",
+      "day_class": "عمل",
+      "displayed_hours": "12.4",
+      "payable_seconds": 44520
+    },
+    {
+      "date": "2026-07-22",
+      "day_class": "عمل",
+      "displayed_hours": "11.8",
+      "payable_seconds": 42300
+    },
+    {
+      "date": "2026-07-23",
+      "day_class": "عمل",
+      "displayed_hours": "12.2",
+      "payable_seconds": 43740
+    },
+    {
+      "date": "2026-07-24",
+      "day_class": "عمل",
+      "displayed_hours": "11.8",
+      "payable_seconds": 42540
+    },
+    {
+      "date": "2026-07-25",
+      "day_class": "عمل",
+      "displayed_hours": "11.9",
+      "payable_seconds": 42960
+    },
+    {
+      "date": "2026-07-26",
+      "day_class": "عمل",
+      "displayed_hours": "2.7",
+      "payable_seconds": 9600
+    },
+    {
+      "date": "2026-07-27",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-28",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-29",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-30",
+      "day_class": "راحة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    },
+    {
+      "date": "2026-07-31",
+      "day_class": "جمعة",
+      "displayed_hours": null,
+      "payable_seconds": null
+    }
+  ],
+  "total_fields": {
+    "device": {
+      "seconds": 511140
+    },
+    "payable": {
+      "seconds": 511140
+    },
+    "required": {
+      "seconds": 604800
+    },
+    "basic": {
+      "seconds": 509100
+    },
+    "ot_authorised": {
+      "seconds": 0
+    },
+    "ot_unauthorised": {
+      "seconds": 2040
+    },
+    "rest": {
+      "seconds": 0
+    },
+    "recorded_days": 14,
+    "zero_days": 0,
+    "out_of_roster_days": 0,
+    "unaccepted_out_of_roster_days": 0,
+    "adjusted_days": 0
+  }
+}

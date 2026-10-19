@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { RefreshCw, ArrowLeftRight, Wand2, Info, Plus, AlertTriangle, Trash2, Grid3x3 } from 'lucide-react'
-import { boundaryDayWindow, createCycleSchema, expandCycle } from '@tajwal/contracts'
+import { boundaryDayWindow, createCycleSchema, expandCycle, generateSchema } from '@tajwal/contracts'
 import type { CycleSegment, TransitionDayRule } from '@tajwal/contracts'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -419,6 +419,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function openGenerate(from?: GeneratedCyclePattern) {
     if (!selected) return
     generateCycle.reset()
+    setGenerateError(null)
     setGenerateForm(
       from
         ? { from: from.period_start, to: from.period_end, periodKind: from.period_kind, code: from.code }
@@ -435,21 +436,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
   const duplicateOf = updatesExisting ? undefined : sameCode[0]
 
+  const [generateError, setGenerateError] = useState<string | null>(null)
+
   function submitGenerate() {
     if (!selected) return
-    generateCycle.mutate({
-      id: selected.id,
-      body: {
-        from: generateForm.from,
-        to: generateForm.to,
-        period_kind: generateForm.periodKind,
-        // `.default([0])` in `generateSchema` — sent explicitly rather than left off, so
-        // the body matches the type `generateSchema` infers without re-validating a form
-        // whose fields are all otherwise free text the server itself is the judge of.
-        crew_offsets: [0],
-        pattern_codes: [generateForm.code.trim()],
-      },
+    // Checked here first, as `submitCreate` does: an empty «إلى تاريخ» used to reach the
+    // server as `to: ""` and come back as a bare 422.
+    const parsed = generateSchema.safeParse({
+      from: generateForm.from,
+      to: generateForm.to,
+      period_kind: generateForm.periodKind,
+      crew_offsets: [0],
+      pattern_codes: [generateForm.code.trim()],
     })
+    if (!parsed.success) {
+      const path = parsed.error.issues[0]?.path[0]
+      setGenerateError(
+        path === 'to' && generateForm.to !== ''
+          ? '«إلى تاريخ» يجب ألا يسبق «من تاريخ»'
+          : 'راجع الحقول — من تاريخ وإلى تاريخ ورمز النمط إلزامية، والتاريخ يجب أن يكون يوماً موجوداً (مثلاً 30 أيلول لا 31)',
+      )
+      return
+    }
+    setGenerateError(null)
+    generateCycle.mutate({ id: selected.id, body: parsed.data })
   }
 
   const summary = generateCycle.data
@@ -807,6 +817,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
         ) : (
           <>
+            {generateError && <div data-testid={TESTIDS.r2.generateError} className="text-[11px] text-red-600 font-semibold">{generateError}</div>}
             {generateCycle.isError && (
               <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر التوليد">
                 {generateCycle.error.messageAr || generateCycle.error.messageEn}

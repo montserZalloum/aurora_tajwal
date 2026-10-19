@@ -1,0 +1,151 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actors": [
+    {
+      "alias": "U-121",
+      "role": "department_preparer"
+    },
+    {
+      "alias": "U-140",
+      "role": "project_manager_reviewer"
+    }
+  ],
+  "items": [
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "blockerKind": "over_20h_span",
+      "routePath": "/attendance/punch-inspector",
+      "linkedItem": {
+        "opens": null,
+        "note": "T-2 resolver uses a screen route without a queue item key."
+      }
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-10",
+      "blockerKind": "unpaired_punch",
+      "routePath": "/attendance/queues",
+      "linkedItem": {
+        "opens": true,
+        "kind": "unpaired_punch",
+        "status": "open",
+        "admissibleResolutions": [
+          "paired",
+          "discarded"
+        ],
+        "resolutionControls": [
+          "استبعاد"
+        ],
+        "evidence": {}
+      }
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-12",
+      "blockerKind": "unpaired_punch",
+      "routePath": "/attendance/queues",
+      "linkedItem": {
+        "opens": true,
+        "kind": "unpaired_punch",
+        "status": "open",
+        "admissibleResolutions": [
+          "paired",
+          "discarded"
+        ],
+        "resolutionControls": [
+          "استبعاد"
+        ],
+        "evidence": {}
+      }
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "blockerKind": "manual_attendance_missing",
+      "routePath": "/attendance/daily-sheet",
+      "linkedItem": {
+        "opens": null,
+        "note": "T-2 resolver uses a screen route without a queue item key."
+      }
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "blockerKind": "unpaired_punch",
+      "routePath": "/attendance/queues",
+      "linkedItem": {
+        "opens": true,
+        "kind": "unpaired_punch",
+        "status": "open",
+        "admissibleResolutions": [
+          "paired",
+          "discarded"
+        ],
+        "resolutionControls": [
+          "استبعاد"
+        ],
+        "evidence": {}
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "blockerKind": "over_20h_span",
+      "routePath": "/attendance/punch-inspector",
+      "linkedItem": {
+        "opens": null,
+        "note": "T-2 resolver uses a screen route without a queue item key."
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "blockerKind": "over_24h_person_day",
+      "routePath": "/attendance/queues",
+      "linkedItem": {
+        "opens": true,
+        "kind": "over_24h_person_day",
+        "status": "open",
+        "admissibleResolutions": [
+          "acknowledged",
+          "corrected"
+        ],
+        "resolutionControls": [
+          "إقرار",
+          "تحقق من التصحيح"
+        ],
+        "evidence": {}
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "blockerKind": "over_20h_span",
+      "routePath": "/attendance/punch-inspector",
+      "linkedItem": {
+        "opens": null,
+        "note": "T-2 resolver uses a screen route without a queue item key."
+      }
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-23",
+      "blockerKind": "unpaired_punch",
+      "routePath": "/attendance/queues",
+      "linkedItem": {
+        "opens": true,
+        "kind": "unpaired_punch",
+        "status": "open",
+        "admissibleResolutions": [
+          "paired",
+          "discarded"
+        ],
+        "resolutionControls": [
+          "استبعاد"
+        ],
+        "evidence": {}
+      }
+    }
+  ]
+}

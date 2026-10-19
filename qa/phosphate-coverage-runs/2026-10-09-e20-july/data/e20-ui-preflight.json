@@ -1,0 +1,27 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "alias": "E20",
+  "actor": "U-133/HR",
+  "read_only": true,
+  "as_of": "2026-07-01",
+  "contract_count": 1,
+  "contracts": [
+    {
+      "attendanceType": "شفتات",
+      "payRate": "780.1000",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "ongoing": true
+    }
+  ],
+  "expected_contract_present": true,
+  "assignment_person_row_count": 1,
+  "assignment_pattern_a1_present": true,
+  "assignment_effective_dates": [
+    "2026-07-01"
+  ],
+  "expected_assignment_present": true,
+  "annual_leave_type_code": "ANNUAL",
+  "annual_leave_tiers": [],
+  "annual_schedule_complete": false
+}

@@ -7,12 +7,30 @@ Do not use this file as a learner handout. It maps the fictional course to QA ev
 - Selected run slice: cohort alias **E20**, case **C01** (fixed A1 day crew); supporting 168-hour requirement: **C04-A**.
 - QA run: `qa/phosphate-coverage-runs/2026-10-04-run-01/`, build `314f2517`; final run `01M46DQA3TNC2326GW1HYCKAND`. Learners use current main `a7bc9de1`.
 - Selection evidence: `calc/ui-cohort.json#employees[alias=E20]`; `REPORT.md` verdicts and `coverage-matrix.csv` rows C01/C04-A; hours: `system/attendance.json#totalsByAliasAndDayClass[alias=E20]`; differences: `compare/attendance-days.md#E20`; final payslip: `system/payslips.json#employees[alias=E20].lines`.
-- The original run payslip was basic/gross `658.2093`, employee social security `58.5075`, deductions `58.5075`, net `599.7018`; its basic formula was `780.1000 × (141.75 ÷ 168) = 658.209375`, truncated to four decimals. It also had `0.50` unauthorized overtime hours paid at zero. The training case uses different attendance and current-main tax rules, so this is not the training result.
+- The original run payslip was basic/gross `658.2093`, employee social security `58.5075`, deductions `58.5075`, net `599.7018`; its basic formula was `780.1000 × (141.75 ÷ 168) = 658.209375`, truncated to four decimals. It also had `0.50` unauthorized overtime hours paid at zero. That run did not reproduce the source month: its July 5–6 annual leave was approved with a 0% pay snapshot (F-05), so no leave line was paid, and the 102 deduction was never entered (C16, input). The training case uses different attendance and current-main tax rules, so this is not the training result.
+
+## Real source values vs fictional training values
+
+The course takes the employee's **contract setup** from the source workbook and invents everything else. Do not present course numbers as the source employee's July pay.
+
+| Item | Source workbook (Phosphate July 2026, SALARY row 46) | Course «رائد الوادي» |
+|---|---|---|
+| Identity, employee number, site, client, device, badge | real (not recorded here) | fictional |
+| Contract type / salary / pattern / required hours | شفتات / 780.1000 / A1 صباحي ثابت / 168 h | same values (taken from the source) |
+| Month | July 2026 | September 2026 (fictional) |
+| Worked hours | 143.5 h typed (AK46/AM46) | 168 h (fictional exact punches) |
+| Annual leave | 18 h paid, July 5 (6 h) + July 6 (12 h); pay `18 ÷ 240 × 780.1 = 58.5075` (BH46) | none |
+| Other deduction | 102.0000, typed constant in BM46 with no formula or label | none |
+| Social security | 58.5075 (7.5% of 780.1) | 58.5075 |
+| Income tax | none in the workbook | 1.5050 (current-main tax rules) |
+| Net | 564.3354 (bank 564.33) | 720.0875 |
+
+The source-employee comparison of the workbook against the system on current main is the QA run `qa/phosphate-coverage-runs/2026-10-09-e20-july/` (untracked).
 
 ## Fictional training scenario and substitutions
 
 - Training employee «رائد الوادي» is fictional. HR creates the employee number. The course enters no national ID, phone, bank account or IBAN.
-- Training month: **September 2026**. The cycle anchor is Sunday `2026-09-06`. The full roster has 16 work dates and 168 required hours; the course supplies exact attendance on all 16 dates. This deliberately completes the real E20 case's missed July 5–6 attendance for teaching; it is not a claim about source attendance.
+- Training month: **September 2026**. The cycle anchor is Sunday `2026-09-06`. The full roster has 16 work dates and 168 required hours; the course supplies exact attendance on all 16 dates. This deliberately replaces the source month for teaching; it is not a claim about source attendance. In the source workbook, July 5 and July 6 were **paid annual leave** (Annual sheet row 21: 6 h on July 5, 12 h on July 6; SALARY BG46 = 18 h), not missed work days.
 - Dates: hire, employment contract, assignment and badge mapping `2026-09-01` through exclusive `2026-10-01`; client commercial contract and work package `2026-09-01` through exclusive `2027-01-01`; department opens `2026-09-01`; approval chain and new-site grants start `2026-09-01` and remain open. Site/title/grade/device have no validity dates in their create forms. There is no June or other month obligation.
 - Site, client, department, title, grade, employee, device, account, PO, contract and package labels are fictional. The BioTime file is `files/wadi-nour-september-2026-biotime.xlsx`; it has serial `GPBIO001`, badge `88888888`, 32 events across the 16 work dates, 16 entries and 16 exits. No-DB parser output and exact first/last punches are in `_notes/resolutions.md` §9.
 - The generated pattern is `GP-A1-2026-09`: HP 12:00–18:00 on Sep 6 and 20; DY 06:00–18:00 on Sep 7–12 and Sep 21–26; HM 06:00–12:00 on Sep 13 and 27; rest Sep 1–5, Sep 14–19 and Sep 28–30. Twelve full shifts plus four half shifts give `12 × 12 + 4 × 6 = 168` hours. September has no seeded holiday (`packages/seed-data/src/core.ts:193-194`).
@@ -74,7 +92,7 @@ P-8 reports employer social security as `111.1643` after the database numeric ca
 6. **Product limitation:** P-11 opened from its menu lists only the current month and two months before it. September 2026 is selectable through **November 2026 only**. Walk this course by 2026-11-30. After that, shift the training month forward; choose a Sunday anchor, retain the HP/DY/HM/rest sequence and 16 work dates, then update every dated object, attendance punch, file and expected period. This replaces the July plan because July is outside P-11's menu window from October onward.
 7. The OCR implementation is a fixed stub that can overwrite a typed name with its suggested card reading. Lesson 09 corrects the name after image review and clears the national-ID and birth-date fields before continuing. This is a training-environment caveat, not learner identity data.
 8. P-8 employer-share display `111.1643` and P-4 display `111.1642` differ by `0.0001` because P-8's numeric cast rounds while the P-4 line builder truncates. Both are informational employer contributions.
-9. The full-attendance September data is a teaching substitution: unlike the source run's missed July days, all 16 rostered days are attended exactly. There is no September seeded holiday.
+9. The full-attendance September data is a teaching substitution: the source July month had 143.5 typed work hours plus 18 h paid annual leave (July 5–6) and a 102 deduction; the course has all 16 rostered days attended exactly, no leave and no deduction. There is no September seeded holiday.
 10. Static demo display roles for U-140/U-152 differ from their authorization-seed roles; access instructions use `api/db/seed/accounts.ts` and role names use `api/db/seed/access-control.ts`.
 11. No live-tenant read-only SQL was used to verify deployed seeds. Current-main source and checked-in seed data ground the planned values, but runtime passwords, whether the tax/SS seeds are loaded, and invitation delivery are environment-dependent.
 

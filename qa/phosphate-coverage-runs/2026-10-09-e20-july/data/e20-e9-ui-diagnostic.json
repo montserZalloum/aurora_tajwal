@@ -1,0 +1,36 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actor": "U-133/HR",
+  "screen": "E-9",
+  "rowCount": 14,
+  "editButtonCount": 14,
+  "disabledEditCount": 0,
+  "firstEditVisible": true,
+  "firstEditDisabled": false,
+  "clickResult": "clicked",
+  "formVisibleAfterClick": true,
+  "visibleFormCount": 0,
+  "dialogCount": 1,
+  "visibleDialogCount": 0,
+  "pageErrors": [],
+  "createVisible": false,
+  "batchPickerVisible": true,
+  "responses": [
+    {
+      "method": "GET",
+      "path": "/api/opening-balances/batches",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/opening-balances/batches/:id",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/opening-balances/batches/:id/reconciliation",
+      "status": 200
+    }
+  ]
+}

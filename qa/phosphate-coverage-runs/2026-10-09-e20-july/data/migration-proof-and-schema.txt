@@ -1,0 +1,1143 @@
+Build commit: 5faacc3e6f0d9153f991ae3331cb99560105f2ea
+BEGIN
+ version |                          name                           
+---------+---------------------------------------------------------
+ 0001    | 0001_extensions
+ 0002    | 0002_roles_and_grants
+ 0003    | 0003_legal_entity
+ 0004    | 0004_audit
+ 0005    | 0005_iam
+ 0006    | 0006_rules
+ 0007    | 0007_partitions
+ 0008    | 0008_platform
+ 0009    | 0009_override_ledger_trigger
+ 0010    | 0010_rule_kinds_attendance_policy
+ 0101    | 0101_org
+ 0102    | 0102_lookups_and_price_lists
+ 0103    | 0103_identity
+ 0104    | 0104_person_adjacent
+ 0105    | 0105_iam_completion
+ 0106    | 0106_triggers
+ 0107    | 0107_audit_actions_and_invitations
+ 0108    | 0108_price_list_item_lifecycle
+ 0109    | 0109_allowance_type_deduction
+ 0110    | 0110_grant_withdrawal
+ 0200    | 0200_rostering
+ 0201    | 0201_rostering_projections
+ 0202    | 0202_flip_preview
+ 0203    | 0203_cycle_name_en
+ 0204    | 0204_refresh_rostering_projection
+ 0205    | 0205_refresh_queue_consumed
+ 0206    | 0206_idempotency_released
+ 0207    | 0207_transition_day_boundary_split
+ 0208    | 0208_declaration_import_not_data_entry
+ 0297    | 0297_absence_reduction_per_period
+ 0298    | 0298_rostering_refresh_consumers
+ 0299    | 0299_rostering_day_grain
+ 0300    | 0300_attendance_ingestion
+ 0301    | 0301_attendance_record
+ 0302    | 0302_review_queue
+ 0303    | 0303_overtime_authorization
+ 0304    | 0304_devices_travel
+ 0305    | 0305_daily_sheet_sync
+ 0306    | 0306_partition_privileges
+ 0307    | 0307_import_batch_physical_rows
+ 0308    | 0308_review_queue_item_open_per_entity
+ 0309    | 0309_refresh_queue_generation
+ 0310    | 0310_rostering_day_jit_off
+ 0311    | 0311_pattern_scope_is_not_the_worker_department
+ 0320    | 0320_attendance_import_templates
+ 0400    | 0400_day_classification
+ 0401    | 0401_person_day_classification
+ 0402    | 0402_midnight_ph_decision_and_runs
+ 0403    | 0403_classification_roster_semantics
+ 0404    | 0404_classification_run_locked_skipped
+ 0405    | 0405_refresh_consumer_classification
+ 0406    | 0406_rule_set_window
+ 0407    | 0407_classification_request
+ 0408    | 0408_classification_coverage
+ 0409    | 0409_classification_missing_queue_kind
+ 0500    | 0500_payroll_setting_and_queue_kinds
+ 0501    | 0501_pay_cycle
+ 0502    | 0502_accounting_period
+ 0503    | 0503_payroll_run
+ 0504    | 0504_payslip
+ 0505    | 0505_rest_entitlement
+ 0506    | 0506_leave
+ 0507    | 0507_advances
+ 0508    | 0508_social_security
+ 0509    | 0509_income_tax_and_eos
+ 0510    | 0510_settlement_and_payment
+ 0511    | 0511_internal_transfer
+ 0512    | 0512_payroll_indexes
+ 0513    | 0513_contract_allowance_and_ss_enrolment
+ 0514    | 0514_frozen_run_immutable
+ 0515    | 0515_denominator_inversion_halt_and_leave_tier_archival
+ 0516    | 0516_ss_pot_missing_halt
+ 0517    | 0517_payslip_one_per_run_contract_half
+ 0518    | 0518_settlement_supersession
+ 0519    | 0519_payslip_line_leave_type
+ 0520    | 0520_payroll_run_classification_override
+ 0601    | 0601_approval_chains
+ 0602    | 0602_attendance_workflow_columns
+ 0603    | 0603_delegation_behaviour
+ 0604    | 0604_external_lifecycle
+ 0605    | 0605_close_policy
+ 0606    | 0606_notifications
+ 0607    | 0607_approval_subject_flag
+ 0608    | 0608_offboarded_side_required
+ 0609    | 0609_notification_contract_expired
+ 0610    | 0610_holiday_block_confirmation
+ 0611    | 0611_exchange_house_lookup
+ 0612    | 0612_person_document_title
+ 0613    | 0613_notification_classification_missing
+ 0701    | 0701_billing_contract_parameters
+ 0702    | 0702_billing_classification
+ 0703    | 0703_billing_lines
+ 0704    | 0704_invoices_templates_credit_notes
+ 0705    | 0705_corrections
+ 0706    | 0706_non_labor
+ 0707    | 0707_quotations
+ 0708    | 0708_profitability_coverage
+ 0709    | 0709_billing_queue_kinds
+ 0710    | 0710_price_list_item_unconfirmed
+ 0711    | 0711_credit_note_supersede
+ 0712    | 0712_signed_document_lines
+ 0713    | 0713_billing_run
+ 0714    | 0714_billing_corrections_link
+ 0715    | 0715_price_list_name
+ 0716    | 0716_classification_missing_kind_after_billing
+ 0720    | 0720_rules_audit_vocabulary
+ 0724    | 0724_attendance_closed_period_guard
+ 0725    | 0725_accounting_period_closed_lookup_index
+ 0726    | 0726_search_path_on_check_functions
+ 0727    | 0727_search_path_on_trigger_functions
+ 0728    | 0728_dry_run_kind_outcomes
+ 0729    | 0729_payment_file_void
+ 0730    | 0730_override_unmatched_halt
+ 0731    | 0731_negative_net_decisions
+ 0732    | 0732_negative_net_suspension_resolution
+ 0733    | 0733_negative_net_carry_targets_open_month
+ 0734    | 0734_negative_net_decision_lifecycle
+ 0735    | 0735_cycle_backed_assignments
+ 0736    | 0736_contract_allowance_input
+ 0738    | 0738_advance_schedule
+ 0745    | 0745_roster_coverage_exception
+ 0750    | 0750_manual_attendance_sources
+ 0751    | 0751_timesheet_import
+ 0800    | 0800_p8_migration
+ 0801    | 0801_p8_reporting
+ 0802    | 0802_p8_read_models
+ 0803    | 0803_notification_report_ready
+ 0835    | 0835_report_run_requested_exports
+ 0836    | 0836_report_run_failure_and_export_state
+ 0840    | 0840_fixed_payslip_statement_contract
+ 0841    | 0841_fixed_hire_date_count_measures
+ 0850    | 0850_standing_override_migration
+ 0851    | 0851_roster_coverage_exception_mover
+ 0852    | 0852_corpus_manual_cell_reason_name
+ 0853    | 0853_current_exception_chase_list
+ 0910    | 0910_reason_code_entity_key
+ 0930    | 0930_punch_pair_supersession
+ 1020    | 1020_external_session_rate_bucket
+ 1030    | 1030_dry_run_jobs
+ 1050    | 1050_travel_time_formula_comment
+ 1060    | 1060_rule_template_retirement
+ 1061    | 1061_flip_preview_cleanup
+ 1080    | 1080_overtime_active_overlap
+ 1090    | 1090_generated_pattern_last_generated_at
+ 1100    | 1100_classification_freshness_vocabulary
+ 1101    | 1101_classifier_version
+ 1102    | 1102_version_aware_classification_coverage
+ 1103    | 1103_classification_request_sources
+ 1110    | 1110_proposed_period_write_guards
+ 1111    | 1111_proposed_period_timesheet_code
+ 1112    | 1112_classification_run_failure_record
+ 1120    | 1120_attendance_approval_instances
+ 1121    | 1121_daily_sheet_rejection_flags
+ 1122    | 1122_attendance_day_approval
+ 1123    | 1123_retire_attendance_approval_projections
+ 1124    | 1124_payroll_approval_basis_and_null_department
+ 1125    | 1125_attendance_approval_change_events
+ 1126    | 1126_attendance_approval_reconciliation_cursor
+ 1127    | 1127_reserved_system_actor
+ 1128    | 1128_payroll_approval_basis_survives_workflow_reset
+ 1130    | 1130_approval_arrived_notification
+ 1131    | 1131_system_user_account_flag
+ 1132    | 1132_retire_attendance_client_approval
+ 1133    | 1133_drop_attendance_record_approval_projection
+ 1134    | 1134_attendance_period_guard_without_projection
+ 1135    | 1135_billing_line_approval_basis
+ 1136    | 1136_retire_billing_approval_override
+ 1137    | 1137_cross_phase_approval_seams
+ 1140    | 1140_person_day_overlap
+ 1150    | 1150_attendance_segments
+ 1151    | 1151_attendance_segment_exclusion
+ 1153    | 1153_punch_pair_version
+ 1155    | 1155_billing_line_roster_required
+ 1156    | 1156_attendance_segment_cutover
+ 1157    | 1157_remove_legacy_attendance_fields
+ 1158    | 1158_pay_model_error_halts
+ 1159    | 1159_price_list_all_grades
+ 1160    | 1160_sync_readiness_rejection_details
+ 1180    | 1180_migration_opening_post_reason_code
+ 1185    | 1185_od6_open_attendance_reprice
+ 1186    | 1186_client_final_classification_skip
+ 1187    | 1187_timesheet_client_final_refusal
+ 1188    | 1188_over_20h_review_item_attribution
+ 1190    | 1190_classification_run_subset_scope
+(184 rows)
+
+             table_name             |          column_name          |        data_type         
+------------------------------------+-------------------------------+--------------------------
+ attendance_adjustment              | id                            | text
+ attendance_adjustment              | attendance_record_id          | text
+ attendance_adjustment              | kind                          | text
+ attendance_adjustment              | from_seconds                  | integer
+ attendance_adjustment              | to_seconds                    | integer
+ attendance_adjustment              | seq                           | integer
+ attendance_adjustment              | reason_code_id                | text
+ attendance_adjustment              | note                          | text
+ attendance_adjustment              | override_id                   | text
+ attendance_adjustment              | rule_id                       | text
+ attendance_adjustment              | trace_id                      | text
+ attendance_adjustment              | actor_id                      | text
+ attendance_adjustment              | approved_by                   | text
+ attendance_adjustment              | at                            | timestamp with time zone
+ attendance_day_approval            | attendance_record_id          | text
+ attendance_day_approval            | legal_entity_id               | text
+ attendance_day_approval            | department_id                 | text
+ attendance_day_approval            | employment_contract_id        | text
+ attendance_day_approval            | person_id                     | text
+ attendance_day_approval            | person_name_ar                | text
+ attendance_day_approval            | job_no                        | text
+ attendance_day_approval            | entry_date                    | date
+ attendance_day_approval            | daily_sheet_id                | text
+ attendance_day_approval            | daily_sheet_status            | text
+ attendance_day_approval            | effective_client_chain_id     | text
+ attendance_day_approval            | approval_instance_id          | text
+ attendance_day_approval            | instance_state                | text
+ attendance_day_approval            | current_station_id            | text
+ attendance_day_approval            | current_station_since         | timestamp with time zone
+ attendance_day_approval            | approved_fingerprint          | text
+ attendance_day_approval            | current_station_name_ar       | text
+ attendance_day_approval            | structural_reason             | text
+ attendance_day_approval            | department_name_ar            | text
+ attendance_import_preview          | id                            | text
+ attendance_import_preview          | legal_entity_id               | text
+ attendance_import_preview          | template_id                   | text
+ attendance_import_preview          | template_version_id           | text
+ attendance_import_preview          | source_file_key               | text
+ attendance_import_preview          | source_file_name              | text
+ attendance_import_preview          | checksum                      | text
+ attendance_import_preview          | device_id                     | text
+ attendance_import_preview          | site_id                       | text
+ attendance_import_preview          | status                        | text
+ attendance_import_preview          | expires_at                    | timestamp with time zone
+ attendance_import_preview          | created_by                    | text
+ attendance_import_preview          | created_at                    | timestamp with time zone
+ attendance_import_preview          | confirmed_batch_id            | text
+ attendance_import_preview          | duplicate_of_batch_id         | text
+ attendance_import_preview          | columns                       | jsonb
+ attendance_import_preview          | preview_rows                  | jsonb
+ attendance_import_preview          | summary                       | jsonb
+ attendance_import_template         | id                            | text
+ attendance_import_template         | legal_entity_id               | text
+ attendance_import_template         | name                          | text
+ attendance_import_template         | is_system                     | boolean
+ attendance_import_template         | status                        | text
+ attendance_import_template         | created_by                    | text
+ attendance_import_template         | created_at                    | timestamp with time zone
+ attendance_import_template         | updated_by                    | text
+ attendance_import_template         | updated_at                    | timestamp with time zone
+ attendance_import_template         | archived_by                   | text
+ attendance_import_template         | archived_at                   | timestamp with time zone
+ attendance_import_template         | archive_reason                | text
+ attendance_import_template         | current_version_id            | text
+ attendance_import_template_version | id                            | text
+ attendance_import_template_version | template_id                   | text
+ attendance_import_template_version | version_no                    | integer
+ attendance_import_template_version | reader_mode                   | text
+ attendance_import_template_version | source_kind                   | text
+ attendance_import_template_version | file_type                     | text
+ attendance_import_template_version | delimiter                     | text
+ attendance_import_template_version | has_header                    | boolean
+ attendance_import_template_version | header_row                    | integer
+ attendance_import_template_version | sheet_name                    | text
+ attendance_import_template_version | sheet_index                   | integer
+ attendance_import_template_version | date_format                   | text
+ attendance_import_template_version | time_format                   | text
+ attendance_import_template_version | datetime_format               | text
+ attendance_import_template_version | mappings                      | jsonb
+ attendance_import_template_version | state_mapping                 | jsonb
+ attendance_import_template_version | created_by                    | text
+ attendance_import_template_version | created_at                    | timestamp with time zone
+ attendance_record                  | id                            | text
+ attendance_record                  | legal_entity_id               | text
+ attendance_record                  | person_id                     | text
+ attendance_record                  | employment_contract_id        | text
+ attendance_record                  | site_id                       | text
+ attendance_record                  | department_id                 | text
+ attendance_record                  | work_package_id               | text
+ attendance_record                  | entry_date                    | date
+ attendance_record                  | device_seconds                | integer
+ attendance_record                  | payable_seconds               | integer
+ attendance_record                  | source_flag                   | text
+ attendance_record                  | billable                      | boolean
+ attendance_record                  | cost_charged_to_department_id | text
+ attendance_record                  | out_of_roster                 | boolean
+ attendance_record                  | out_of_roster_accepted_by     | text
+ attendance_record                  | out_of_roster_accepted_at     | timestamp with time zone
+ attendance_record                  | punch_pair_id                 | text
+ attendance_record                  | captured_at                   | timestamp with time zone
+ attendance_record                  | synced_at                     | timestamp with time zone
+ attendance_record                  | captured_offline              | boolean
+ attendance_record                  | reference_slice_id            | text
+ attendance_record                  | stale_reference               | boolean
+ attendance_record                  | version                       | integer
+ attendance_record                  | trace_id                      | text
+ attendance_record                  | created_by                    | text
+ attendance_record                  | created_at                    | timestamp with time zone
+ attendance_record                  | updated_at                    | timestamp with time zone
+ attendance_record                  | voided_by_reattribution       | boolean
+ attendance_segment_cutover         | id                            | boolean
+ attendance_segment_cutover         | segments_required_from        | date
+ daily_sheet                        | id                            | text
+ daily_sheet                        | legal_entity_id               | text
+ daily_sheet                        | site_id                       | text
+ daily_sheet                        | department_id                 | text
+ daily_sheet                        | sheet_date                    | date
+ daily_sheet                        | template_id                   | text
+ daily_sheet                        | status                        | text
+ daily_sheet                        | supervisor_signed_by          | text
+ daily_sheet                        | supervisor_signed_at          | timestamp with time zone
+ daily_sheet                        | supervisor_signed_title_ar    | text
+ daily_sheet                        | client_signed_title_ar        | text
+ daily_sheet                        | client_signed_by              | text
+ daily_sheet                        | client_signed_at              | timestamp with time zone
+ daily_sheet                        | document_key                  | text
+ daily_sheet                        | note                          | text
+ daily_sheet                        | created_at                    | timestamp with time zone
+ daily_sheet                        | updated_at                    | timestamp with time zone
+ leave_accrual_window               | leave_type_id                 | text
+ leave_accrual_window               | legal_entity_id               | text
+ leave_accrual_window               | window_kind                   | text
+ leave_balance                      | id                            | text
+ leave_balance                      | legal_entity_id               | text
+ leave_balance                      | person_id                     | text
+ leave_balance                      | leave_type_id                 | text
+ leave_balance                      | as_of                         | date
+ leave_balance                      | opening_days                  | numeric
+ leave_balance                      | accrued                       | numeric
+ leave_balance                      | taken                         | numeric
+ leave_balance                      | adjusted                      | numeric
+ leave_balance                      | available                     | numeric
+ leave_balance                      | contract_year_anchor          | date
+ leave_balance                      | source                        | text
+ leave_balance                      | reason_code_id                | text
+ leave_balance                      | created_at                    | timestamp with time zone
+ leave_request                      | id                            | text
+ leave_request                      | legal_entity_id               | text
+ leave_request                      | person_id                     | text
+ leave_request                      | employment_contract_id        | text
+ leave_request                      | leave_type_id                 | text
+ leave_request                      | from_date                     | date
+ leave_request                      | to_date                       | date
+ leave_request                      | days                          | numeric
+ leave_request                      | status                        | text
+ leave_request                      | document_key                  | text
+ leave_request                      | approved_by                   | text
+ leave_request                      | capped_at_balance             | boolean
+ leave_request                      | tier_applied                  | jsonb
+ leave_request                      | requested_at                  | timestamp with time zone
+ leave_request                      | decided_at                    | timestamp with time zone
+ leave_request                      | counts_toward_rest_week       | boolean
+ leave_tier                         | leave_type_id                 | text
+ leave_tier                         | legal_entity_id               | text
+ leave_tier                         | sequence                      | integer
+ leave_tier                         | from_day                      | integer
+ leave_tier                         | to_day                        | integer
+ leave_tier                         | pay_percentage                | numeric
+ leave_tier                         | condition_kind                | text
+ leave_tier                         | condition_evidence_required   | boolean
+ leave_tier                         | archived_at                   | timestamp with time zone
+ leave_type                         | id                            | text
+ leave_type                         | legal_entity_id               | text
+ leave_type                         | code                          | text
+ leave_type                         | name_ar                       | text
+ leave_type                         | annual_entitlement_days       | numeric
+ leave_type                         | accrual_rule                  | text
+ leave_type                         | carries_over                  | boolean
+ leave_type                         | expires_with_contract_year    | boolean
+ leave_type                         | balance_cap_days              | numeric
+ leave_type                         | requires_document             | boolean
+ leave_type                         | direct_grant                  | boolean
+ leave_type                         | counts_toward_rest_week       | boolean
+ leave_type                         | archived_at                   | timestamp with time zone
+ leave_type                         | created_at                    | timestamp with time zone
+ person                             | id                            | text
+ person                             | legal_entity_id               | text
+ person                             | master_job_number             | text
+ person                             | name_ar                       | text
+ person                             | name_en                       | text
+ person                             | national_id                   | text
+ person                             | passport_no                   | text
+ person                             | nationality_id                | text
+ person                             | hire_date                     | date
+ person                             | birth_date                    | date
+ person                             | gender                        | text
+ person                             | status                        | text
+ person                             | ss_registered_wage            | numeric
+ person                             | ss_enrolled                   | boolean
+ person                             | ss_number                     | text
+ person                             | fingerprint_exempt            | boolean
+ person                             | primary_contract_id           | text
+ person                             | phone                         | text
+ person                             | notes                         | text
+ person                             | merged_into_person_id         | text
+ person                             | archived_at                   | timestamp with time zone
+ person                             | created_by                    | text
+ person                             | created_at                    | timestamp with time zone
+ person                             | ss_enrolled_from              | date
+ person_day_classification          | id                            | text
+ person_day_classification          | legal_entity_id               | text
+ person_day_classification          | person_id                     | text
+ person_day_classification          | entry_date                    | date
+ person_day_classification          | total_actual_seconds          | integer
+ person_day_classification          | statutory_basic_seconds       | integer
+ person_day_classification          | statutory_overtime_seconds    | integer
+ person_day_classification          | contract_count                | integer
+ person_day_classification          | contributing_contract_ids     | ARRAY
+ person_day_classification          | trace_id                      | text
+ person_day_classification          | concurrency_check_kind        | text
+ person_day_classification          | over_16h                      | boolean
+ person_day_classification          | over_24h                      | boolean
+ person_day_classification          | statutory_day_seconds         | integer
+ person_day_classification          | computed_at                   | timestamp with time zone
+ person_day_classification          | superseded_at                 | timestamp with time zone
+ person_day_classification          | superseded_by                 | text
+ person_day_classification          | summed_contract_seconds       | integer
+ person_day_classification          | interval_union_seconds        | integer
+ person_day_classification          | overlap_seconds               | integer
+ person_disbursement_profile        | id                            | text
+ person_disbursement_profile        | person_id                     | text
+ person_disbursement_profile        | channel                       | text
+ person_disbursement_profile        | bank_id                       | text
+ person_disbursement_profile        | iban                          | text
+ person_disbursement_profile        | swift                         | text
+ person_disbursement_profile        | account_name_en               | text
+ person_disbursement_profile        | exchange_house                | text
+ person_disbursement_profile        | wallet_provider               | text
+ person_disbursement_profile        | wallet_phone                  | text
+ person_disbursement_profile        | valid_from                    | date
+ person_disbursement_profile        | valid_to                      | date
+ person_disbursement_profile        | created_by                    | text
+ person_disbursement_profile        | created_at                    | timestamp with time zone
+ person_disbursement_profile        | exchange_house_id             | text
+ person_document                    | id                            | text
+ person_document                    | person_id                     | text
+ person_document                    | kind                          | text
+ person_document                    | object_key                    | text
+ person_document                    | content_type                  | text
+ person_document                    | uploaded_by                   | text
+ person_document                    | uploaded_at                   | timestamp with time zone
+ person_document                    | verified_by                   | text
+ person_document                    | verified_at                   | timestamp with time zone
+ person_document                    | ocr_fields                    | jsonb
+ person_document                    | expires_on                    | date
+ person_document                    | archived_at                   | timestamp with time zone
+ person_document                    | title                         | text
+ person_identifier                  | id                            | text
+ person_identifier                  | person_id                     | text
+ person_identifier                  | kind                          | text
+ person_identifier                  | value                         | text
+ person_identifier                  | scope_device_serial           | text
+ person_identifier                  | scope_site_id                 | text
+ person_identifier                  | valid_from                    | date
+ person_identifier                  | valid_to                      | date
+ person_identifier                  | source                        | text
+ person_identifier                  | created_by                    | text
+ person_identifier                  | created_at                    | timestamp with time zone
+ person_merge                       | id                            | text
+ person_merge                       | surviving_person_id           | text
+ person_merge                       | merged_person_id              | text
+ person_merge                       | merged_at                     | timestamp with time zone
+ person_merge                       | actor_id                      | text
+ person_merge                       | reason_code_id                | text
+ person_merge                       | note                          | text
+ person_merge                       | moved                         | jsonb
+ person_month_deduction             | id                            | text
+ person_month_deduction             | legal_entity_id               | text
+ person_month_deduction             | person_id                     | text
+ person_month_deduction             | year_month                    | character
+ person_month_deduction             | line_type                     | text
+ person_month_deduction             | payslip_line_id               | text
+ person_month_deduction             | payroll_run_id                | text
+ person_month_deduction             | status                        | text
+ person_month_deduction             | reserved_at                   | timestamp with time zone
+ person_month_deduction             | posted_at                     | timestamp with time zone
+ punch_event                        | id                            | text
+ punch_event                        | legal_entity_id               | text
+ punch_event                        | import_batch_id               | text
+ punch_event                        | source_row_no                 | integer
+ punch_event                        | device_serial                 | text
+ punch_event                        | device_name                   | text
+ punch_event                        | raw_badge                     | text
+ punch_event                        | punched_at                    | timestamp with time zone
+ punch_event                        | punch_state                   | text
+ punch_event                        | work_code                     | text
+ punch_event                        | work_code_alias               | text
+ punch_event                        | temperature                   | text
+ punch_event                        | mask                          | text
+ punch_event                        | data_source                   | text
+ punch_event                        | person_id                     | text
+ punch_event                        | resolution_status             | text
+ punch_event                        | resolution_reason             | text
+ punch_event                        | foreign_evidence              | jsonb
+ punch_event                        | entry_date_provisional        | date
+ punch_event                        | cleaning_state                | text
+ punch_event                        | created_at                    | timestamp with time zone
+ punch_event_2025_10                | id                            | text
+ punch_event_2025_10                | legal_entity_id               | text
+ punch_event_2025_10                | import_batch_id               | text
+ punch_event_2025_10                | source_row_no                 | integer
+ punch_event_2025_10                | device_serial                 | text
+ punch_event_2025_10                | device_name                   | text
+ punch_event_2025_10                | raw_badge                     | text
+ punch_event_2025_10                | punched_at                    | timestamp with time zone
+ punch_event_2025_10                | punch_state                   | text
+ punch_event_2025_10                | work_code                     | text
+ punch_event_2025_10                | work_code_alias               | text
+ punch_event_2025_10                | temperature                   | text
+ punch_event_2025_10                | mask                          | text
+ punch_event_2025_10                | data_source                   | text
+ punch_event_2025_10                | person_id                     | text
+ punch_event_2025_10                | resolution_status             | text
+ punch_event_2025_10                | resolution_reason             | text
+ punch_event_2025_10                | foreign_evidence              | jsonb
+ punch_event_2025_10                | entry_date_provisional        | date
+ punch_event_2025_10                | cleaning_state                | text
+ punch_event_2025_10                | created_at                    | timestamp with time zone
+ punch_event_2025_11                | id                            | text
+ punch_event_2025_11                | legal_entity_id               | text
+ punch_event_2025_11                | import_batch_id               | text
+ punch_event_2025_11                | source_row_no                 | integer
+ punch_event_2025_11                | device_serial                 | text
+ punch_event_2025_11                | device_name                   | text
+ punch_event_2025_11                | raw_badge                     | text
+ punch_event_2025_11                | punched_at                    | timestamp with time zone
+ punch_event_2025_11                | punch_state                   | text
+ punch_event_2025_11                | work_code                     | text
+ punch_event_2025_11                | work_code_alias               | text
+ punch_event_2025_11                | temperature                   | text
+ punch_event_2025_11                | mask                          | text
+ punch_event_2025_11                | data_source                   | text
+ punch_event_2025_11                | person_id                     | text
+ punch_event_2025_11                | resolution_status             | text
+ punch_event_2025_11                | resolution_reason             | text
+ punch_event_2025_11                | foreign_evidence              | jsonb
+ punch_event_2025_11                | entry_date_provisional        | date
+ punch_event_2025_11                | cleaning_state                | text
+ punch_event_2025_11                | created_at                    | timestamp with time zone
+ punch_event_2025_12                | id                            | text
+ punch_event_2025_12                | legal_entity_id               | text
+ punch_event_2025_12                | import_batch_id               | text
+ punch_event_2025_12                | source_row_no                 | integer
+ punch_event_2025_12                | device_serial                 | text
+ punch_event_2025_12                | device_name                   | text
+ punch_event_2025_12                | raw_badge                     | text
+ punch_event_2025_12                | punched_at                    | timestamp with time zone
+ punch_event_2025_12                | punch_state                   | text
+ punch_event_2025_12                | work_code                     | text
+ punch_event_2025_12                | work_code_alias               | text
+ punch_event_2025_12                | temperature                   | text
+ punch_event_2025_12                | mask                          | text
+ punch_event_2025_12                | data_source                   | text
+ punch_event_2025_12                | person_id                     | text
+ punch_event_2025_12                | resolution_status             | text
+ punch_event_2025_12                | resolution_reason             | text
+ punch_event_2025_12                | foreign_evidence              | jsonb
+ punch_event_2025_12                | entry_date_provisional        | date
+ punch_event_2025_12                | cleaning_state                | text
+ punch_event_2025_12                | created_at                    | timestamp with time zone
+ punch_event_2026_01                | id                            | text
+ punch_event_2026_01                | legal_entity_id               | text
+ punch_event_2026_01                | import_batch_id               | text
+ punch_event_2026_01                | source_row_no                 | integer
+ punch_event_2026_01                | device_serial                 | text
+ punch_event_2026_01                | device_name                   | text
+ punch_event_2026_01                | raw_badge                     | text
+ punch_event_2026_01                | punched_at                    | timestamp with time zone
+ punch_event_2026_01                | punch_state                   | text
+ punch_event_2026_01                | work_code                     | text
+ punch_event_2026_01                | work_code_alias               | text
+ punch_event_2026_01                | temperature                   | text
+ punch_event_2026_01                | mask                          | text
+ punch_event_2026_01                | data_source                   | text
+ punch_event_2026_01                | person_id                     | text
+ punch_event_2026_01                | resolution_status             | text
+ punch_event_2026_01                | resolution_reason             | text
+ punch_event_2026_01                | foreign_evidence              | jsonb
+ punch_event_2026_01                | entry_date_provisional        | date
+ punch_event_2026_01                | cleaning_state                | text
+ punch_event_2026_01                | created_at                    | timestamp with time zone
+ punch_event_2026_02                | id                            | text
+ punch_event_2026_02                | legal_entity_id               | text
+ punch_event_2026_02                | import_batch_id               | text
+ punch_event_2026_02                | source_row_no                 | integer
+ punch_event_2026_02                | device_serial                 | text
+ punch_event_2026_02                | device_name                   | text
+ punch_event_2026_02                | raw_badge                     | text
+ punch_event_2026_02                | punched_at                    | timestamp with time zone
+ punch_event_2026_02                | punch_state                   | text
+ punch_event_2026_02                | work_code                     | text
+ punch_event_2026_02                | work_code_alias               | text
+ punch_event_2026_02                | temperature                   | text
+ punch_event_2026_02                | mask                          | text
+ punch_event_2026_02                | data_source                   | text
+ punch_event_2026_02                | person_id                     | text
+ punch_event_2026_02                | resolution_status             | text
+ punch_event_2026_02                | resolution_reason             | text
+ punch_event_2026_02                | foreign_evidence              | jsonb
+ punch_event_2026_02                | entry_date_provisional        | date
+ punch_event_2026_02                | cleaning_state                | text
+ punch_event_2026_02                | created_at                    | timestamp with time zone
+ punch_event_2026_03                | id                            | text
+ punch_event_2026_03                | legal_entity_id               | text
+ punch_event_2026_03                | import_batch_id               | text
+ punch_event_2026_03                | source_row_no                 | integer
+ punch_event_2026_03                | device_serial                 | text
+ punch_event_2026_03                | device_name                   | text
+ punch_event_2026_03                | raw_badge                     | text
+ punch_event_2026_03                | punched_at                    | timestamp with time zone
+ punch_event_2026_03                | punch_state                   | text
+ punch_event_2026_03                | work_code                     | text
+ punch_event_2026_03                | work_code_alias               | text
+ punch_event_2026_03                | temperature                   | text
+ punch_event_2026_03                | mask                          | text
+ punch_event_2026_03                | data_source                   | text
+ punch_event_2026_03                | person_id                     | text
+ punch_event_2026_03                | resolution_status             | text
+ punch_event_2026_03                | resolution_reason             | text
+ punch_event_2026_03                | foreign_evidence              | jsonb
+ punch_event_2026_03                | entry_date_provisional        | date
+ punch_event_2026_03                | cleaning_state                | text
+ punch_event_2026_03                | created_at                    | timestamp with time zone
+ punch_event_2026_04                | id                            | text
+ punch_event_2026_04                | legal_entity_id               | text
+ punch_event_2026_04                | import_batch_id               | text
+ punch_event_2026_04                | source_row_no                 | integer
+ punch_event_2026_04                | device_serial                 | text
+ punch_event_2026_04                | device_name                   | text
+ punch_event_2026_04                | raw_badge                     | text
+ punch_event_2026_04                | punched_at                    | timestamp with time zone
+ punch_event_2026_04                | punch_state                   | text
+ punch_event_2026_04                | work_code                     | text
+ punch_event_2026_04                | work_code_alias               | text
+ punch_event_2026_04                | temperature                   | text
+ punch_event_2026_04                | mask                          | text
+ punch_event_2026_04                | data_source                   | text
+ punch_event_2026_04                | person_id                     | text
+ punch_event_2026_04                | resolution_status             | text
+ punch_event_2026_04                | resolution_reason             | text
+ punch_event_2026_04                | foreign_evidence              | jsonb
+ punch_event_2026_04                | entry_date_provisional        | date
+ punch_event_2026_04                | cleaning_state                | text
+ punch_event_2026_04                | created_at                    | timestamp with time zone
+ punch_event_2026_05                | id                            | text
+ punch_event_2026_05                | legal_entity_id               | text
+ punch_event_2026_05                | import_batch_id               | text
+ punch_event_2026_05                | source_row_no                 | integer
+ punch_event_2026_05                | device_serial                 | text
+ punch_event_2026_05                | device_name                   | text
+ punch_event_2026_05                | raw_badge                     | text
+ punch_event_2026_05                | punched_at                    | timestamp with time zone
+ punch_event_2026_05                | punch_state                   | text
+ punch_event_2026_05                | work_code                     | text
+ punch_event_2026_05                | work_code_alias               | text
+ punch_event_2026_05                | temperature                   | text
+ punch_event_2026_05                | mask                          | text
+ punch_event_2026_05                | data_source                   | text
+ punch_event_2026_05                | person_id                     | text
+ punch_event_2026_05                | resolution_status             | text
+ punch_event_2026_05                | resolution_reason             | text
+ punch_event_2026_05                | foreign_evidence              | jsonb
+ punch_event_2026_05                | entry_date_provisional        | date
+ punch_event_2026_05                | cleaning_state                | text
+ punch_event_2026_05                | created_at                    | timestamp with time zone
+ punch_event_2026_06                | id                            | text
+ punch_event_2026_06                | legal_entity_id               | text
+ punch_event_2026_06                | import_batch_id               | text
+ punch_event_2026_06                | source_row_no                 | integer
+ punch_event_2026_06                | device_serial                 | text
+ punch_event_2026_06                | device_name                   | text
+ punch_event_2026_06                | raw_badge                     | text
+ punch_event_2026_06                | punched_at                    | timestamp with time zone
+ punch_event_2026_06                | punch_state                   | text
+ punch_event_2026_06                | work_code                     | text
+ punch_event_2026_06                | work_code_alias               | text
+ punch_event_2026_06                | temperature                   | text
+ punch_event_2026_06                | mask                          | text
+ punch_event_2026_06                | data_source                   | text
+ punch_event_2026_06                | person_id                     | text
+ punch_event_2026_06                | resolution_status             | text
+ punch_event_2026_06                | resolution_reason             | text
+ punch_event_2026_06                | foreign_evidence              | jsonb
+ punch_event_2026_06                | entry_date_provisional        | date
+ punch_event_2026_06                | cleaning_state                | text
+ punch_event_2026_06                | created_at                    | timestamp with time zone
+ punch_event_2026_07                | id                            | text
+ punch_event_2026_07                | legal_entity_id               | text
+ punch_event_2026_07                | import_batch_id               | text
+ punch_event_2026_07                | source_row_no                 | integer
+ punch_event_2026_07                | device_serial                 | text
+ punch_event_2026_07                | device_name                   | text
+ punch_event_2026_07                | raw_badge                     | text
+ punch_event_2026_07                | punched_at                    | timestamp with time zone
+ punch_event_2026_07                | punch_state                   | text
+ punch_event_2026_07                | work_code                     | text
+ punch_event_2026_07                | work_code_alias               | text
+ punch_event_2026_07                | temperature                   | text
+ punch_event_2026_07                | mask                          | text
+ punch_event_2026_07                | data_source                   | text
+ punch_event_2026_07                | person_id                     | text
+ punch_event_2026_07                | resolution_status             | text
+ punch_event_2026_07                | resolution_reason             | text
+ punch_event_2026_07                | foreign_evidence              | jsonb
+ punch_event_2026_07                | entry_date_provisional        | date
+ punch_event_2026_07                | cleaning_state                | text
+ punch_event_2026_07                | created_at                    | timestamp with time zone
+ punch_event_2026_08                | id                            | text
+ punch_event_2026_08                | legal_entity_id               | text
+ punch_event_2026_08                | import_batch_id               | text
+ punch_event_2026_08                | source_row_no                 | integer
+ punch_event_2026_08                | device_serial                 | text
+ punch_event_2026_08                | device_name                   | text
+ punch_event_2026_08                | raw_badge                     | text
+ punch_event_2026_08                | punched_at                    | timestamp with time zone
+ punch_event_2026_08                | punch_state                   | text
+ punch_event_2026_08                | work_code                     | text
+ punch_event_2026_08                | work_code_alias               | text
+ punch_event_2026_08                | temperature                   | text
+ punch_event_2026_08                | mask                          | text
+ punch_event_2026_08                | data_source                   | text
+ punch_event_2026_08                | person_id                     | text
+ punch_event_2026_08                | resolution_status             | text
+ punch_event_2026_08                | resolution_reason             | text
+ punch_event_2026_08                | foreign_evidence              | jsonb
+ punch_event_2026_08                | entry_date_provisional        | date
+ punch_event_2026_08                | cleaning_state                | text
+ punch_event_2026_08                | created_at                    | timestamp with time zone
+ punch_event_2026_09                | id                            | text
+ punch_event_2026_09                | legal_entity_id               | text
+ punch_event_2026_09                | import_batch_id               | text
+ punch_event_2026_09                | source_row_no                 | integer
+ punch_event_2026_09                | device_serial                 | text
+ punch_event_2026_09                | device_name                   | text
+ punch_event_2026_09                | raw_badge                     | text
+ punch_event_2026_09                | punched_at                    | timestamp with time zone
+ punch_event_2026_09                | punch_state                   | text
+ punch_event_2026_09                | work_code                     | text
+ punch_event_2026_09                | work_code_alias               | text
+ punch_event_2026_09                | temperature                   | text
+ punch_event_2026_09                | mask                          | text
+ punch_event_2026_09                | data_source                   | text
+ punch_event_2026_09                | person_id                     | text
+ punch_event_2026_09                | resolution_status             | text
+ punch_event_2026_09                | resolution_reason             | text
+ punch_event_2026_09                | foreign_evidence              | jsonb
+ punch_event_2026_09                | entry_date_provisional        | date
+ punch_event_2026_09                | cleaning_state                | text
+ punch_event_2026_09                | created_at                    | timestamp with time zone
+ punch_event_2026_10                | id                            | text
+ punch_event_2026_10                | legal_entity_id               | text
+ punch_event_2026_10                | import_batch_id               | text
+ punch_event_2026_10                | source_row_no                 | integer
+ punch_event_2026_10                | device_serial                 | text
+ punch_event_2026_10                | device_name                   | text
+ punch_event_2026_10                | raw_badge                     | text
+ punch_event_2026_10                | punched_at                    | timestamp with time zone
+ punch_event_2026_10                | punch_state                   | text
+ punch_event_2026_10                | work_code                     | text
+ punch_event_2026_10                | work_code_alias               | text
+ punch_event_2026_10                | temperature                   | text
+ punch_event_2026_10                | mask                          | text
+ punch_event_2026_10                | data_source                   | text
+ punch_event_2026_10                | person_id                     | text
+ punch_event_2026_10                | resolution_status             | text
+ punch_event_2026_10                | resolution_reason             | text
+ punch_event_2026_10                | foreign_evidence              | jsonb
+ punch_event_2026_10                | entry_date_provisional        | date
+ punch_event_2026_10                | cleaning_state                | text
+ punch_event_2026_10                | created_at                    | timestamp with time zone
+ punch_event_2026_11                | id                            | text
+ punch_event_2026_11                | legal_entity_id               | text
+ punch_event_2026_11                | import_batch_id               | text
+ punch_event_2026_11                | source_row_no                 | integer
+ punch_event_2026_11                | device_serial                 | text
+ punch_event_2026_11                | device_name                   | text
+ punch_event_2026_11                | raw_badge                     | text
+ punch_event_2026_11                | punched_at                    | timestamp with time zone
+ punch_event_2026_11                | punch_state                   | text
+ punch_event_2026_11                | work_code                     | text
+ punch_event_2026_11                | work_code_alias               | text
+ punch_event_2026_11                | temperature                   | text
+ punch_event_2026_11                | mask                          | text
+ punch_event_2026_11                | data_source                   | text
+ punch_event_2026_11                | person_id                     | text
+ punch_event_2026_11                | resolution_status             | text
+ punch_event_2026_11                | resolution_reason             | text
+ punch_event_2026_11                | foreign_evidence              | jsonb
+ punch_event_2026_11                | entry_date_provisional        | date
+ punch_event_2026_11                | cleaning_state                | text
+ punch_event_2026_11                | created_at                    | timestamp with time zone
+ punch_event_2026_12                | id                            | text
+ punch_event_2026_12                | legal_entity_id               | text
+ punch_event_2026_12                | import_batch_id               | text
+ punch_event_2026_12                | source_row_no                 | integer
+ punch_event_2026_12                | device_serial                 | text
+ punch_event_2026_12                | device_name                   | text
+ punch_event_2026_12                | raw_badge                     | text
+ punch_event_2026_12                | punched_at                    | timestamp with time zone
+ punch_event_2026_12                | punch_state                   | text
+ punch_event_2026_12                | work_code                     | text
+ punch_event_2026_12                | work_code_alias               | text
+ punch_event_2026_12                | temperature                   | text
+ punch_event_2026_12                | mask                          | text
+ punch_event_2026_12                | data_source                   | text
+ punch_event_2026_12                | person_id                     | text
+ punch_event_2026_12                | resolution_status             | text
+ punch_event_2026_12                | resolution_reason             | text
+ punch_event_2026_12                | foreign_evidence              | jsonb
+ punch_event_2026_12                | entry_date_provisional        | date
+ punch_event_2026_12                | cleaning_state                | text
+ punch_event_2026_12                | created_at                    | timestamp with time zone
+ punch_event_2027_01                | id                            | text
+ punch_event_2027_01                | legal_entity_id               | text
+ punch_event_2027_01                | import_batch_id               | text
+ punch_event_2027_01                | source_row_no                 | integer
+ punch_event_2027_01                | device_serial                 | text
+ punch_event_2027_01                | device_name                   | text
+ punch_event_2027_01                | raw_badge                     | text
+ punch_event_2027_01                | punched_at                    | timestamp with time zone
+ punch_event_2027_01                | punch_state                   | text
+ punch_event_2027_01                | work_code                     | text
+ punch_event_2027_01                | work_code_alias               | text
+ punch_event_2027_01                | temperature                   | text
+ punch_event_2027_01                | mask                          | text
+ punch_event_2027_01                | data_source                   | text
+ punch_event_2027_01                | person_id                     | text
+ punch_event_2027_01                | resolution_status             | text
+ punch_event_2027_01                | resolution_reason             | text
+ punch_event_2027_01                | foreign_evidence              | jsonb
+ punch_event_2027_01                | entry_date_provisional        | date
+ punch_event_2027_01                | cleaning_state                | text
+ punch_event_2027_01                | created_at                    | timestamp with time zone
+ punch_event_2027_02                | id                            | text
+ punch_event_2027_02                | legal_entity_id               | text
+ punch_event_2027_02                | import_batch_id               | text
+ punch_event_2027_02                | source_row_no                 | integer
+ punch_event_2027_02                | device_serial                 | text
+ punch_event_2027_02                | device_name                   | text
+ punch_event_2027_02                | raw_badge                     | text
+ punch_event_2027_02                | punched_at                    | timestamp with time zone
+ punch_event_2027_02                | punch_state                   | text
+ punch_event_2027_02                | work_code                     | text
+ punch_event_2027_02                | work_code_alias               | text
+ punch_event_2027_02                | temperature                   | text
+ punch_event_2027_02                | mask                          | text
+ punch_event_2027_02                | data_source                   | text
+ punch_event_2027_02                | person_id                     | text
+ punch_event_2027_02                | resolution_status             | text
+ punch_event_2027_02                | resolution_reason             | text
+ punch_event_2027_02                | foreign_evidence              | jsonb
+ punch_event_2027_02                | entry_date_provisional        | date
+ punch_event_2027_02                | cleaning_state                | text
+ punch_event_2027_02                | created_at                    | timestamp with time zone
+ punch_event_2027_03                | id                            | text
+ punch_event_2027_03                | legal_entity_id               | text
+ punch_event_2027_03                | import_batch_id               | text
+ punch_event_2027_03                | source_row_no                 | integer
+ punch_event_2027_03                | device_serial                 | text
+ punch_event_2027_03                | device_name                   | text
+ punch_event_2027_03                | raw_badge                     | text
+ punch_event_2027_03                | punched_at                    | timestamp with time zone
+ punch_event_2027_03                | punch_state                   | text
+ punch_event_2027_03                | work_code                     | text
+ punch_event_2027_03                | work_code_alias               | text
+ punch_event_2027_03                | temperature                   | text
+ punch_event_2027_03                | mask                          | text
+ punch_event_2027_03                | data_source                   | text
+ punch_event_2027_03                | person_id                     | text
+ punch_event_2027_03                | resolution_status             | text
+ punch_event_2027_03                | resolution_reason             | text
+ punch_event_2027_03                | foreign_evidence              | jsonb
+ punch_event_2027_03                | entry_date_provisional        | date
+ punch_event_2027_03                | cleaning_state                | text
+ punch_event_2027_03                | created_at                    | timestamp with time zone
+ punch_event_2027_04                | id                            | text
+ punch_event_2027_04                | legal_entity_id               | text
+ punch_event_2027_04                | import_batch_id               | text
+ punch_event_2027_04                | source_row_no                 | integer
+ punch_event_2027_04                | device_serial                 | text
+ punch_event_2027_04                | device_name                   | text
+ punch_event_2027_04                | raw_badge                     | text
+ punch_event_2027_04                | punched_at                    | timestamp with time zone
+ punch_event_2027_04                | punch_state                   | text
+ punch_event_2027_04                | work_code                     | text
+ punch_event_2027_04                | work_code_alias               | text
+ punch_event_2027_04                | temperature                   | text
+ punch_event_2027_04                | mask                          | text
+ punch_event_2027_04                | data_source                   | text
+ punch_event_2027_04                | person_id                     | text
+ punch_event_2027_04                | resolution_status             | text
+ punch_event_2027_04                | resolution_reason             | text
+ punch_event_2027_04                | foreign_evidence              | jsonb
+ punch_event_2027_04                | entry_date_provisional        | date
+ punch_event_2027_04                | cleaning_state                | text
+ punch_event_2027_04                | created_at                    | timestamp with time zone
+ punch_event_2027_05                | id                            | text
+ punch_event_2027_05                | legal_entity_id               | text
+ punch_event_2027_05                | import_batch_id               | text
+ punch_event_2027_05                | source_row_no                 | integer
+ punch_event_2027_05                | device_serial                 | text
+ punch_event_2027_05                | device_name                   | text
+ punch_event_2027_05                | raw_badge                     | text
+ punch_event_2027_05                | punched_at                    | timestamp with time zone
+ punch_event_2027_05                | punch_state                   | text
+ punch_event_2027_05                | work_code                     | text
+ punch_event_2027_05                | work_code_alias               | text
+ punch_event_2027_05                | temperature                   | text
+ punch_event_2027_05                | mask                          | text
+ punch_event_2027_05                | data_source                   | text
+ punch_event_2027_05                | person_id                     | text
+ punch_event_2027_05                | resolution_status             | text
+ punch_event_2027_05                | resolution_reason             | text
+ punch_event_2027_05                | foreign_evidence              | jsonb
+ punch_event_2027_05                | entry_date_provisional        | date
+ punch_event_2027_05                | cleaning_state                | text
+ punch_event_2027_05                | created_at                    | timestamp with time zone
+ punch_event_2027_06                | id                            | text
+ punch_event_2027_06                | legal_entity_id               | text
+ punch_event_2027_06                | import_batch_id               | text
+ punch_event_2027_06                | source_row_no                 | integer
+ punch_event_2027_06                | device_serial                 | text
+ punch_event_2027_06                | device_name                   | text
+ punch_event_2027_06                | raw_badge                     | text
+ punch_event_2027_06                | punched_at                    | timestamp with time zone
+ punch_event_2027_06                | punch_state                   | text
+ punch_event_2027_06                | work_code                     | text
+ punch_event_2027_06                | work_code_alias               | text
+ punch_event_2027_06                | temperature                   | text
+ punch_event_2027_06                | mask                          | text
+ punch_event_2027_06                | data_source                   | text
+ punch_event_2027_06                | person_id                     | text
+ punch_event_2027_06                | resolution_status             | text
+ punch_event_2027_06                | resolution_reason             | text
+ punch_event_2027_06                | foreign_evidence              | jsonb
+ punch_event_2027_06                | entry_date_provisional        | date
+ punch_event_2027_06                | cleaning_state                | text
+ punch_event_2027_06                | created_at                    | timestamp with time zone
+ punch_event_2027_07                | id                            | text
+ punch_event_2027_07                | legal_entity_id               | text
+ punch_event_2027_07                | import_batch_id               | text
+ punch_event_2027_07                | source_row_no                 | integer
+ punch_event_2027_07                | device_serial                 | text
+ punch_event_2027_07                | device_name                   | text
+ punch_event_2027_07                | raw_badge                     | text
+ punch_event_2027_07                | punched_at                    | timestamp with time zone
+ punch_event_2027_07                | punch_state                   | text
+ punch_event_2027_07                | work_code                     | text
+ punch_event_2027_07                | work_code_alias               | text
+ punch_event_2027_07                | temperature                   | text
+ punch_event_2027_07                | mask                          | text
+ punch_event_2027_07                | data_source                   | text
+ punch_event_2027_07                | person_id                     | text
+ punch_event_2027_07                | resolution_status             | text
+ punch_event_2027_07                | resolution_reason             | text
+ punch_event_2027_07                | foreign_evidence              | jsonb
+ punch_event_2027_07                | entry_date_provisional        | date
+ punch_event_2027_07                | cleaning_state                | text
+ punch_event_2027_07                | created_at                    | timestamp with time zone
+ punch_event_2027_08                | id                            | text
+ punch_event_2027_08                | legal_entity_id               | text
+ punch_event_2027_08                | import_batch_id               | text
+ punch_event_2027_08                | source_row_no                 | integer
+ punch_event_2027_08                | device_serial                 | text
+ punch_event_2027_08                | device_name                   | text
+ punch_event_2027_08                | raw_badge                     | text
+ punch_event_2027_08                | punched_at                    | timestamp with time zone
+ punch_event_2027_08                | punch_state                   | text
+ punch_event_2027_08                | work_code                     | text
+ punch_event_2027_08                | work_code_alias               | text
+ punch_event_2027_08                | temperature                   | text
+ punch_event_2027_08                | mask                          | text
+ punch_event_2027_08                | data_source                   | text
+ punch_event_2027_08                | person_id                     | text
+ punch_event_2027_08                | resolution_status             | text
+ punch_event_2027_08                | resolution_reason             | text
+ punch_event_2027_08                | foreign_evidence              | jsonb
+ punch_event_2027_08                | entry_date_provisional        | date
+ punch_event_2027_08                | cleaning_state                | text
+ punch_event_2027_08                | created_at                    | timestamp with time zone
+ punch_event_2027_09                | id                            | text
+ punch_event_2027_09                | legal_entity_id               | text
+ punch_event_2027_09                | import_batch_id               | text
+ punch_event_2027_09                | source_row_no                 | integer
+ punch_event_2027_09                | device_serial                 | text
+ punch_event_2027_09                | device_name                   | text
+ punch_event_2027_09                | raw_badge                     | text
+ punch_event_2027_09                | punched_at                    | timestamp with time zone
+ punch_event_2027_09                | punch_state                   | text
+ punch_event_2027_09                | work_code                     | text
+ punch_event_2027_09                | work_code_alias               | text
+ punch_event_2027_09                | temperature                   | text
+ punch_event_2027_09                | mask                          | text
+ punch_event_2027_09                | data_source                   | text
+ punch_event_2027_09                | person_id                     | text
+ punch_event_2027_09                | resolution_status             | text
+ punch_event_2027_09                | resolution_reason             | text
+ punch_event_2027_09                | foreign_evidence              | jsonb
+ punch_event_2027_09                | entry_date_provisional        | date
+ punch_event_2027_09                | cleaning_state                | text
+ punch_event_2027_09                | created_at                    | timestamp with time zone
+ punch_event_2027_10                | id                            | text
+ punch_event_2027_10                | legal_entity_id               | text
+ punch_event_2027_10                | import_batch_id               | text
+ punch_event_2027_10                | source_row_no                 | integer
+ punch_event_2027_10                | device_serial                 | text
+ punch_event_2027_10                | device_name                   | text
+ punch_event_2027_10                | raw_badge                     | text
+ punch_event_2027_10                | punched_at                    | timestamp with time zone
+ punch_event_2027_10                | punch_state                   | text
+ punch_event_2027_10                | work_code                     | text
+ punch_event_2027_10                | work_code_alias               | text
+ punch_event_2027_10                | temperature                   | text
+ punch_event_2027_10                | mask                          | text
+ punch_event_2027_10                | data_source                   | text
+ punch_event_2027_10                | person_id                     | text
+ punch_event_2027_10                | resolution_status             | text
+ punch_event_2027_10                | resolution_reason             | text
+ punch_event_2027_10                | foreign_evidence              | jsonb
+ punch_event_2027_10                | entry_date_provisional        | date
+ punch_event_2027_10                | cleaning_state                | text
+ punch_event_2027_10                | created_at                    | timestamp with time zone
+ punch_event_default                | id                            | text
+ punch_event_default                | legal_entity_id               | text
+ punch_event_default                | import_batch_id               | text
+ punch_event_default                | source_row_no                 | integer
+ punch_event_default                | device_serial                 | text
+ punch_event_default                | device_name                   | text
+ punch_event_default                | raw_badge                     | text
+ punch_event_default                | punched_at                    | timestamp with time zone
+ punch_event_default                | punch_state                   | text
+ punch_event_default                | work_code                     | text
+ punch_event_default                | work_code_alias               | text
+ punch_event_default                | temperature                   | text
+ punch_event_default                | mask                          | text
+ punch_event_default                | data_source                   | text
+ punch_event_default                | person_id                     | text
+ punch_event_default                | resolution_status             | text
+ punch_event_default                | resolution_reason             | text
+ punch_event_default                | foreign_evidence              | jsonb
+ punch_event_default                | entry_date_provisional        | date
+ punch_event_default                | cleaning_state                | text
+ punch_event_default                | created_at                    | timestamp with time zone
+ punch_pair                         | id                            | text
+ punch_pair                         | legal_entity_id               | text
+ punch_pair                         | in_event_id                   | text
+ punch_pair                         | in_event_punched_at           | timestamp with time zone
+ punch_pair                         | out_event_id                  | text
+ punch_pair                         | out_event_punched_at          | timestamp with time zone
+ punch_pair                         | in_at                         | timestamp with time zone
+ punch_pair                         | out_at                        | timestamp with time zone
+ punch_pair                         | entry_date                    | date
+ punch_pair                         | duration_seconds              | integer
+ punch_pair                         | crosses_midnight              | boolean
+ punch_pair                         | pairing_method                | text
+ punch_pair                         | confidence                    | text
+ punch_pair                         | person_id                     | text
+ punch_pair                         | employment_contract_id        | text
+ punch_pair                         | import_batch_id               | text
+ punch_pair                         | review_item_id                | text
+ punch_pair                         | reason_code_id                | text
+ punch_pair                         | note                          | text
+ punch_pair                         | created_by                    | text
+ punch_pair                         | created_at                    | timestamp with time zone
+ punch_pair                         | superseded_by_pair_id         | text
+ punch_pair                         | origin                        | text
+ punch_pair                         | accepted_by                   | text
+ punch_pair                         | accepted_at                   | timestamp with time zone
+ punch_pair                         | suggested_in_at               | timestamp with time zone
+ punch_pair                         | suggested_out_at              | timestamp with time zone
+ punch_pair                         | held_by_item_id               | text
+ punch_pair                         | version                       | integer
+ rm_attendance_day                  | legal_entity_id               | text
+ rm_attendance_day                  | client_id                     | text
+ rm_attendance_day                  | site_id                       | text
+ rm_attendance_day                  | department_id                 | text
+ rm_attendance_day                  | work_package_id               | text
+ rm_attendance_day                  | master_job_number             | text
+ rm_attendance_day                  | person_name_ar                | text
+ rm_attendance_day                  | site_name_ar                  | text
+ rm_attendance_day                  | department_name_ar            | text
+ rm_attendance_day                  | basic_seconds                 | integer
+ rm_attendance_day                  | overtime_seconds              | integer
+ rm_attendance_day                  | rest_day_seconds              | integer
+ rm_attendance_day                  | holiday_seconds               | integer
+ rm_attendance_day                  | total_seconds                 | integer
+ rm_attendance_day                  | entry_date                    | date
+ rm_person                          | legal_entity_id               | text
+ rm_person                          | client_id                     | text
+ rm_person                          | site_id                       | text
+ rm_person                          | department_id                 | text
+ rm_person                          | work_package_id               | text
+ rm_person                          | person_id                     | text
+ rm_person                          | master_job_number             | text
+ rm_person                          | name_ar                       | text
+ rm_person                          | nationality_code              | text
+ rm_person                          | gender                        | text
+ rm_person                          | status                        | text
+ rm_person                          | tags                          | text
+ rm_person                          | hire_date                     | date
+ rm_person                          | national_id                   | text
+ rm_person                          | passport_no                   | text
+ rm_person                          | birth_date                    | date
+ rm_person                          | ss_registered_wage            | numeric
+ rm_person                          | iban                          | text
+ rm_person                          | wallet_phone                  | text
+ timesheet_import                   | id                            | text
+ timesheet_import                   | legal_entity_id               | text
+ timesheet_import                   | file_checksum                 | text
+ timesheet_import                   | file_name                     | text
+ timesheet_import                   | status                        | text
+ timesheet_import                   | default_reason_code_id        | text
+ timesheet_import                   | default_note                  | text
+ timesheet_import                   | mapping                       | jsonb
+ timesheet_import                   | created_by                    | text
+ timesheet_import                   | created_at                    | timestamp with time zone
+ timesheet_import                   | confirmed_by                  | text
+ timesheet_import                   | confirmed_at                  | timestamp with time zone
+ timesheet_import                   | expires_at                    | timestamp with time zone
+ timesheet_import                   | counts                        | jsonb
+ timesheet_import_row               | import_id                     | text
+ timesheet_import_row               | legal_entity_id               | text
+ timesheet_import_row               | row_no                        | integer
+ timesheet_import_row               | raw                           | jsonb
+ timesheet_import_row               | person_id                     | text
+ timesheet_import_row               | contract_id                   | text
+ timesheet_import_row               | entry_date                    | date
+ timesheet_import_row               | in_at                         | time without time zone
+ timesheet_import_row               | out_at                        | time without time zone
+ timesheet_import_row               | seconds                       | integer
+ timesheet_import_row               | verdict                       | text
+ timesheet_import_row               | error_codes                   | ARRAY
+ timesheet_import_row               | existing_record_id            | text
+ timesheet_import_row               | existing_record_source        | text
+ timesheet_import_row               | result_outcome                | text
+ timesheet_import_row               | result_code                   | text
+ timesheet_import_row               | result_record_id              | text
+ timesheet_import_row               | applied_at                    | timestamp with time zone
+(948 rows)
+
+ROLLBACK

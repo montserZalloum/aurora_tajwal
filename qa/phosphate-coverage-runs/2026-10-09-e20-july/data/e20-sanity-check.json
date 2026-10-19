@@ -1,0 +1,42 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "subject_alias": "E20",
+  "month": "2026-07",
+  "checks": {
+    "attendance_classifier": {
+      "classifier_version": 2,
+      "classifiable_days": 14,
+      "pair_seconds_match_device_and_payable": true,
+      "total_payable_seconds": 511140,
+      "unauthorised_overtime_seconds": 2040,
+      "authorised_overtime_seconds": 0
+    },
+    "leave": {
+      "requests": [
+        {
+          "date": "2026-07-05",
+          "status": "approved",
+          "requested_days": 1,
+          "pay_percentage": "100.00"
+        },
+        {
+          "date": "2026-07-06",
+          "status": "approved",
+          "requested_days": 1,
+          "pay_percentage": "100.00"
+        }
+      ],
+      "full_pay_tier_verified": true,
+      "hour_quantity_limitation": "P-5 stores one date/day per request and has no hours field; the 6 h source event was entered as the closest date-only equivalent. Exact leave hours/pay remain uncomputed because P-2 was refused."
+    },
+    "payroll": {
+      "p2_run_created": false,
+      "p2_refusal": "BlockingItems HTTP 409: one unapproved_days blocker category; nine department-days remain unapproved",
+      "p4_payslip_lines": "unavailable_no_july_run",
+      "p8_assessment_rows": 0,
+      "one_off_102_amount_entered": false
+    }
+  },
+  "conclusion": "Attendance pairing/classification is internally consistent against imported raw pairs. Payslip sanity checks for leave pay, deduction, SS and paid overtime cannot be performed because no July P-2 run exists; no computed payroll amount is available to compare."
+}

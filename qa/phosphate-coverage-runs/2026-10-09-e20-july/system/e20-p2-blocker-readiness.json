@@ -1,0 +1,190 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actor": "U-121",
+  "dates": [
+    {
+      "date": "2026-07-01",
+      "verdict": "BLOCKED",
+      "blocker_count": 3,
+      "blockers": [
+        {
+          "alias": "E04",
+          "date": "2026-07-01",
+          "kind": "orphan_out",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E37",
+          "date": "2026-07-01",
+          "kind": "orphan_out",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E39",
+          "date": "2026-07-01",
+          "kind": "orphan_out",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "verdict": "BLOCKED",
+      "blocker_count": 1,
+      "blockers": [
+        {
+          "alias": "E20",
+          "date": "2026-07-10",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-12",
+      "verdict": "BLOCKED",
+      "blocker_count": 1,
+      "blockers": [
+        {
+          "alias": "E20",
+          "date": "2026-07-12",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-15",
+      "verdict": "BLOCKED",
+      "blocker_count": 2,
+      "blockers": [
+        {
+          "alias": "E25",
+          "date": "2026-07-15",
+          "kind": "manual_attendance_missing",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-15",
+          "kind": "orphan_out",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "verdict": "BLOCKED",
+      "blocker_count": 2,
+      "blockers": [
+        {
+          "alias": "E05",
+          "date": "2026-07-22",
+          "kind": "manual_attendance_missing",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E05",
+          "date": "2026-07-22",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "verdict": "BLOCKED",
+      "blocker_count": 1,
+      "blockers": [
+        {
+          "alias": "E20",
+          "date": "2026-07-23",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-27",
+      "verdict": "BLOCKED",
+      "blocker_count": 2,
+      "blockers": [
+        {
+          "alias": "E25",
+          "date": "2026-07-27",
+          "kind": "manual_attendance_missing",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-27",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "verdict": "BLOCKED",
+      "blocker_count": 1,
+      "blockers": [
+        {
+          "alias": "E04",
+          "date": "2026-07-28",
+          "kind": "orphan_out",
+          "has_resolution_link": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "verdict": "BLOCKED",
+      "blocker_count": 7,
+      "blockers": [
+        {
+          "alias": "E04",
+          "date": "2026-07-31",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-31",
+          "kind": "manual_attendance_missing",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E25",
+          "date": "2026-07-31",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E37",
+          "date": "2026-07-31",
+          "kind": "manual_attendance_missing",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E37",
+          "date": "2026-07-31",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E39",
+          "date": "2026-07-31",
+          "kind": "manual_attendance_missing",
+          "has_resolution_link": true
+        },
+        {
+          "alias": "E39",
+          "date": "2026-07-31",
+          "kind": "unpaired_punch",
+          "has_resolution_link": true
+        }
+      ]
+    }
+  ]
+}

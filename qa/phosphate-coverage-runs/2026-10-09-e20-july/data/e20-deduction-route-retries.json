@@ -1,0 +1,53 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "case": "C16 / E20 July one-off deduction UI route investigation",
+  "non_passes": [
+    {
+      "attempt": 1,
+      "action": "A-6 createLookup before selector fix",
+      "classification": "harness",
+      "failure": "Timed out waiting for role=dialog; A-6 renders a visible Modal card without that role.",
+      "business_effect": "No category was saved by this attempt.",
+      "resolution": "The shared A-6 action now targets the visible card and its labelled fields."
+    },
+    {
+      "attempt": 2,
+      "action": "Route evidence collector after A-6 createLookup",
+      "classification": "harness",
+      "failure": "Playwright evaluate serialization raised ReferenceError __name after the category create and its negative-sign UI readback had completed.",
+      "business_effect": "The generic debit category was created and read back; only the evidence file write was skipped.",
+      "resolution": "Removed the nested named callback from the browser evaluate function."
+    },
+    {
+      "attempt": 3,
+      "action": "Route evidence serialization",
+      "classification": "harness",
+      "failure": "ReferenceError settlementCategories is not defined while assembling the evidence object.",
+      "business_effect": "No new DB write; the category already existed and remained visible.",
+      "resolution": "Removed stale derived-array references and used the visible table text."
+    },
+    {
+      "attempt": 4,
+      "action": "Route evidence summary output",
+      "classification": "harness",
+      "failure": "ReferenceError settlementCategories is not defined while printing the evidence summary.",
+      "business_effect": "No new DB write; the category already existed and remained visible.",
+      "resolution": "Changed the summary to use the visible A-6 table state."
+    },
+    {
+      "attempt": 5,
+      "action": "P-2 July period option inspection",
+      "classification": "harness",
+      "failure": "The scenario read the department-period options immediately after changing month and saw no July option before the UI refresh settled.",
+      "business_effect": "Read-only inspection only; no DB write.",
+      "resolution": "Used the existing p2.selectPeriod action, which waits for the period options, then verified one July Phosphate option."
+    }
+  ],
+  "final": {
+    "status": "PASS for route investigation; GAP for entering the 102.0000 JOD amount",
+    "category": "A-6 generic other deduction category created by U-152 with sign -1 and verified in the screen",
+    "p2": "U-104 selected July through p2.selectPeriod; the only payroll action shown was compute payroll",
+    "p7": "Create form inspected and cancelled without saving; it creates a draft settlement component, which PD-716 reserves for end-of-service items",
+    "amount_entry": "Not entered. No SQL write or P-7 write was made for the 102.0000 JOD amount."
+  }
+}

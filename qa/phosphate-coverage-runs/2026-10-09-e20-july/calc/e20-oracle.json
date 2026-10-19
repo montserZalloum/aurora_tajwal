@@ -1,0 +1,3798 @@
+{
+  "title": "Independent expected values for E20, Phosphate July 2026",
+  "privacy": "Only alias E20 is the subject; no names, national IDs, phones, badge IDs or device serials are emitted.",
+  "subject": {
+    "alias": "E20",
+    "salary_sheet_row": 46,
+    "contract_type": "شفتات",
+    "salary": "780.1000",
+    "pattern_code": "A1",
+    "pattern_name": "صباحي ثابت (A)",
+    "required_hours": "168.0000",
+    "source_cells": [
+      "SALARY!C46",
+      "SALARY!AU46",
+      "SALARY!E46",
+      "SALARY!AL46"
+    ]
+  },
+  "sources": {
+    "salary_workbook": "docs/files-sent-from-them/Phosphate_Salary_7_2026.xlsx",
+    "transaction_workbook": "docs/files-sent-from-them/Transaction_July_2026.xlsx",
+    "transaction_sheet": "20260804",
+    "transaction_july_rows": "808-840",
+    "parsed_reference": "docs/self-learning/cohorts/phosphate-2026-07/reference/employees.json",
+    "alias_map": "qa/phosphate-coverage-runs/2026-10-04-run-01/calc/alias-map.json",
+    "rounding_test_aliases": [
+      "E04",
+      "E05",
+      "E12",
+      "E16",
+      "E18",
+      "E25",
+      "E27",
+      "E37",
+      "E39",
+      "E40"
+    ]
+  },
+  "written_rule_citations": {
+    "R1": {
+      "rule": "A1 morning shift type is 06:00-18:00 with a 12:00 handover; 6-hour boundary days are generated.",
+      "citations": [
+        {
+          "file": "docs/phases/phase-2-rostering/spec.md",
+          "lines": "7-16, 182-216"
+        },
+        {
+          "file": "docs/PRD.md",
+          "lines": "353-379"
+        }
+      ]
+    },
+    "R2": {
+      "rule": "Required hours are summed from work pattern days; rest contributes zero.",
+      "citations": [
+        {
+          "file": "docs/phases/phase-2-rostering/spec.md",
+          "lines": "262-288"
+        }
+      ]
+    },
+    "R3": {
+      "rule": "Same-state punches within 3 minutes collapse to the earlier kept event; residue remains in review.",
+      "citations": [
+        {
+          "file": "docs/phases/phase-3-attendance/spec.md",
+          "lines": "282-295"
+        }
+      ]
+    },
+    "R4": {
+      "rule": "Sort punches by timestamp; pair OUT to oldest pending IN within 20 h; queue displaced/unpaired events; date to IN in Asia/Amman.",
+      "citations": [
+        {
+          "file": "docs/phases/phase-3-attendance/spec.md",
+          "lines": "297-317, 346"
+        },
+        {
+          "file": "docs/requirements.md",
+          "lines": "299-300"
+        }
+      ]
+    },
+    "R5": {
+      "rule": "Payable time is exact punch-derived seconds by default; grace adds no seconds; rounding only by explicit setting.",
+      "citations": [
+        {
+          "file": "docs/phases/phase-3-attendance/spec.md",
+          "lines": "366-380"
+        },
+        {
+          "file": "docs/requirements.md",
+          "lines": "164-165"
+        },
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "965"
+        },
+        {
+          "file": "qa/phosphate-coverage-runs/2026-10-04-run-01/calc/owner-rulings-2026-10-05.md",
+          "lines": "3-9"
+        }
+      ]
+    },
+    "R6": {
+      "rule": "Workday basic=min(actual,roster), OT=max(actual-roster,0); classes reconcile to actual.",
+      "citations": [
+        {
+          "file": "docs/requirements.md",
+          "lines": "167-183"
+        }
+      ]
+    },
+    "R7": {
+      "rule": "OT gate starts 2026-08-01; July is pre-gate and all OT is authorized. Shifts OT multiplier is 1.25; premium denominator defaults to basic denominator.",
+      "citations": [
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "50, 288"
+        },
+        {
+          "file": "docs/phases/phase-3-attendance/spec.md",
+          "lines": "426-432"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "361-368, 445-455"
+        },
+        {
+          "file": "docs/requirements.md",
+          "lines": "178-183, 331"
+        }
+      ]
+    },
+    "R8": {
+      "rule": "Leave balance is in days; one day equals that date's roster hours; leave pay is a separate line of roster hours × basic hourly rate × configured tier percent. Phosphate's configured annual tier is not stated.",
+      "citations": [
+        {
+          "file": "docs/requirements.md",
+          "lines": "313-317"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "503-510"
+        },
+        {
+          "file": "docs/PRD.md",
+          "lines": "1761-1784"
+        }
+      ]
+    },
+    "R9": {
+      "rule": "SS uses enrollment, registered wage and employment-type qualifying days; shifts are monthly except first month below 16 qualifying days; employee share 7.5%.",
+      "citations": [
+        {
+          "file": "docs/requirements.md",
+          "lines": "306-311"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "524-556"
+        },
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "17"
+        }
+      ]
+    },
+    "R10": {
+      "rule": "DD-5 leaves tax brackets/exemptions unconfirmed. An empty bracket set halts unless the profile explicitly sets applies=false; the payroll spec says corpus profiles use that unconfirmed exemption. The owner excluded tax from this comparison.",
+      "citations": [
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "15"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "558-560"
+        },
+        {
+          "file": "qa/phosphate-coverage-runs/2026-10-04-run-01/calc/owner-rulings-2026-10-05.md",
+          "lines": "9"
+        }
+      ]
+    },
+    "R11": {
+      "rule": "Advance recovery is voucher/ledger-backed; penalty is a distinct line; deviations need a reasoned logged override.",
+      "citations": [
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "106-110, 566-583"
+        },
+        {
+          "file": "docs/requirements.md",
+          "lines": "234, 319, 323"
+        }
+      ]
+    },
+    "R12": {
+      "rule": "Payroll line amounts truncate at 4 decimals; bank payable truncates net at 2 decimals.",
+      "citations": [
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "73-75, 115-120"
+        },
+        {
+          "file": "docs/requirements.md",
+          "lines": "230, 320"
+        }
+      ]
+    },
+    "R13": {
+      "rule": "Finished workday missing attendance and known person-linked pairing holds block attendance readiness.",
+      "citations": [
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "950-953"
+        }
+      ]
+    },
+    "R14": {
+      "rule": "The historical quarter-hour default is superseded; current default is exact time. Nearest-quarter is diagnostic only.",
+      "citations": [
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "965"
+        },
+        {
+          "file": "qa/phosphate-coverage-runs/2026-10-04-run-01/calc/owner-rulings-2026-10-05.md",
+          "lines": "3-9"
+        }
+      ]
+    }
+  },
+  "source_formulas": {
+    "SALARY!C46": {
+      "cell": "SALARY!C46",
+      "formula": null,
+      "literal_value": "780.1",
+      "cached_value": "780.1",
+      "display_4dp": "780.1000"
+    },
+    "SALARY!E46": {
+      "cell": "SALARY!E46",
+      "formula": null,
+      "literal_value": "A1",
+      "cached_value": "A1",
+      "display_4dp": "A1"
+    },
+    "SALARY!AU46": {
+      "cell": "SALARY!AU46",
+      "formula": null,
+      "literal_value": "شفتات",
+      "cached_value": "شفتات",
+      "display_4dp": "شفتات"
+    },
+    "SALARY!AK46": {
+      "cell": "SALARY!AK46",
+      "formula": "=SUM(F46:AJ46)",
+      "literal_value": null,
+      "cached_value": "143.5",
+      "display_4dp": "143.5000"
+    },
+    "SALARY!AL46": {
+      "cell": "SALARY!AL46",
+      "formula": "=IF(NOT(ISBLANK(E46)),VLOOKUP(E46,E$4:AK$25,33,0),\"0\")",
+      "literal_value": null,
+      "cached_value": "168",
+      "display_4dp": "168.0000"
+    },
+    "SALARY!AM46": {
+      "cell": "SALARY!AM46",
+      "formula": "=الدوام!BP21",
+      "literal_value": null,
+      "cached_value": "143.5",
+      "display_4dp": "143.5000"
+    },
+    "SALARY!AN46": {
+      "cell": "SALARY!AN46",
+      "formula": "=الدوام!CW21",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    },
+    "SALARY!AV46": {
+      "cell": "SALARY!AV46",
+      "formula": "=IF(AU46=\"شهري\",(((C46)/(8*$A$3))*(AM46+AP46)),IF(AU46=\"يوميات\",((C46/AL46)*AM46),AM46*(C46/AL46)))",
+      "literal_value": null,
+      "cached_value": "666.3354166666667",
+      "display_4dp": "666.3354"
+    },
+    "SALARY!AW46": {
+      "cell": "SALARY!AW46",
+      "formula": "=IF(AU46=\"شهري\",(AN46)*(C46/(8*$A$3))*1.25,IF(AU46=\"شفتات\",(AN46)*(C46/(8*$A$3))*1.25,AN46))",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    },
+    "SALARY!BC46": {
+      "cell": "SALARY!BC46",
+      "formula": "=SUM(BA46:BB46)",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    },
+    "SALARY!BF46": {
+      "cell": "SALARY!BF46",
+      "formula": "=BE46/(240)*C46",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    },
+    "SALARY!BG46": {
+      "cell": "SALARY!BG46",
+      "formula": "=Annual!AL21",
+      "literal_value": null,
+      "cached_value": "18",
+      "display_4dp": "18.0000"
+    },
+    "SALARY!BH46": {
+      "cell": "SALARY!BH46",
+      "formula": "=BG46/(240)*C46",
+      "literal_value": null,
+      "cached_value": "58.5075",
+      "display_4dp": "58.5075"
+    },
+    "SALARY!BI46": {
+      "cell": "SALARY!BI46",
+      "formula": "=IFERROR(AV46+AZ46+BC46+BD46+BF46+BH46,0)",
+      "literal_value": null,
+      "cached_value": "724.8429166666667",
+      "display_4dp": "724.8429"
+    },
+    "SALARY!BJ46": {
+      "cell": "SALARY!BJ46",
+      "formula": "=IF(COUNT(F46:AI46)>=8,(C46*7.5%),0)",
+      "literal_value": null,
+      "cached_value": "58.5075",
+      "display_4dp": "58.5075"
+    },
+    "SALARY!BK46": {
+      "cell": "SALARY!BK46",
+      "formula": "=السلف!Z22",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    },
+    "SALARY!BL46": {
+      "cell": "SALARY!BL46",
+      "formula": null,
+      "literal_value": null,
+      "cached_value": null,
+      "display_4dp": null
+    },
+    "SALARY!BM46": {
+      "cell": "SALARY!BM46",
+      "formula": null,
+      "literal_value": "102",
+      "cached_value": "102",
+      "display_4dp": "102.0000"
+    },
+    "SALARY!BN46": {
+      "cell": "SALARY!BN46",
+      "formula": "=BL46+BK46+BJ46+BM46",
+      "literal_value": null,
+      "cached_value": "160.5075",
+      "display_4dp": "160.5075"
+    },
+    "SALARY!BO46": {
+      "cell": "SALARY!BO46",
+      "formula": "=BI46-BN46",
+      "literal_value": null,
+      "cached_value": "564.3354166666668",
+      "display_4dp": "564.3354"
+    },
+    "SALARY!BQ46": {
+      "cell": "SALARY!BQ46",
+      "formula": "=TRUNC(BO46,2)",
+      "literal_value": null,
+      "cached_value": "564.33",
+      "display_4dp": "564.3300"
+    },
+    "الدوام!BP21": {
+      "cell": "الدوام!BP21",
+      "formula": "=SUM(AK21:BO21)",
+      "literal_value": null,
+      "cached_value": "143.5",
+      "display_4dp": "143.5000"
+    },
+    "الدوام!CW21": {
+      "cell": "الدوام!CW21",
+      "formula": "=SUM(BR21:CV21)",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    },
+    "Annual!AI21": {
+      "cell": "Annual!AI21",
+      "formula": "=SUM(D21:AH21)",
+      "literal_value": null,
+      "cached_value": "18",
+      "display_4dp": "18.0000"
+    },
+    "Annual!AL21": {
+      "cell": "Annual!AL21",
+      "formula": "=IF(AK21>=0,AI21,AJ21)",
+      "literal_value": null,
+      "cached_value": "18",
+      "display_4dp": "18.0000"
+    },
+    "Sick!AI21": {
+      "cell": "Sick!AI21",
+      "formula": "=SUM(D21:AH21)",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    },
+    "السلف!AG22": {
+      "cell": "السلف!AG22",
+      "formula": "=S22-AF22",
+      "literal_value": null,
+      "cached_value": "0",
+      "display_4dp": "0.0000"
+    }
+  },
+  "attendance_summary": {
+    "raw_punch_count": 33,
+    "collapsed_duplicate_count": 2,
+    "paired_shift_count": 14,
+    "unpaired_in_count": 3,
+    "orphan_out_count": 0,
+    "raw_paired_seconds": 511140,
+    "raw_paired_hours": "141.983333",
+    "basic_seconds": 509100,
+    "basic_hours": "141.416667",
+    "overtime_seconds": 2040,
+    "overtime_hours": "0.566667",
+    "authorized_overtime_seconds": 2040,
+    "authorized_overtime_hours": "0.566667",
+    "unauthorized_overtime_seconds": 0,
+    "unauthorized_overtime_hours": "0.000000",
+    "rest_day_work_seconds": 0,
+    "holiday_work_seconds": 0,
+    "annual_leave_hours": "18.0000",
+    "excel_typed_hours": "143.5000",
+    "continuity_check_seconds": 511140,
+    "continuity_check_passes": true,
+    "transaction_august_1_boundary_punches_used": 0
+  },
+  "rounding_test": {
+    "candidate": "nearest quarter hour, symmetric half-up",
+    "candidate_status": "historical OD-6 behavior; not the current default",
+    "current_default": "exact punch-derived seconds",
+    "comparison_scope": "E20 plus the ten aliases in ui-cohort.json; July 31 pairing includes August 1 events from that alias's source employee block",
+    "e20": {
+      "alias": "E20",
+      "mismatch_dates": [
+        "2026-07-07",
+        "2026-07-08",
+        "2026-07-09",
+        "2026-07-10",
+        "2026-07-11",
+        "2026-07-12",
+        "2026-07-19",
+        "2026-07-20",
+        "2026-07-21",
+        "2026-07-22",
+        "2026-07-23",
+        "2026-07-24",
+        "2026-07-25",
+        "2026-07-26"
+      ],
+      "mismatch_date_count": 14,
+      "mismatch_dates_with_paired_duration": 14,
+      "nearest_quarter_half_up_match_dates": [
+        "2026-07-09",
+        "2026-07-10",
+        "2026-07-11",
+        "2026-07-20",
+        "2026-07-25"
+      ],
+      "nearest_quarter_half_up_match_count": 5,
+      "august_1_boundary_punches_used_for_july31": 0
+    },
+    "other_ui_aliases": [
+      {
+        "alias": "E04",
+        "mismatch_dates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "mismatch_date_count": 31,
+        "mismatch_dates_with_paired_duration": 29,
+        "nearest_quarter_half_up_match_dates": [],
+        "nearest_quarter_half_up_match_count": 0,
+        "august_1_boundary_punches_used_for_july31": 1
+      },
+      {
+        "alias": "E05",
+        "mismatch_dates": [
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28"
+        ],
+        "mismatch_date_count": 20,
+        "mismatch_dates_with_paired_duration": 19,
+        "nearest_quarter_half_up_match_dates": [
+          "2026-07-14"
+        ],
+        "nearest_quarter_half_up_match_count": 1,
+        "august_1_boundary_punches_used_for_july31": 0
+      },
+      {
+        "alias": "E12",
+        "mismatch_dates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "mismatch_date_count": 31,
+        "mismatch_dates_with_paired_duration": 31,
+        "nearest_quarter_half_up_match_dates": [],
+        "nearest_quarter_half_up_match_count": 0,
+        "august_1_boundary_punches_used_for_july31": 2
+      },
+      {
+        "alias": "E16",
+        "mismatch_dates": [],
+        "mismatch_date_count": 0,
+        "mismatch_dates_with_paired_duration": 0,
+        "nearest_quarter_half_up_match_dates": [],
+        "nearest_quarter_half_up_match_count": 0,
+        "august_1_boundary_punches_used_for_july31": 0
+      },
+      {
+        "alias": "E18",
+        "mismatch_dates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "mismatch_date_count": 23,
+        "mismatch_dates_with_paired_duration": 23,
+        "nearest_quarter_half_up_match_dates": [
+          "2026-07-06",
+          "2026-07-13",
+          "2026-07-17",
+          "2026-07-21",
+          "2026-07-27",
+          "2026-07-28"
+        ],
+        "nearest_quarter_half_up_match_count": 6,
+        "august_1_boundary_punches_used_for_july31": 2
+      },
+      {
+        "alias": "E25",
+        "mismatch_dates": [
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "mismatch_date_count": 14,
+        "mismatch_dates_with_paired_duration": 12,
+        "nearest_quarter_half_up_match_dates": [],
+        "nearest_quarter_half_up_match_count": 0,
+        "august_1_boundary_punches_used_for_july31": 2
+      },
+      {
+        "alias": "E27",
+        "mismatch_dates": [],
+        "mismatch_date_count": 0,
+        "mismatch_dates_with_paired_duration": 0,
+        "nearest_quarter_half_up_match_dates": [],
+        "nearest_quarter_half_up_match_count": 0,
+        "august_1_boundary_punches_used_for_july31": 0
+      },
+      {
+        "alias": "E37",
+        "mismatch_dates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "mismatch_date_count": 22,
+        "mismatch_dates_with_paired_duration": 22,
+        "nearest_quarter_half_up_match_dates": [
+          "2026-07-07",
+          "2026-07-20"
+        ],
+        "nearest_quarter_half_up_match_count": 2,
+        "august_1_boundary_punches_used_for_july31": 2
+      },
+      {
+        "alias": "E39",
+        "mismatch_dates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "mismatch_date_count": 14,
+        "mismatch_dates_with_paired_duration": 14,
+        "nearest_quarter_half_up_match_dates": [
+          "2026-07-04",
+          "2026-07-31"
+        ],
+        "nearest_quarter_half_up_match_count": 2,
+        "august_1_boundary_punches_used_for_july31": 2
+      },
+      {
+        "alias": "E40",
+        "mismatch_dates": [
+          "2026-07-01",
+          "2026-07-02",
+          "2026-07-03",
+          "2026-07-04",
+          "2026-07-05",
+          "2026-07-06",
+          "2026-07-07",
+          "2026-07-08",
+          "2026-07-09",
+          "2026-07-10",
+          "2026-07-11",
+          "2026-07-12",
+          "2026-07-13",
+          "2026-07-14",
+          "2026-07-15",
+          "2026-07-16",
+          "2026-07-17",
+          "2026-07-18",
+          "2026-07-19",
+          "2026-07-20",
+          "2026-07-21",
+          "2026-07-22",
+          "2026-07-23",
+          "2026-07-24",
+          "2026-07-25",
+          "2026-07-26",
+          "2026-07-27",
+          "2026-07-28",
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31"
+        ],
+        "mismatch_date_count": 31,
+        "mismatch_dates_with_paired_duration": 0,
+        "nearest_quarter_half_up_match_dates": [],
+        "nearest_quarter_half_up_match_count": 0,
+        "august_1_boundary_punches_used_for_july31": 0
+      }
+    ],
+    "cohort_totals_including_e20": {
+      "alias_count": 11,
+      "mismatch_date_count": 200,
+      "nearest_quarter_half_up_exact_matches": 16,
+      "explanation_rate_percent": "8.00",
+      "august_1_boundary_punches_used": 11
+    },
+    "other_ui_alias_totals": {
+      "alias_count": 10,
+      "mismatch_date_count": 186,
+      "nearest_quarter_half_up_exact_matches": 11,
+      "aliases_with_any_exact_match": 4
+    }
+  },
+  "attendance_by_date": [
+    {
+      "date": "2026-07-01",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!F4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!F46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!D21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-02",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!G4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!G46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!E21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-03",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!H4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!H46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!F21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-04",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!I4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!I46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!G21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-05",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "6.0000",
+        "pattern_source_cell": "SALARY!J4",
+        "window": "06:00-18:00",
+        "window_note": "6-hour boundary day; monthly pattern stores hours but not the 06:00-12:00 versus 12:00-18:00 half-window"
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!J46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!H21",
+        "hours": "6.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 21600,
+      "roster_shortfall_hours_before_leave": "6.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "No attendance pair, no punch residue to queue, and no work hours are fabricated. Excel leave equals the entire roster day; approval is not shown. Absent approved leave, the finished workday is a readiness blocker."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-06",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!K4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!K46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!I21",
+        "hours": "12.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 43200,
+      "roster_shortfall_hours_before_leave": "12.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "No attendance pair, no punch residue to queue, and no work hours are fabricated. Excel leave equals the entire roster day; approval is not shown. Absent approved leave, the finished workday is a readiness blocker."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-07",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!L4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 840,
+          "time": "06:05",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 839,
+          "time": "17:52",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!L46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!J21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 840,
+          "out_row": 839,
+          "entry_date": "2026-07-07",
+          "in_time": "06:05",
+          "out_date": "2026-07-07",
+          "out_time": "17:52",
+          "duration_seconds": 42420,
+          "duration_hours": "11.783333",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 42420,
+      "raw_paired_hours": "11.783333",
+      "expected_payable_seconds_exact": 42420,
+      "expected_payable_hours_exact": "11.783333",
+      "expected_basic_seconds": 42420,
+      "expected_basic_hours": "11.783333",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 780,
+      "roster_shortfall_hours_before_leave": "0.216667",
+      "roster_shortfall_seconds_after_recorded_leave": 780,
+      "roster_shortfall_hours_after_recorded_leave": "0.216667",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "manual_adjustment",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.216667",
+        "note": "Actual pair is shorter than roster; grace adds no time."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!M4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 838,
+          "time": "06:04",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 837,
+          "time": "17:51",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!M46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!K21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 838,
+          "out_row": 837,
+          "entry_date": "2026-07-08",
+          "in_time": "06:04",
+          "out_date": "2026-07-08",
+          "out_time": "17:51",
+          "duration_seconds": 42420,
+          "duration_hours": "11.783333",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 42420,
+      "raw_paired_hours": "11.783333",
+      "expected_payable_seconds_exact": 42420,
+      "expected_payable_hours_exact": "11.783333",
+      "expected_basic_seconds": 42420,
+      "expected_basic_hours": "11.783333",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 780,
+      "roster_shortfall_hours_before_leave": "0.216667",
+      "roster_shortfall_seconds_after_recorded_leave": 780,
+      "roster_shortfall_hours_after_recorded_leave": "0.216667",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "manual_adjustment",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.216667",
+        "note": "Actual pair is shorter than roster; grace adds no time."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-09",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!N4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 836,
+          "time": "06:05",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 835,
+          "time": "06:07",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "collapsed_duplicate_of_row_836"
+        },
+        {
+          "transaction_row": 834,
+          "time": "17:59",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!N46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!L21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 836,
+          "out_row": 834,
+          "entry_date": "2026-07-09",
+          "in_time": "06:05",
+          "out_date": "2026-07-09",
+          "out_time": "17:59",
+          "duration_seconds": 42840,
+          "duration_hours": "11.900000",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 42840,
+      "raw_paired_hours": "11.900000",
+      "expected_payable_seconds_exact": 42840,
+      "expected_payable_hours_exact": "11.900000",
+      "expected_basic_seconds": 42840,
+      "expected_basic_hours": "11.900000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 360,
+      "roster_shortfall_hours_before_leave": "0.100000",
+      "roster_shortfall_seconds_after_recorded_leave": 360,
+      "roster_shortfall_hours_after_recorded_leave": "0.100000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "rounding",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": true,
+        "typed_minus_raw_hours": "0.100000",
+        "note": "Actual pair is shorter than roster; grace adds no time. The historical nearest-quarter half-up candidate reproduces the typed value; no active effective-dated rounding setting is evidenced, so current expected time remains exact."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!O4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 833,
+          "time": "05:54",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 832,
+          "time": "06:02",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "unpaired_punch"
+        },
+        {
+          "transaction_row": 831,
+          "time": "17:56",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!O46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!M21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 833,
+          "out_row": 831,
+          "entry_date": "2026-07-10",
+          "in_time": "05:54",
+          "out_date": "2026-07-10",
+          "out_time": "17:56",
+          "duration_seconds": 43320,
+          "duration_hours": "12.033333",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 43320,
+      "raw_paired_hours": "12.033333",
+      "expected_payable_seconds_exact": 43320,
+      "expected_payable_hours_exact": "12.033333",
+      "expected_basic_seconds": 43200,
+      "expected_basic_hours": "12.000000",
+      "expected_overtime_seconds": 120,
+      "expected_overtime_hours": "0.033333",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 120,
+      "authorized_overtime_hours": "0.033333",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [
+        {
+          "row": 832,
+          "time": "06:02",
+          "direction": "IN",
+          "review_item": "unpaired_punch"
+        }
+      ],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "punch_anomaly",
+        "secondary_classifications": [
+          "roster_capped",
+          "rounding_candidate"
+        ],
+        "nearest_quarter_half_up_candidate_match": true,
+        "typed_minus_raw_hours": "-0.033333",
+        "note": "Excel equals the roster cap although the valid pair is longer; the extra IN is queued and adds no time. The historical nearest-quarter half-up candidate reproduces the typed value; no active effective-dated rounding setting is evidenced, so current expected time remains exact."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-11",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!P4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 830,
+          "time": "05:50",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 829,
+          "time": "17:51",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!P46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!N21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 830,
+          "out_row": 829,
+          "entry_date": "2026-07-11",
+          "in_time": "05:50",
+          "out_date": "2026-07-11",
+          "out_time": "17:51",
+          "duration_seconds": 43260,
+          "duration_hours": "12.016667",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 43260,
+      "raw_paired_hours": "12.016667",
+      "expected_payable_seconds_exact": 43260,
+      "expected_payable_hours_exact": "12.016667",
+      "expected_basic_seconds": 43200,
+      "expected_basic_hours": "12.000000",
+      "expected_overtime_seconds": 60,
+      "expected_overtime_hours": "0.016667",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 60,
+      "authorized_overtime_hours": "0.016667",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "roster_capped",
+        "secondary_classifications": [
+          "rounding_candidate"
+        ],
+        "nearest_quarter_half_up_candidate_match": true,
+        "typed_minus_raw_hours": "-0.016667",
+        "note": "Exact duration exceeds roster; July pre-gate OT is treated as authorized. The historical nearest-quarter half-up candidate reproduces the typed value; no active effective-dated rounding setting is evidenced, so current expected time remains exact."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-12",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "6.0000",
+        "pattern_source_cell": "SALARY!Q4",
+        "window": "06:00-18:00",
+        "window_note": "6-hour boundary day; monthly pattern stores hours but not the 06:00-12:00 versus 12:00-18:00 half-window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 828,
+          "time": "05:35",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 827,
+          "time": "05:40",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "unpaired_punch"
+        },
+        {
+          "transaction_row": 826,
+          "time": "08:13",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!Q46",
+        "value": "3.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!O21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 828,
+          "out_row": 826,
+          "entry_date": "2026-07-12",
+          "in_time": "05:35",
+          "out_date": "2026-07-12",
+          "out_time": "08:13",
+          "duration_seconds": 9480,
+          "duration_hours": "2.633333",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 9480,
+      "raw_paired_hours": "2.633333",
+      "expected_payable_seconds_exact": 9480,
+      "expected_payable_hours_exact": "2.633333",
+      "expected_basic_seconds": 9480,
+      "expected_basic_hours": "2.633333",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 12120,
+      "roster_shortfall_hours_before_leave": "3.366667",
+      "roster_shortfall_seconds_after_recorded_leave": 12120,
+      "roster_shortfall_hours_after_recorded_leave": "3.366667",
+      "unpaired_or_orphan_punches": [
+        {
+          "row": 827,
+          "time": "05:40",
+          "direction": "IN",
+          "review_item": "unpaired_punch"
+        }
+      ],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "punch_anomaly",
+        "secondary_classifications": [
+          "manual_adjustment"
+        ],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.366667",
+        "note": "The valid oldest-IN pair is 2.633333 h; Excel types 3.0000 h (22.00 min more). The newer IN is queued and adds no time; the reason for the uplift is unknown."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-13",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!R4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!R46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!P21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-14",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!S4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!S46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!Q21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-15",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!T4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!T46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!R21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-16",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!U4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!U46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!S21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-17",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!V4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!V46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!T21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-18",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!W4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!W46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!U21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-19",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "6.0000",
+        "pattern_source_cell": "SALARY!X4",
+        "window": "06:00-18:00",
+        "window_note": "6-hour boundary day; monthly pattern stores hours but not the 06:00-12:00 versus 12:00-18:00 half-window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 825,
+          "time": "12:39",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 824,
+          "time": "17:51",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!X46",
+        "value": "6.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!V21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 825,
+          "out_row": 824,
+          "entry_date": "2026-07-19",
+          "in_time": "12:39",
+          "out_date": "2026-07-19",
+          "out_time": "17:51",
+          "duration_seconds": 18720,
+          "duration_hours": "5.200000",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 18720,
+      "raw_paired_hours": "5.200000",
+      "expected_payable_seconds_exact": 18720,
+      "expected_payable_hours_exact": "5.200000",
+      "expected_basic_seconds": 18720,
+      "expected_basic_hours": "5.200000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 2880,
+      "roster_shortfall_hours_before_leave": "0.800000",
+      "roster_shortfall_seconds_after_recorded_leave": 2880,
+      "roster_shortfall_hours_after_recorded_leave": "0.800000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "manual_adjustment",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.800000",
+        "note": "Actual pair is shorter than roster; grace adds no time."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-20",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!Y4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 823,
+          "time": "05:57",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 822,
+          "time": "17:54",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!Y46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!W21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 823,
+          "out_row": 822,
+          "entry_date": "2026-07-20",
+          "in_time": "05:57",
+          "out_date": "2026-07-20",
+          "out_time": "17:54",
+          "duration_seconds": 43020,
+          "duration_hours": "11.950000",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 43020,
+      "raw_paired_hours": "11.950000",
+      "expected_payable_seconds_exact": 43020,
+      "expected_payable_hours_exact": "11.950000",
+      "expected_basic_seconds": 43020,
+      "expected_basic_hours": "11.950000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 180,
+      "roster_shortfall_hours_before_leave": "0.050000",
+      "roster_shortfall_seconds_after_recorded_leave": 180,
+      "roster_shortfall_hours_after_recorded_leave": "0.050000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "rounding",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": true,
+        "typed_minus_raw_hours": "0.050000",
+        "note": "Actual pair is shorter than roster; grace adds no time. The historical nearest-quarter half-up candidate reproduces the typed value; no active effective-dated rounding setting is evidenced, so current expected time remains exact."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-21",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!Z4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 821,
+          "time": "05:31",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 820,
+          "time": "17:53",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!Z46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!X21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 821,
+          "out_row": 820,
+          "entry_date": "2026-07-21",
+          "in_time": "05:31",
+          "out_date": "2026-07-21",
+          "out_time": "17:53",
+          "duration_seconds": 44520,
+          "duration_hours": "12.366667",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 44520,
+      "raw_paired_hours": "12.366667",
+      "expected_payable_seconds_exact": 44520,
+      "expected_payable_hours_exact": "12.366667",
+      "expected_basic_seconds": 43200,
+      "expected_basic_hours": "12.000000",
+      "expected_overtime_seconds": 1320,
+      "expected_overtime_hours": "0.366667",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 1320,
+      "authorized_overtime_hours": "0.366667",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "roster_capped",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "-0.366667",
+        "note": "Exact duration exceeds roster; July pre-gate OT is treated as authorized."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!AA4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 819,
+          "time": "06:08",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 818,
+          "time": "06:10",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "collapsed_duplicate_of_row_819"
+        },
+        {
+          "transaction_row": 817,
+          "time": "17:53",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!AA46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!Y21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 819,
+          "out_row": 817,
+          "entry_date": "2026-07-22",
+          "in_time": "06:08",
+          "out_date": "2026-07-22",
+          "out_time": "17:53",
+          "duration_seconds": 42300,
+          "duration_hours": "11.750000",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 42300,
+      "raw_paired_hours": "11.750000",
+      "expected_payable_seconds_exact": 42300,
+      "expected_payable_hours_exact": "11.750000",
+      "expected_basic_seconds": 42300,
+      "expected_basic_hours": "11.750000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 900,
+      "roster_shortfall_hours_before_leave": "0.250000",
+      "roster_shortfall_seconds_after_recorded_leave": 900,
+      "roster_shortfall_hours_after_recorded_leave": "0.250000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "manual_adjustment",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.250000",
+        "note": "Actual pair is shorter than roster; grace adds no time."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!AB4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 816,
+          "time": "05:53",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 815,
+          "time": "05:57",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "unpaired_punch"
+        },
+        {
+          "transaction_row": 814,
+          "time": "18:02",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!AB46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!Z21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 816,
+          "out_row": 814,
+          "entry_date": "2026-07-23",
+          "in_time": "05:53",
+          "out_date": "2026-07-23",
+          "out_time": "18:02",
+          "duration_seconds": 43740,
+          "duration_hours": "12.150000",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 43740,
+      "raw_paired_hours": "12.150000",
+      "expected_payable_seconds_exact": 43740,
+      "expected_payable_hours_exact": "12.150000",
+      "expected_basic_seconds": 43200,
+      "expected_basic_hours": "12.000000",
+      "expected_overtime_seconds": 540,
+      "expected_overtime_hours": "0.150000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 540,
+      "authorized_overtime_hours": "0.150000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [
+        {
+          "row": 815,
+          "time": "05:57",
+          "direction": "IN",
+          "review_item": "unpaired_punch"
+        }
+      ],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "punch_anomaly",
+        "secondary_classifications": [
+          "roster_capped"
+        ],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "-0.150000",
+        "note": "Excel equals the roster cap although the valid pair is longer; the extra IN is queued and adds no time."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-24",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!AC4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 813,
+          "time": "05:37",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 812,
+          "time": "17:26",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!AC46",
+        "value": "11.5000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AA21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 813,
+          "out_row": 812,
+          "entry_date": "2026-07-24",
+          "in_time": "05:37",
+          "out_date": "2026-07-24",
+          "out_time": "17:26",
+          "duration_seconds": 42540,
+          "duration_hours": "11.816667",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 42540,
+      "raw_paired_hours": "11.816667",
+      "expected_payable_seconds_exact": 42540,
+      "expected_payable_hours_exact": "11.816667",
+      "expected_basic_seconds": 42540,
+      "expected_basic_hours": "11.816667",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 660,
+      "roster_shortfall_hours_before_leave": "0.183333",
+      "roster_shortfall_seconds_after_recorded_leave": 660,
+      "roster_shortfall_hours_after_recorded_leave": "0.183333",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "manual_adjustment",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "-0.316667",
+        "note": "Actual pair is shorter than roster; grace adds no time."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "12.0000",
+        "pattern_source_cell": "SALARY!AD4",
+        "window": "06:00-18:00",
+        "window_note": "12-hour morning shift window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 811,
+          "time": "06:03",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 810,
+          "time": "17:59",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!AD46",
+        "value": "12.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AB21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 811,
+          "out_row": 810,
+          "entry_date": "2026-07-25",
+          "in_time": "06:03",
+          "out_date": "2026-07-25",
+          "out_time": "17:59",
+          "duration_seconds": 42960,
+          "duration_hours": "11.933333",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 42960,
+      "raw_paired_hours": "11.933333",
+      "expected_payable_seconds_exact": 42960,
+      "expected_payable_hours_exact": "11.933333",
+      "expected_basic_seconds": 42960,
+      "expected_basic_hours": "11.933333",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 240,
+      "roster_shortfall_hours_before_leave": "0.066667",
+      "roster_shortfall_seconds_after_recorded_leave": 240,
+      "roster_shortfall_hours_after_recorded_leave": "0.066667",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "rounding",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": true,
+        "typed_minus_raw_hours": "0.066667",
+        "note": "Actual pair is shorter than roster; grace adds no time. The historical nearest-quarter half-up candidate reproduces the typed value; no active effective-dated rounding setting is evidenced, so current expected time remains exact."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-26",
+      "roster": {
+        "day_kind": "work",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "6.0000",
+        "pattern_source_cell": "SALARY!AE4",
+        "window": "06:00-18:00",
+        "window_note": "6-hour boundary day; monthly pattern stores hours but not the 06:00-12:00 versus 12:00-18:00 half-window"
+      },
+      "raw_punches": [
+        {
+          "transaction_row": 809,
+          "time": "05:32",
+          "direction": "IN",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        },
+        {
+          "transaction_row": 808,
+          "time": "08:12",
+          "direction": "OUT",
+          "device": "Restaurant",
+          "data_source": "Device",
+          "disposition": "kept"
+        }
+      ],
+      "excel_typed_hours": {
+        "cell": "SALARY!AE46",
+        "value": "3.0000",
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AC21",
+        "hours": "0.0000"
+      },
+      "pairs": [
+        {
+          "in_row": 809,
+          "out_row": 808,
+          "entry_date": "2026-07-26",
+          "in_time": "05:32",
+          "out_date": "2026-07-26",
+          "out_time": "08:12",
+          "duration_seconds": 9600,
+          "duration_hours": "2.666667",
+          "pair_flag": null
+        }
+      ],
+      "raw_paired_seconds": 9600,
+      "raw_paired_hours": "2.666667",
+      "expected_payable_seconds_exact": 9600,
+      "expected_payable_hours_exact": "2.666667",
+      "expected_basic_seconds": 9600,
+      "expected_basic_hours": "2.666667",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 12000,
+      "roster_shortfall_hours_before_leave": "3.333333",
+      "roster_shortfall_seconds_after_recorded_leave": 12000,
+      "roster_shortfall_hours_after_recorded_leave": "3.333333",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": true,
+        "classification": "manual_adjustment",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.333333",
+        "note": "Actual pair is shorter than roster; grace adds no time."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-27",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!AF4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!AF46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AD21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!AG4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!AG46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AE21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-29",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!AH4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!AH46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AF21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!AI4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!AI46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AG21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "roster": {
+        "day_kind": "rest",
+        "pattern_code": "A1",
+        "pattern_name": "صباحي ثابت (A)",
+        "required_hours": "0.0000",
+        "pattern_source_cell": "SALARY!AJ4",
+        "window": null,
+        "window_note": null
+      },
+      "raw_punches": [],
+      "excel_typed_hours": {
+        "cell": "SALARY!AJ46",
+        "value": null,
+        "formula": null
+      },
+      "excel_annual_leave_hours": {
+        "cell": "Annual!AH21",
+        "hours": "0.0000"
+      },
+      "pairs": [],
+      "raw_paired_seconds": 0,
+      "raw_paired_hours": "0.000000",
+      "expected_payable_seconds_exact": 0,
+      "expected_payable_hours_exact": "0.000000",
+      "expected_basic_seconds": 0,
+      "expected_basic_hours": "0.000000",
+      "expected_overtime_seconds": 0,
+      "expected_overtime_hours": "0.000000",
+      "overtime_gate": "off_historical_all_authorized",
+      "authorized_overtime_seconds": 0,
+      "authorized_overtime_hours": "0.000000",
+      "unauthorized_overtime_seconds": 0,
+      "unauthorized_overtime_hours": "0.000000",
+      "unpaid_overtime_seconds": 0,
+      "rest_day_work_seconds": 0,
+      "roster_shortfall_seconds_before_leave": 0,
+      "roster_shortfall_hours_before_leave": "0.000000",
+      "roster_shortfall_seconds_after_recorded_leave": 0,
+      "roster_shortfall_hours_after_recorded_leave": "0.000000",
+      "unpaired_or_orphan_punches": [],
+      "excel_vs_raw": {
+        "mismatch": false,
+        "classification": "matches_raw_or_zero",
+        "secondary_classifications": [],
+        "nearest_quarter_half_up_candidate_match": false,
+        "typed_minus_raw_hours": "0.000000",
+        "note": "Rest day; no punches."
+      },
+      "rules_applied": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ]
+    }
+  ],
+  "payroll_components": [
+    {
+      "component": "basic",
+      "excel": [
+        {
+          "cell": "SALARY!AV46",
+          "formula": "=IF(AU46=\"شهري\",(((C46)/(8*$A$3))*(AM46+AP46)),IF(AU46=\"يوميات\",((C46/AL46)*AM46),AM46*(C46/AL46)))",
+          "literal_value": null,
+          "cached_value": "666.3354166666667",
+          "display_4dp": "666.3354"
+        },
+        {
+          "cell": "SALARY!AM46",
+          "formula": "=الدوام!BP21",
+          "literal_value": null,
+          "cached_value": "143.5",
+          "display_4dp": "143.5000"
+        },
+        {
+          "cell": "SALARY!AL46",
+          "formula": "=IF(NOT(ISBLANK(E46)),VLOOKUP(E46,E$4:AK$25,33,0),\"0\")",
+          "literal_value": null,
+          "cached_value": "168",
+          "display_4dp": "168.0000"
+        }
+      ],
+      "rules_expected_value": "656.6615",
+      "rules_expected_formula": "truncate4(141.416667 × 780.1000 / 168)",
+      "verdict": "excel_differs",
+      "conditional": false,
+      "explanation": "The shifts denominator remains 168 hours. Leave does not reduce this denominator or join worked basic hours: approved leave is a separate roster-hours × rate × tier line. Excel uses typed 143.5 hours; exact pair seconds capped at roster produce 141.416667 basic hours.",
+      "rule_refs": [
+        "R5",
+        "R6",
+        "R12"
+      ]
+    },
+    {
+      "component": "overtime",
+      "excel": [
+        {
+          "cell": "SALARY!AW46",
+          "formula": "=IF(AU46=\"شهري\",(AN46)*(C46/(8*$A$3))*1.25,IF(AU46=\"شفتات\",(AN46)*(C46/(8*$A$3))*1.25,AN46))",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        },
+        {
+          "cell": "SALARY!AN46",
+          "formula": "=الدوام!CW21",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        },
+        {
+          "cell": "الدوام!CW21",
+          "formula": "=SUM(BR21:CV21)",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        }
+      ],
+      "rules_expected_value": "3.2891",
+      "rules_expected_formula": "truncate4(0.566667 × 780.1000 / 168 × 1.25)",
+      "verdict": "excel_differs",
+      "conditional": false,
+      "explanation": "Exact excess is 34 minutes (0.566667 h). July is pre-gate and OT is authorized. Excel has zero OT hours and its shifts OT formula uses salary/248, while the written premium denominator defaults to 168.",
+      "rule_refs": [
+        "R6",
+        "R7",
+        "R12"
+      ]
+    },
+    {
+      "component": "annual_leave_pay",
+      "excel": [
+        {
+          "cell": "SALARY!BH46",
+          "formula": "=BG46/(240)*C46",
+          "literal_value": null,
+          "cached_value": "58.5075",
+          "display_4dp": "58.5075"
+        },
+        {
+          "cell": "SALARY!BG46",
+          "formula": "=Annual!AL21",
+          "literal_value": null,
+          "cached_value": "18",
+          "display_4dp": "18.0000"
+        },
+        {
+          "cell": "Annual!AL21",
+          "formula": "=IF(AK21>=0,AI21,AJ21)",
+          "literal_value": null,
+          "cached_value": "18",
+          "display_4dp": "18.0000"
+        }
+      ],
+      "rules_expected_value": "variable; at 100% = 83.5821; at 70% = 58.5075",
+      "rules_expected_formula": "truncate4(18 roster leave hours × 780.1000 / 168 × configured tier percentage)",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": true,
+      "explanation": "Written shifts basic hourly rate is 780.1000/168 = 4.64345238 JD/hour, not salary/240. At 100%, 18 h pays 83.5821; at 70%, it pays 58.5075, exactly the Excel amount. Excel's formula uses /240, but the Phosphate annual tier and approved request are absent, so the amount verdict is unresolved.",
+      "rule_refs": [
+        "R8",
+        "R12"
+      ]
+    },
+    {
+      "component": "sick_leave_pay",
+      "excel": [
+        {
+          "cell": "SALARY!BF46",
+          "formula": "=BE46/(240)*C46",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        },
+        {
+          "cell": "SALARY!BE46",
+          "formula": "=Sick!AI21",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        },
+        {
+          "cell": "Sick!AI21",
+          "formula": "=SUM(D21:AH21)",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        }
+      ],
+      "rules_expected_value": "0.0000",
+      "rules_expected_formula": "0 sick hours × configured tier rate",
+      "verdict": "excel_matches_rules",
+      "conditional": false,
+      "explanation": "No sick leave is recorded; Excel sick pay is zero.",
+      "rule_refs": [
+        "R8"
+      ]
+    },
+    {
+      "component": "allowances",
+      "excel": [
+        {
+          "cell": "SALARY!BC46",
+          "formula": "=SUM(BA46:BB46)",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        },
+        {
+          "cell": "SALARY!BA46",
+          "formula": "=البدلات!AL45",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        },
+        {
+          "cell": "SALARY!BB46",
+          "formula": null,
+          "literal_value": null,
+          "cached_value": null,
+          "display_4dp": null
+        }
+      ],
+      "rules_expected_value": "0.0000",
+      "rules_expected_formula": "zero site/personal allowance inputs",
+      "verdict": "excel_matches_rules",
+      "conditional": false,
+      "explanation": "The source allowance total is zero.",
+      "rule_refs": [
+        "R11"
+      ]
+    },
+    {
+      "component": "social_security",
+      "excel": [
+        {
+          "cell": "SALARY!BJ46",
+          "formula": "=IF(COUNT(F46:AI46)>=8,(C46*7.5%),0)",
+          "literal_value": null,
+          "cached_value": "58.5075",
+          "display_4dp": "58.5075"
+        },
+        {
+          "cell": "SALARY!C46",
+          "formula": null,
+          "literal_value": "780.1",
+          "cached_value": "780.1",
+          "display_4dp": "780.1000"
+        }
+      ],
+      "rules_expected_value": "conditional: 58.5075 if covered and C46 is registered wage",
+      "rules_expected_formula": "conditional: truncate4(registered wage × 7.5%); if enrolled, not first month (or first month with ≥16 qualifying days), and registered wage=C46: 58.5075; first month with 14 qualifying attendance days: 0",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": true,
+      "explanation": "Excel uses 7.5% of C46, but written rules use registered wage and enrollment. شفتات is treated as monthly-salaried: covered regardless of days except the first month, which requires 16 qualifying days. E20 has 14 paired attendance dates; hire date, enrollment and registered wage are absent, so the applicable branch cannot be selected. COUNT(F46:AI46)>=8 is not the written qualifier.",
+      "rule_refs": [
+        "R9",
+        "R12"
+      ]
+    },
+    {
+      "component": "income_tax",
+      "excel": [],
+      "rules_expected_value": "0.0000/no line if the corpus profile's unconfirmed applies=false governs; otherwise indeterminate and an empty bracket set halts",
+      "rules_expected_formula": "applies=false → no line; otherwise taxable base per effective definition and 2026 bracket schedule, or halt if brackets are empty",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": false,
+      "explanation": "The workbook has no tax line. The written payroll spec says corpus profiles mark applies=false, but labels that profile value unconfirmed; DD-5 also leaves brackets/exemptions unconfirmed. Without E20's effective Phosphate profile and confirmed schedule, whether July gross is legally taxable is unresolved. The owner excludes tax from this comparison.",
+      "rule_refs": [
+        "R10"
+      ]
+    },
+    {
+      "component": "other_deduction_102",
+      "excel": [
+        {
+          "cell": "SALARY!BM46",
+          "formula": null,
+          "literal_value": "102",
+          "cached_value": "102",
+          "display_4dp": "102.0000"
+        }
+      ],
+      "rules_expected_value": "not determinable; 102.0000 is unsubstantiated",
+      "rules_expected_formula": "no rules-based amount until classified and supported; BR-16 requires a reasoned logged override",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": true,
+      "explanation": "BM46 is literal 102, without label/formula. E20 reference has no advance grants/recoveries and a zero remaining balance. Penalty, loan, uniform or other recovery has no support in allowed evidence.",
+      "rule_refs": [
+        "R11"
+      ]
+    },
+    {
+      "component": "gross",
+      "excel": [
+        {
+          "cell": "SALARY!BI46",
+          "formula": "=IFERROR(AV46+AZ46+BC46+BD46+BF46+BH46,0)",
+          "literal_value": null,
+          "cached_value": "724.8429166666667",
+          "display_4dp": "724.8429"
+        }
+      ],
+      "rules_expected_value": "variable; at 100% annual tier = 743.5327",
+      "rules_expected_formula": "truncate4(basic exact payable × 780.1000/168) + truncate4(authorized OT × 780.1000/168 × 1.25) + truncate4(18 × 780.1000/168 × annual tier)",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": true,
+      "explanation": "At a 100% annual tier, conditional gross is 743.5327. The tier is not supplied; a 70% tier would make the Excel leave amount match, so the final gross comparison needs that configuration.",
+      "rule_refs": [
+        "R6",
+        "R7",
+        "R8",
+        "R12"
+      ]
+    },
+    {
+      "component": "total_deductions",
+      "excel": [
+        {
+          "cell": "SALARY!BN46",
+          "formula": "=BL46+BK46+BJ46+BM46",
+          "literal_value": null,
+          "cached_value": "160.5075",
+          "display_4dp": "160.5075"
+        },
+        {
+          "cell": "SALARY!BJ46",
+          "formula": "=IF(COUNT(F46:AI46)>=8,(C46*7.5%),0)",
+          "literal_value": null,
+          "cached_value": "58.5075",
+          "display_4dp": "58.5075"
+        },
+        {
+          "cell": "SALARY!BK46",
+          "formula": "=السلف!Z22",
+          "literal_value": null,
+          "cached_value": "0",
+          "display_4dp": "0.0000"
+        },
+        {
+          "cell": "SALARY!BL46",
+          "formula": null,
+          "literal_value": null,
+          "cached_value": null,
+          "display_4dp": null
+        },
+        {
+          "cell": "SALARY!BM46",
+          "formula": null,
+          "literal_value": "102",
+          "cached_value": "102",
+          "display_4dp": "102.0000"
+        }
+      ],
+      "rules_expected_value": "conditional; SS 58.5075 only if covered and C46 is registered wage; advance 0; 102 and tax unresolved",
+      "rules_expected_formula": "conditional supported deductions: SS 58.5075 only; advance 0; omit undocumented 102; tax unresolved",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": true,
+      "explanation": "Excel includes SS 58.5075 plus unlabelled 102. SS itself depends on missing employee attributes.",
+      "rule_refs": [
+        "R9",
+        "R10",
+        "R11",
+        "R12"
+      ]
+    },
+    {
+      "component": "net",
+      "excel": [
+        {
+          "cell": "SALARY!BO46",
+          "formula": "=BI46-BN46",
+          "literal_value": null,
+          "cached_value": "564.3354166666668",
+          "display_4dp": "564.3354"
+        }
+      ],
+      "rules_expected_value": "conditional at 100% annual tier and SS assumptions: 685.0252",
+      "rules_expected_formula": "conditional net = 743.5327 − SS 58.5075 = 685.0252; excludes tax and unsupported 102",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": true,
+      "explanation": "Final net cannot be determined until leave tier, SS attributes, tax applicability and the 102 deduction are resolved.",
+      "rule_refs": [
+        "R9",
+        "R10",
+        "R11",
+        "R12"
+      ]
+    },
+    {
+      "component": "bank_rounding",
+      "excel": [
+        {
+          "cell": "SALARY!BQ46",
+          "formula": "=TRUNC(BO46,2)",
+          "literal_value": null,
+          "cached_value": "564.33",
+          "display_4dp": "564.3300"
+        },
+        {
+          "cell": "SALARY!BO46",
+          "formula": "=BI46-BN46",
+          "literal_value": null,
+          "cached_value": "564.3354166666668",
+          "display_4dp": "564.3354"
+        }
+      ],
+      "rules_expected_value": "conditional at 100% annual tier and SS assumptions: TRUNC(685.0252,2) = 685.02",
+      "rules_expected_formula": "TRUNC(final net, 2); amount cannot be finalized while leave tier, SS, tax and 102 are unresolved",
+      "verdict": "rule_missing/ambiguous",
+      "conditional": true,
+      "explanation": "Excel's TRUNC(net,2) method is correct. The expected payout amount is conditional: under the 100% leave-tier scenario and SS assumption it is 685.02, but upstream unresolved items prevent a final amount.",
+      "rule_refs": [
+        "R12"
+      ]
+    }
+  ],
+  "payroll_supporting_calculations": {
+    "salary": "780.1000",
+    "required_hours": "168.0000",
+    "typed_hours_total": "143.5000",
+    "expected_basic_seconds": 509100,
+    "expected_basic_hours": "141.416667",
+    "authorized_overtime_seconds": 2040,
+    "authorized_overtime_hours": "0.566667",
+    "annual_leave_hours": "18.0000",
+    "shifts_basic_hourly_rate": "4.64345238",
+    "annual_leave_hours_outside_worked_basic_hours": true,
+    "annual_leave_pay_at_100_percent": "83.5821",
+    "annual_leave_pay_at_70_percent": "58.5075",
+    "excel_annual_leave_amount_matches_70_percent_scenario": true,
+    "basic_line_exact_before_truncation": "656.6615575397",
+    "basic_line_truncate4": "656.6615",
+    "overtime_line_exact_before_truncation": "3.2891121032",
+    "overtime_line_truncate4": "3.2891",
+    "gross_at_100_percent_leave_tier": "743.5327",
+    "ss_if_salary_is_registered_wage_and_covered": "58.5075",
+    "provisional_net_excluding_tax_and_unlabelled_102": "685.0252",
+    "provisional_bank_trunc2": "685.02",
+    "conditional_assumptions": [
+      "E20 is overtime eligible under the written default; no override appears in the workbook.",
+      "Annual leave scenarios are conditional; Phosphate's effective annual tier is not in allowed evidence.",
+      "E20 is SS enrolled, July qualifies, and registered wage equals SALARY!C46; these are not in the workbook.",
+      "Tax is omitted only for this comparison under the owner ruling; this does not establish zero tax.",
+      "Unlabelled SALARY!BM46 amount 102 is excluded until documented and classified."
+    ],
+    "source_143_5_reconciliation": {
+      "SALARY!AK46": {
+        "formula": "=SUM(F46:AJ46)",
+        "value": "143.5000"
+      },
+      "SALARY!AM46": {
+        "formula": "=الدوام!BP21",
+        "value": "143.5000"
+      },
+      "الدوام!BP21": {
+        "formula": "=SUM(AK21:BO21)",
+        "value": "143.5000"
+      },
+      "الدوام!BP21_nonzero_summands": [
+        {
+          "cell": "الدوام!AQ21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AQ$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AQ$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AQ$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AQ$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AQ$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AQ$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!AR21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AR$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AR$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AR$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AR$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AR$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AR$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!AS21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AS$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AS$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AS$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AS$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AS$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AS$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!AT21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AT$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AT$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AT$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AT$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AT$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AT$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!AU21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AU$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AU$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AU$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AU$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AU$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AU$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!AV21",
+          "value": "3.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AV$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AV$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AV$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AV$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(AV$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(AV$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BC21",
+          "value": "6.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BC$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BC$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BC$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BC$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BC$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BC$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BD21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BD$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BD$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BD$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BD$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BD$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BD$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BE21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BE$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BE$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BE$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BE$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BE$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BE$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BF21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BF$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BF$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BF$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BF$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BF$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BF$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BG21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BG$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BG$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BG$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BG$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BG$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BG$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BH21",
+          "value": "11.5000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BH$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BH$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BH$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BH$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BH$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BH$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BI21",
+          "value": "12.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BI$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BI$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BI$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BI$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BI$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BI$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        },
+        {
+          "cell": "الدوام!BJ21",
+          "value": "3.0000",
+          "formula": "=IF(\n    INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BJ$1, SALARY!$1:$1, 0)) = \"PH\",\n    0,\n    IF(\n        INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BJ$1, SALARY!$1:$1, 0)) = 0,\n        0,\n        IF(\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BJ$1, SALARY!$1:$1, 0)) >=\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BJ$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($C21, SALARY!$B:$B, 0), MATCH(BJ$1, SALARY!$1:$1, 0)),\n            INDEX(SALARY!$1:$1048576, MATCH($B21, SALARY!$B:$B, 0), MATCH(BJ$1, SALARY!$1:$1, 0))\n        )\n    )\n)"
+        }
+      ]
+    },
+    "annual_leave_sources": {
+      "SALARY!BG46": {
+        "cell": "SALARY!BG46",
+        "formula": "=Annual!AL21",
+        "literal_value": null,
+        "cached_value": "18",
+        "display_4dp": "18.0000"
+      },
+      "Annual!AI21": {
+        "cell": "Annual!AI21",
+        "formula": "=SUM(D21:AH21)",
+        "literal_value": null,
+        "cached_value": "18",
+        "display_4dp": "18.0000"
+      },
+      "Annual!AL21": {
+        "cell": "Annual!AL21",
+        "formula": "=IF(AK21>=0,AI21,AJ21)",
+        "literal_value": null,
+        "cached_value": "18",
+        "display_4dp": "18.0000"
+      },
+      "Annual!H21": {
+        "cell": "Annual!H21",
+        "formula": null,
+        "literal_value": "6",
+        "cached_value": "6",
+        "display_4dp": "6.0000"
+      },
+      "Annual!I21": {
+        "cell": "Annual!I21",
+        "formula": null,
+        "literal_value": "12",
+        "cached_value": "12",
+        "display_4dp": "12.0000"
+      }
+    }
+  },
+  "owner_client_questions": [
+    {
+      "question": "What is E20's approved July annual leave request and annual leave tier percentage?",
+      "evidence_needed": "Dated request and approval status, balance in days, and effective Phosphate annual tier schedule. The written hourly rate is 780.1000/168 = 4.64345238; 18 h pays 83.5821 at 100%, while 70% yields the Excel 58.5075. Workbook records Jul 5 6 h and Jul 6 12 h but no approval/tier."
+    },
+    {
+      "question": "Can a 6-hour annual leave day on Jul 5 coexist with worked attendance, and how is partial-day leave recorded?",
+      "evidence_needed": "Phosphate leave policy plus an approved request showing whether Jul 5's 6 h is the whole 6-hour roster day or a partial interval. The written rule makes 6 h one full leave day on this roster date, but does not specify same-day work plus partial leave; worked time needs its own IN/OUT evidence."
+    },
+    {
+      "question": "What explains the unpaired IN punches on Jul 10, Jul 12 and Jul 23, and the other typed-hour differences?",
+      "evidence_needed": "Supervisor timecard correction or reasoned attendance override with intended pairing/hours, approver, date and reason. Confirm Jul 19 typed 6 h versus 12:39-17:51; Jul 12 typed 3 h versus the 05:35-08:13 pair plus an unpaired 05:40 IN; and whether the other typed values were manual corrections."
+    },
+    {
+      "question": "Was an explicit rounding policy configured for Phosphate in July 2026?",
+      "evidence_needed": "Approved site/department/profile setting with effective dates. Without it, PD-697 requires exact punch seconds."
+    },
+    {
+      "question": "Is E20 SS enrolled, what registered wage applies, and was July the first employment month?",
+      "evidence_needed": "Employee master hire date, enrollment flag and effective-dated registered wage."
+    },
+    {
+      "question": "Does the Phosphate profile set income_tax.applies=false for E20's July 2026 period, and is July gross taxable under the confirmed 2026 base/brackets?",
+      "evidence_needed": "Effective-dated Phosphate tax profile (applies flag and taxable_base_definition) plus the accountant's confirmed 2026 brackets/exemptions. DD-5 and the corpus exemption are marked unconfirmed; the owner ruling excludes tax only from this comparison."
+    },
+    {
+      "question": "What is the 102 deduction in SALARY!BM46?",
+      "evidence_needed": "Name the payslip category and provide its support: advance—approved disbursement voucher and posted installment; penalty—approved incident/penalty record with reason and amount; loan—signed agreement, repayment schedule and balance ledger; uniform—issue acknowledgment, signed recovery terms and balance; other adjustment—named category and reasoned, approved override."
+    },
+    {
+      "question": "Does E20 have a contract override disabling overtime eligibility?",
+      "evidence_needed": "Effective-dated contract flag and approval; written default is eligible but workbook has no flag."
+    },
+    {
+      "question": "Which half-window applies to each 6-hour A1 boundary date?",
+      "evidence_needed": "Dated approved roster/cycle assignment identifying 06:00-12:00 or 12:00-18:00 for Jul 5, 12, 19 and 26."
+    }
+  ],
+  "written_rule_gaps": [
+    {
+      "issue": "Exact 6-hour boundary sub-window is absent from the dated monthly hour pattern.",
+      "status": "detail missing; 06:00-18:00 shift type is clear",
+      "citations": [
+        {
+          "file": "docs/phases/phase-2-rostering/spec.md",
+          "lines": "7-16, 182-216"
+        },
+        {
+          "file": "docs/PRD.md",
+          "lines": "374-379"
+        }
+      ]
+    },
+    {
+      "issue": "Phosphate annual leave tier percentage is not in the allowed source evidence.",
+      "status": "formula is clear; employee/site/month numeric percentage is not",
+      "citations": [
+        {
+          "file": "docs/requirements.md",
+          "lines": "313-317"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "503-510"
+        },
+        {
+          "file": "docs/PRD.md",
+          "lines": "1761-1784"
+        }
+      ]
+    },
+    {
+      "issue": "Partial-day leave plus worked time on one roster date is not specified.",
+      "status": "missing business rule; E20 has no punches on Jul 5",
+      "citations": [
+        {
+          "file": "docs/requirements.md",
+          "lines": "224-225, 313-317"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "192-198, 503-510"
+        }
+      ]
+    },
+    {
+      "issue": "SS cannot be finalized from this workbook.",
+      "status": "hire date, enrollment and registered wage are missing",
+      "citations": [
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "15-17"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "524-556"
+        }
+      ]
+    },
+    {
+      "issue": "Income tax has no determinate numeric value in the permitted written corpus.",
+      "status": "DD-5 brackets/exemptions and corpus-profile applies=false are both unconfirmed; E20's effective tax profile is not in the workbook",
+      "citations": [
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "15"
+        },
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "558-560"
+        },
+        {
+          "file": "qa/phosphate-coverage-runs/2026-10-04-run-01/calc/owner-rulings-2026-10-05.md",
+          "lines": "9"
+        }
+      ]
+    },
+    {
+      "issue": "The 102 other deduction is an unexplained constant, not a written rule.",
+      "status": "no supported amount/category until evidence is produced",
+      "citations": [
+        {
+          "file": "docs/phases/phase-5-payroll/spec.md",
+          "lines": "106-110, 566-583"
+        },
+        {
+          "file": "docs/requirements.md",
+          "lines": "319, 323"
+        }
+      ]
+    },
+    {
+      "issue": "Historical nearest-quarter rounding was superseded by no rounding default.",
+      "status": "superseded rather than contradictory on current main",
+      "citations": [
+        {
+          "file": "docs/phases/DECISIONS.md",
+          "lines": "965"
+        },
+        {
+          "file": "qa/phosphate-coverage-runs/2026-10-04-run-01/calc/owner-rulings-2026-10-05.md",
+          "lines": "3-9"
+        }
+      ]
+    }
+  ]
+}

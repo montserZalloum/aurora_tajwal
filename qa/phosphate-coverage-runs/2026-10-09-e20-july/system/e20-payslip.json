@@ -1,0 +1,17 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "screen": "P-4",
+  "actor": "U-104",
+  "subject_alias": "E20",
+  "period": "2026-07",
+  "outcome": "unavailable_no_july_run",
+  "p2_history_july_run_count": 0,
+  "p2_history_columns": [
+    "التسلسل"
+  ],
+  "run_id": null,
+  "version": null,
+  "lines": [],
+  "note": "U-104 P-2 history has no July run. The July payment attempt returned BlockingItems 409 before run creation, so P-4 has no run/version or lines to read."
+}

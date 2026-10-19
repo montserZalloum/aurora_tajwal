@@ -1,0 +1,71 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "batchLabel": "E20 JUL26 OPENING",
+  "asOf": "2026-07-01",
+  "actorPath": [
+    "U-133/hr create",
+    "U-104/payroll verify, reconcile and post"
+  ],
+  "source": {
+    "sheet": "Annual",
+    "row": 21,
+    "openingHours": "21.9978",
+    "dayDivisorHours": "8",
+    "enteredOpeningDays": "2.75",
+    "rounding": "two decimal places per the existing Phosphate opening-balance procedure",
+    "contractYearAnchor": "2026-01-01"
+  },
+  "controls": [
+    {
+      "key": "advances_total",
+      "value": "0.0000"
+    },
+    {
+      "key": "advances_outstanding_total",
+      "value": "0.0000"
+    },
+    {
+      "key": "advances_withheld_total",
+      "value": "0.0000"
+    },
+    {
+      "key": "withheld_unvouchered_total",
+      "value": "0.0000"
+    },
+    {
+      "key": "suspense_held_total",
+      "value": "0.0000"
+    },
+    {
+      "key": "ss_registered_wage_total",
+      "value": "0.0000"
+    },
+    {
+      "key": "hire_date_verified_count",
+      "value": "0.0000"
+    },
+    {
+      "key": "persons_in_batch_count",
+      "value": "1.0000"
+    },
+    {
+      "key": "in_flight_transfer_count",
+      "value": "0.0000"
+    },
+    {
+      "key": "open_review_item_count",
+      "value": "0.0000"
+    },
+    {
+      "key": "leave_liability_days:ANNUAL",
+      "value": "2.7500"
+    }
+  ],
+  "stages": [],
+  "failure": {
+    "kind": "TIMEOUT"
+  },
+  "classification": "harness",
+  "disposition": "The E-9 helper was invoked before navigating to E-9; it timed out before any action completed. Read-only inspection found the existing reconciled source batch; this failed attempt created no batch."
+}

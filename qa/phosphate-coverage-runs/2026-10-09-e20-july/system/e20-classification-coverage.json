@@ -1,0 +1,19 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "screen": "T-4",
+  "actor_role": "project_manager_read_only",
+  "subject_alias": "E20",
+  "month": "2026-07",
+  "classification_coverage": {
+    "status": "complete",
+    "missing": 0,
+    "stale": 0,
+    "refresh_state": "current",
+    "refresh_reason_code": null,
+    "refresh_reason": null,
+    "in_flight_error": null,
+    "period_closed": false,
+    "period_frozen": false
+  }
+}

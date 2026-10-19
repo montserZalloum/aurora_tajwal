@@ -1,0 +1,19 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "recreated_from": "tajwal_qa_e20jul_after_setup",
+  "original_base_snapshot": "tajwal_qa_phosphate_snap_attendance_imported",
+  "original_clone_was_migrated_to": 1190,
+  "preflight_sql": "sql/10-clone-recovery-preflight.sql",
+  "restoration_sql": "sql/11-clone-restoration-proof.sql",
+  "readback": {
+    "max_schema_migration": 1190,
+    "migration_count": 184,
+    "leave_balance_rows": 0,
+    "leave_request_rows": 0,
+    "preloaded_batch_status": "reconciled"
+  },
+  "reason": "Restore the isolated clone after correcting a source opening-balance anchor; the preserved setup snapshot retains the source-derived E2 and A7 changes and contains no leave requests or posted balances.",
+  "source_snapshot_touched": false,
+  "classification": "environment"
+}

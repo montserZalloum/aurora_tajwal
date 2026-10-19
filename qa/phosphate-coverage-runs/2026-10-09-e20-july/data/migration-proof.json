@@ -1,0 +1,20 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "migrated_to_head": true,
+  "base_snapshot_migration": 1156,
+  "applied_since_snapshot": [
+    1157,
+    1158,
+    1159,
+    1160,
+    1180,
+    1185,
+    1186,
+    1187,
+    1188,
+    1190
+  ],
+  "max_version": 1190,
+  "schema_migration_proof": "data/migration-proof-and-schema.txt"
+}

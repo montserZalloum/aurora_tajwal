@@ -1,0 +1,14 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "source_snapshot": "tajwal_qa_phosphate_snap_attendance_imported",
+  "source_snapshot_build": "314f2517",
+  "source_snapshot_migration": 1156,
+  "snapshot_mutated": false,
+  "target_created_by": "scripts/clone-db.py",
+  "preflight_note": {
+    "class": "harness",
+    "first_attempt": "blocked before any database mutation; generated SQL quoting returned false for existing template",
+    "resolution": "corrected quoted query and reran; clone created successfully"
+  }
+}

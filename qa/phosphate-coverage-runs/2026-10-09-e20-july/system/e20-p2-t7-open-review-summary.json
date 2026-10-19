@@ -1,0 +1,165 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actor_role": "project_manager_reviewer",
+  "decision": "read_only_triage",
+  "queue_counts": [
+    {
+      "kind": "unpaired_punch",
+      "site_scoped_rows": 9,
+      "site_scoped_open_rows": 9,
+      "unfiltered_rows": 9,
+      "unfiltered_open_rows": 9
+    },
+    {
+      "kind": "orphan_out",
+      "site_scoped_rows": 5,
+      "site_scoped_open_rows": 5,
+      "unfiltered_rows": 5,
+      "unfiltered_open_rows": 5
+    },
+    {
+      "kind": "over_20h_span",
+      "site_scoped_rows": 5,
+      "site_scoped_open_rows": 5,
+      "unfiltered_rows": 5,
+      "unfiltered_open_rows": 5
+    },
+    {
+      "kind": "over_24h_person_day",
+      "site_scoped_rows": 0,
+      "site_scoped_open_rows": 0,
+      "unfiltered_rows": 2,
+      "unfiltered_open_rows": 2
+    }
+  ],
+  "e04_items": [
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "kind": "over_20h_span",
+      "source_scope": "unfiltered",
+      "status": "open",
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visible_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "entry_date": "2026-07-01",
+        "duration_seconds": 77460
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "over_20h_span",
+      "source_scope": "unfiltered",
+      "status": "open",
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visible_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "entry_date": "2026-07-28",
+        "duration_seconds": 87300
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-02",
+      "kind": "over_20h_span",
+      "source_scope": "unfiltered",
+      "status": "open",
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visible_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "entry_date": "2026-07-02",
+        "duration_seconds": 80280
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "kind": "over_20h_span",
+      "source_scope": "unfiltered",
+      "status": "open",
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visible_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "entry_date": "2026-07-03",
+        "duration_seconds": 73560
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "kind": "over_20h_span",
+      "source_scope": "unfiltered",
+      "status": "open",
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visible_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {
+        "entry_date": "2026-07-30",
+        "duration_seconds": 93120
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "kind": "over_24h_person_day",
+      "source_scope": "unfiltered",
+      "status": "open",
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visible_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {}
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "over_24h_person_day",
+      "source_scope": "unfiltered",
+      "status": "open",
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visible_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "evidence": {}
+    }
+  ]
+}

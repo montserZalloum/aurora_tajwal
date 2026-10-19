@@ -1,0 +1,91 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "subject_alias": "E20",
+  "month": "2026-07",
+  "entries": [
+    {
+      "date": "2026-07-10",
+      "queue_alias": "E20-UNAUTH-OT-10",
+      "kind": "unauthorised_overtime",
+      "status": "resolved",
+      "resolution_kind": "accepted_unauthorised",
+      "decision": "accepted_unauthorised",
+      "business_reason": "No authorization exists. This records the exception for review; no overtime is granted or paid.",
+      "unauthorised_seconds": 120,
+      "current_classifier_unauthorised_seconds": 120,
+      "queue_seconds_match_current_classifier": true
+    },
+    {
+      "date": "2026-07-10",
+      "queue_alias": "E20-UNPAIRED-10",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolution_kind": null,
+      "decision": "left_open",
+      "business_reason": "Imported BioTime IN has no OUT counterpart on this date. Pairing would invent a missing event; discarding the retained source punch is unsupported. Item left open and no E20 event was changed.",
+      "unauthorised_seconds": null,
+      "current_classifier_unauthorised_seconds": null,
+      "queue_seconds_match_current_classifier": null
+    },
+    {
+      "date": "2026-07-11",
+      "queue_alias": "E20-UNAUTH-OT-11",
+      "kind": "unauthorised_overtime",
+      "status": "resolved",
+      "resolution_kind": "accepted_unauthorised",
+      "decision": "accepted_unauthorised",
+      "business_reason": "No authorization exists. This records the exception for review; no overtime is granted or paid.",
+      "unauthorised_seconds": 60,
+      "current_classifier_unauthorised_seconds": 60,
+      "queue_seconds_match_current_classifier": true
+    },
+    {
+      "date": "2026-07-12",
+      "queue_alias": "E20-UNPAIRED-12",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolution_kind": null,
+      "decision": "left_open",
+      "business_reason": "Imported BioTime IN has no OUT counterpart on this date. Pairing would invent a missing event; discarding the retained source punch is unsupported. Item left open and no E20 event was changed.",
+      "unauthorised_seconds": null,
+      "current_classifier_unauthorised_seconds": null,
+      "queue_seconds_match_current_classifier": null
+    },
+    {
+      "date": "2026-07-21",
+      "queue_alias": "E20-UNAUTH-OT-21",
+      "kind": "unauthorised_overtime",
+      "status": "resolved",
+      "resolution_kind": "accepted_unauthorised",
+      "decision": "accepted_unauthorised",
+      "business_reason": "No authorization exists. This records the exception for review; no overtime is granted or paid.",
+      "unauthorised_seconds": 900,
+      "current_classifier_unauthorised_seconds": 1320,
+      "queue_seconds_match_current_classifier": false
+    },
+    {
+      "date": "2026-07-23",
+      "queue_alias": "E20-UNAUTH-OT-23",
+      "kind": "unauthorised_overtime",
+      "status": "resolved",
+      "resolution_kind": "accepted_unauthorised",
+      "decision": "accepted_unauthorised",
+      "business_reason": "No authorization exists. This records the exception for review; no overtime is granted or paid.",
+      "unauthorised_seconds": 900,
+      "current_classifier_unauthorised_seconds": 540,
+      "queue_seconds_match_current_classifier": false
+    },
+    {
+      "date": "2026-07-23",
+      "queue_alias": "E20-UNPAIRED-23",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolution_kind": null,
+      "decision": "left_open",
+      "business_reason": "Imported BioTime IN has no OUT counterpart on this date. Pairing would invent a missing event; discarding the retained source punch is unsupported. Item left open and no E20 event was changed.",
+      "unauthorised_seconds": null,
+      "current_classifier_unauthorised_seconds": null,
+      "queue_seconds_match_current_classifier": null
+    }
+  ]
+}

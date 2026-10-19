@@ -1,0 +1,17 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "batch": "PHOS-JUL26-OPENING-01",
+  "state": "after_hr_ui_edit_before_payroll_reverification",
+  "batch_status": "entering",
+  "plan_count": 14,
+  "verified_plan_count": 13,
+  "control_rows": 12,
+  "pending_control_rows": 12,
+  "e20_annual_plan": {
+    "status": "entered",
+    "days": "2.75",
+    "contract_year_anchor": "2026-07-01"
+  },
+  "query": "sql/12-e20-opening-balance-before-finalization.sql"
+}

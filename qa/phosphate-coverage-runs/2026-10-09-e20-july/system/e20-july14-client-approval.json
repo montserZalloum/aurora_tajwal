@@ -1,0 +1,17 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "date": "2026-07-14",
+  "client_actor": "CR-E20-1",
+  "route": "C-1 final approval was available in the external client portal; U-133 had no T-16 row.",
+  "client_approval_http_status": 200,
+  "post_approval_client_rows": 1,
+  "post_approval_controls": [
+    {
+      "approval_available": false,
+      "rejection_available": false
+    }
+  ],
+  "t2_status": "مقفل",
+  "t2_client_complete": false
+}

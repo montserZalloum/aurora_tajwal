@@ -1,0 +1,607 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "department_preparer",
+  "scope": "all 31 July department days; E20 identity mapped in memory",
+  "dates": [
+    {
+      "date": "2026-07-01",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 4,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-01",
+            "kind": "orphan_out",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E04",
+            "date": "2026-07-01",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E37",
+            "date": "2026-07-01",
+            "kind": "orphan_out",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E39",
+            "date": "2026-07-01",
+            "kind": "orphan_out",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-02",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-02",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-03",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-03",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-04",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-04",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-05",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-05",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-06",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-06",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-07",
+      "verdict": "FAIL",
+      "failureClass": "harness",
+      "failure": "Could not complete readDailySheetReadiness on T-2."
+    },
+    {
+      "date": "2026-07-08",
+      "verdict": "FAIL",
+      "failureClass": "harness",
+      "failure": "Could not complete readDailySheetReadiness on T-2."
+    },
+    {
+      "date": "2026-07-09",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-09",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-10",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E20",
+            "date": "2026-07-10",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "T-2 links directly to the open E20 T-7 item, but neither site-scoped nor unfiltered T-7 lists include it; no E20 punch was changed."
+    },
+    {
+      "date": "2026-07-11",
+      "verdict": "FAIL",
+      "failureClass": "harness",
+      "failure": "Could not complete readDailySheetReadiness on T-2."
+    },
+    {
+      "date": "2026-07-12",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E20",
+            "date": "2026-07-12",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "T-2 links directly to the open E20 T-7 item, but neither site-scoped nor unfiltered T-7 lists include it; no E20 punch was changed."
+    },
+    {
+      "date": "2026-07-13",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-13",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-14",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-14",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-15",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 2,
+        "blockers": [
+          {
+            "alias": "E25",
+            "date": "2026-07-15",
+            "kind": "manual_attendance_missing",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E25",
+            "date": "2026-07-15",
+            "kind": "orphan_out",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-16",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-16",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-17",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-17",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-18",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-18",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-19",
+      "verdict": "FAIL",
+      "failureClass": "harness",
+      "failure": "Could not complete readDailySheetReadiness on T-2."
+    },
+    {
+      "date": "2026-07-20",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-20",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-21",
+      "verdict": "FAIL",
+      "failureClass": "harness",
+      "failure": "Could not complete readDailySheetReadiness on T-2."
+    },
+    {
+      "date": "2026-07-22",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 2,
+        "blockers": [
+          {
+            "alias": "E05",
+            "date": "2026-07-22",
+            "kind": "manual_attendance_missing",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E05",
+            "date": "2026-07-22",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-23",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E20",
+            "date": "2026-07-23",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "T-2 links directly to the open E20 T-7 item, but neither site-scoped nor unfiltered T-7 lists include it; no E20 punch was changed."
+    },
+    {
+      "date": "2026-07-24",
+      "verdict": "FAIL",
+      "failureClass": "harness",
+      "failure": "Could not complete readDailySheetReadiness on T-2."
+    },
+    {
+      "date": "2026-07-25",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-25",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-26",
+      "verdict": "FAIL",
+      "failureClass": "harness",
+      "failure": "Could not complete readDailySheetReadiness on T-2."
+    },
+    {
+      "date": "2026-07-27",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 2,
+        "blockers": [
+          {
+            "alias": "E25",
+            "date": "2026-07-27",
+            "kind": "manual_attendance_missing",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E25",
+            "date": "2026-07-27",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-28",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 3,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-28",
+            "kind": "orphan_out",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E04",
+            "date": "2026-07-28",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E04",
+            "date": "2026-07-28",
+            "kind": "over_24h_person_day",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-29",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-29",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-30",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 2,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-30",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E04",
+            "date": "2026-07-30",
+            "kind": "over_24h_person_day",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    },
+    {
+      "date": "2026-07-31",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 7,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-31",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E25",
+            "date": "2026-07-31",
+            "kind": "manual_attendance_missing",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E25",
+            "date": "2026-07-31",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E37",
+            "date": "2026-07-31",
+            "kind": "manual_attendance_missing",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E37",
+            "date": "2026-07-31",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E39",
+            "date": "2026-07-31",
+            "kind": "manual_attendance_missing",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E39",
+            "date": "2026-07-31",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "uncertain",
+      "note": "T-2 is blocked by unresolved input/review items for other cohort employees; no product fault is concluded without a source-backed decision."
+    }
+  ]
+}

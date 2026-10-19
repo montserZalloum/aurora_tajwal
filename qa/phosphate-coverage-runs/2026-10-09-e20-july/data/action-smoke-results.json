@@ -1,0 +1,19 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "results": [
+    {
+      "token": "e2-hire-date",
+      "verdict": "PASS",
+      "scope": "temporary synthetic smoke worker; restored through E-2 UI",
+      "testids_changed": []
+    },
+    {
+      "token": "r5-read",
+      "verdict": "PASS",
+      "scope": "existing assignment read through R-5 UI",
+      "testids_changed": []
+    }
+  ],
+  "typescript_compile": "PASS"
+}

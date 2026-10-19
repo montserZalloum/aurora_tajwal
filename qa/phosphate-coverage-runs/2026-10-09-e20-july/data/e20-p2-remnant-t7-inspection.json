@@ -1,0 +1,84 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "project_manager_reviewer",
+  "decision": "read_only_triage",
+  "items": [
+    {
+      "queue_alias": "QB-001",
+      "alias": "E04",
+      "date": "2026-07-01",
+      "kind": "over_20h_span",
+      "status": "open",
+      "resolution_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "evidence_field_names": [
+        "duration_seconds",
+        "entry_date"
+      ]
+    },
+    {
+      "queue_alias": "QB-002",
+      "alias": "E04",
+      "date": "2026-07-02",
+      "kind": "over_20h_span",
+      "status": "open",
+      "resolution_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "evidence_field_names": [
+        "duration_seconds",
+        "entry_date"
+      ]
+    },
+    {
+      "queue_alias": "QB-003",
+      "alias": "E04",
+      "date": "2026-07-03",
+      "kind": "over_20h_span",
+      "status": "open",
+      "resolution_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "evidence_field_names": [
+        "duration_seconds",
+        "entry_date"
+      ]
+    },
+    {
+      "queue_alias": "QB-004",
+      "alias": "E04",
+      "date": "2026-07-30",
+      "kind": "over_20h_span",
+      "status": "open",
+      "resolution_controls": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "admissible_resolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "evidence_field_names": [
+        "duration_seconds",
+        "entry_date"
+      ]
+    }
+  ],
+  "over24_queue_summary": []
+}

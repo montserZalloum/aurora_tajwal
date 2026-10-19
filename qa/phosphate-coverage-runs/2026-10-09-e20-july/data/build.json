@@ -1,0 +1,12 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "worktree": "wt-e20",
+  "api_app_builds": {
+    "first_attempt": "failed before server start because @tajwal/seed-data/dist was not built in this linked worktree",
+    "resolution": "pnpm -C packages/seed-data build",
+    "api": "pnpm -C api build \u2014 PASS",
+    "app": "pnpm -C app build \u2014 PASS",
+    "app_warning": "Vite reported the existing large main chunk warning; build completed successfully"
+  },
+  "source_code_changed": false
+}

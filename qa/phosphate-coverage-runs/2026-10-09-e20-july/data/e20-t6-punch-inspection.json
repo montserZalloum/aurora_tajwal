@@ -1,0 +1,437 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "project_manager_reviewer",
+  "source": "T-6 readPunchesForPersonDay action; values redacted to date/time/direction/device alias/pair status",
+  "days": [
+    {
+      "alias": "E20",
+      "date": "2026-07-10",
+      "rawPunches": [
+        {
+          "time": "2026-07-10T05:54:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-10T06:02:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": false,
+          "resolutionStatus": "resolved",
+          "availableIn": true,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-10T17:56:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-10T05:54:00+03:00",
+          "outTime": "2026-07-10T17:56:00+03:00",
+          "durationSeconds": 43320
+        }
+      ],
+      "availableUnpairedInCount": 1,
+      "availableUnpairedOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "unpairReplaceControls": [
+        "استبدال الزوج"
+      ],
+      "totals": {
+        "kept": 3,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 1
+      },
+      "pairFieldNames": [
+        "confidence",
+        "created_at",
+        "created_by",
+        "created_by_name_ar",
+        "crosses_midnight",
+        "duration_seconds",
+        "employment_contract_id",
+        "entry_date",
+        "id",
+        "import_batch_id",
+        "in_at",
+        "in_event_id",
+        "in_event_punched_at",
+        "legal_entity_id",
+        "note",
+        "out_at",
+        "out_event_id",
+        "out_event_punched_at",
+        "pairing_method",
+        "person_id",
+        "reason_code",
+        "reason_code_id",
+        "reason_name_ar",
+        "review_item_id",
+        "version"
+      ],
+      "punchFieldNames": [
+        "cleaning_state",
+        "created_at",
+        "data_source",
+        "device_name",
+        "device_serial",
+        "entry_date_provisional",
+        "foreign_evidence",
+        "id",
+        "import_batch_id",
+        "legal_entity_id",
+        "mask",
+        "paired",
+        "person_id",
+        "punch_state",
+        "punched_at",
+        "raw_badge",
+        "resolution_reason",
+        "resolution_status",
+        "source_row_no",
+        "temperature",
+        "work_code",
+        "work_code_alias"
+      ]
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-11",
+      "rawPunches": [
+        {
+          "time": "2026-07-11T05:50:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-11T17:51:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-11T05:50:00+03:00",
+          "outTime": "2026-07-11T17:51:00+03:00",
+          "durationSeconds": 43260
+        }
+      ],
+      "availableUnpairedInCount": 0,
+      "availableUnpairedOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "unpairReplaceControls": [
+        "استبدال الزوج"
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0
+      },
+      "pairFieldNames": [
+        "confidence",
+        "created_at",
+        "created_by",
+        "created_by_name_ar",
+        "crosses_midnight",
+        "duration_seconds",
+        "employment_contract_id",
+        "entry_date",
+        "id",
+        "import_batch_id",
+        "in_at",
+        "in_event_id",
+        "in_event_punched_at",
+        "legal_entity_id",
+        "note",
+        "out_at",
+        "out_event_id",
+        "out_event_punched_at",
+        "pairing_method",
+        "person_id",
+        "reason_code",
+        "reason_code_id",
+        "reason_name_ar",
+        "review_item_id",
+        "version"
+      ],
+      "punchFieldNames": [
+        "cleaning_state",
+        "created_at",
+        "data_source",
+        "device_name",
+        "device_serial",
+        "entry_date_provisional",
+        "foreign_evidence",
+        "id",
+        "import_batch_id",
+        "legal_entity_id",
+        "mask",
+        "paired",
+        "person_id",
+        "punch_state",
+        "punched_at",
+        "raw_badge",
+        "resolution_reason",
+        "resolution_status",
+        "source_row_no",
+        "temperature",
+        "work_code",
+        "work_code_alias"
+      ]
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-12",
+      "rawPunches": [
+        {
+          "time": "2026-07-12T05:35:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-12T05:40:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": false,
+          "resolutionStatus": "resolved",
+          "availableIn": true,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-12T08:13:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-12T05:35:00+03:00",
+          "outTime": "2026-07-12T08:13:00+03:00",
+          "durationSeconds": 9480
+        }
+      ],
+      "availableUnpairedInCount": 1,
+      "availableUnpairedOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "unpairReplaceControls": [
+        "استبدال الزوج"
+      ],
+      "totals": {
+        "kept": 3,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 1
+      },
+      "pairFieldNames": [
+        "confidence",
+        "created_at",
+        "created_by",
+        "created_by_name_ar",
+        "crosses_midnight",
+        "duration_seconds",
+        "employment_contract_id",
+        "entry_date",
+        "id",
+        "import_batch_id",
+        "in_at",
+        "in_event_id",
+        "in_event_punched_at",
+        "legal_entity_id",
+        "note",
+        "out_at",
+        "out_event_id",
+        "out_event_punched_at",
+        "pairing_method",
+        "person_id",
+        "reason_code",
+        "reason_code_id",
+        "reason_name_ar",
+        "review_item_id",
+        "version"
+      ],
+      "punchFieldNames": [
+        "cleaning_state",
+        "created_at",
+        "data_source",
+        "device_name",
+        "device_serial",
+        "entry_date_provisional",
+        "foreign_evidence",
+        "id",
+        "import_batch_id",
+        "legal_entity_id",
+        "mask",
+        "paired",
+        "person_id",
+        "punch_state",
+        "punched_at",
+        "raw_badge",
+        "resolution_reason",
+        "resolution_status",
+        "source_row_no",
+        "temperature",
+        "work_code",
+        "work_code_alias"
+      ]
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-23",
+      "rawPunches": [
+        {
+          "time": "2026-07-23T05:53:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-23T05:57:00+03:00",
+          "direction": "check_in",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": false,
+          "resolutionStatus": "resolved",
+          "availableIn": true,
+          "availableOut": false
+        },
+        {
+          "time": "2026-07-23T18:02:00+03:00",
+          "direction": "check_out",
+          "device": "device-1",
+          "cleaningState": "kept",
+          "paired": true,
+          "resolutionStatus": "resolved",
+          "availableIn": false,
+          "availableOut": false
+        }
+      ],
+      "pairs": [
+        {
+          "inTime": "2026-07-23T05:53:00+03:00",
+          "outTime": "2026-07-23T18:02:00+03:00",
+          "durationSeconds": 43740
+        }
+      ],
+      "availableUnpairedInCount": 1,
+      "availableUnpairedOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "unpairReplaceControls": [
+        "استبدال الزوج"
+      ],
+      "totals": {
+        "kept": 3,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 1
+      },
+      "pairFieldNames": [
+        "confidence",
+        "created_at",
+        "created_by",
+        "created_by_name_ar",
+        "crosses_midnight",
+        "duration_seconds",
+        "employment_contract_id",
+        "entry_date",
+        "id",
+        "import_batch_id",
+        "in_at",
+        "in_event_id",
+        "in_event_punched_at",
+        "legal_entity_id",
+        "note",
+        "out_at",
+        "out_event_id",
+        "out_event_punched_at",
+        "pairing_method",
+        "person_id",
+        "reason_code",
+        "reason_code_id",
+        "reason_name_ar",
+        "review_item_id",
+        "version"
+      ],
+      "punchFieldNames": [
+        "cleaning_state",
+        "created_at",
+        "data_source",
+        "device_name",
+        "device_serial",
+        "entry_date_provisional",
+        "foreign_evidence",
+        "id",
+        "import_batch_id",
+        "legal_entity_id",
+        "mask",
+        "paired",
+        "person_id",
+        "punch_state",
+        "punched_at",
+        "raw_badge",
+        "resolution_reason",
+        "resolution_status",
+        "source_row_no",
+        "temperature",
+        "work_code",
+        "work_code_alias"
+      ]
+    }
+  ]
+}

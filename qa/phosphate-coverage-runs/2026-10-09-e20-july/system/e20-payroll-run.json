@@ -1,0 +1,68 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "period": "2026-07",
+  "scope": "الفوسفات",
+  "stage": "payment",
+  "actor": "U-104",
+  "outcome": "refused",
+  "http_status": 409,
+  "code": "BlockingItems",
+  "message": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+  "blockers": {
+    "item_count": 1,
+    "kinds": {
+      "unapproved_days": 1
+    },
+    "items": [
+      {
+        "kind": "unapproved_days",
+        "owner_role": "payroll_accountant",
+        "day_count": 9,
+        "day_rows": 9,
+        "e20_dates": [],
+        "days_by_alias": {
+          "E04": [
+            "2026-07-01",
+            "2026-07-15",
+            "2026-07-22"
+          ],
+          "E05": [
+            "2026-07-10",
+            "2026-07-12",
+            "2026-07-23",
+            "2026-07-27",
+            "2026-07-28"
+          ],
+          "E12": [
+            "2026-07-31"
+          ]
+        },
+        "unmapped_day_count": 0,
+        "day_field_keys": [
+          "attendance_record_id",
+          "client_name_ar",
+          "current_station_id",
+          "current_station_name_ar",
+          "current_station_since",
+          "daily_sheet_id",
+          "department_id",
+          "department_name_ar",
+          "entry_date",
+          "job_no",
+          "person_name_ar",
+          "reason",
+          "reason_owner_permission",
+          "reason_owner_role",
+          "station_name_ar",
+          "status",
+          "worker_count"
+        ]
+      }
+    ]
+  },
+  "detail_keys": [
+    "items"
+  ],
+  "class": "pending-cause-review"
+}

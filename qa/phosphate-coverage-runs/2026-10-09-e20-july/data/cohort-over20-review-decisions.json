@@ -1,0 +1,132 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "project_manager_reviewer",
+  "decisions": [
+    {
+      "alias": "E04",
+      "date": "2026-07-09",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-09",
+      "imported_pair_seconds": 84900,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "The T-6 screen showed the imported long span as a single existing pair. The PM acknowledged the review item as captured; no events were discarded, re-paired, or time-corrected."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-10",
+      "imported_pair_seconds": 85020,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "The T-6 screen showed the imported long span as a single existing pair. The PM acknowledged the review item as captured; no events were discarded, re-paired, or time-corrected."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-20",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-20",
+      "imported_pair_seconds": 85740,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "The T-6 screen showed the imported long span as a single existing pair. The PM acknowledged the review item as captured; no events were discarded, re-paired, or time-corrected."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-22",
+      "imported_pair_seconds": 89820,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "The T-6 screen showed the imported long span as a single existing pair. The PM acknowledged the review item as captured; no events were discarded, re-paired, or time-corrected."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-23",
+      "imported_pair_seconds": 80520,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "The T-6 screen showed the imported long span as a single existing pair. The PM acknowledged the review item as captured; no events were discarded, re-paired, or time-corrected."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-25",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-25",
+      "imported_pair_seconds": 72180,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "The T-6 screen showed the imported long span as a single existing pair. The PM acknowledged the review item as captured; no events were discarded, re-paired, or time-corrected."
+    }
+  ],
+  "over24_decision": {
+    "alias": "E04",
+    "date": "2026-07-22",
+    "kind": "over_24h_person_day",
+    "queue_alias": "E04-24H-2026-07-22",
+    "decision": "acknowledged",
+    "http_status": 201,
+    "business_reason": "T-2 linked the critical >24 h person-day review to an open T-7 item. The PM acknowledged the imported attendance for the non-subject cohort employee; no E20 input changed."
+  },
+  "readiness_after": [
+    {
+      "date": "2026-07-09",
+      "ready": true,
+      "blocker_count": 0,
+      "blockers": []
+    },
+    {
+      "date": "2026-07-10",
+      "ready": false,
+      "blocker_count": 1,
+      "blockers": [
+        {
+          "alias": "E20",
+          "kind": "unpaired_punch"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-20",
+      "ready": true,
+      "blocker_count": 0,
+      "blockers": []
+    },
+    {
+      "date": "2026-07-22",
+      "ready": false,
+      "blocker_count": 2,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "manual_attendance_missing"
+        },
+        {
+          "alias": "E05",
+          "kind": "unpaired_punch"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "ready": false,
+      "blocker_count": 1,
+      "blockers": [
+        {
+          "alias": "E20",
+          "kind": "unpaired_punch"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "ready": true,
+      "blocker_count": 0,
+      "blockers": []
+    }
+  ]
+}

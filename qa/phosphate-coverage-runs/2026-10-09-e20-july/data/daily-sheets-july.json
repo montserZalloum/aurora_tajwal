@@ -1,0 +1,395 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "route": "T-2 → T-16 → C-1",
+  "actors": [
+    {
+      "alias": "U-121",
+      "role": "department_preparer"
+    },
+    {
+      "alias": "U-112",
+      "role": "department_head"
+    },
+    {
+      "alias": "U-133",
+      "role": "hr"
+    },
+    {
+      "alias": "CR-E20-1",
+      "role": "external_client_rep"
+    }
+  ],
+  "sheets": [
+    {
+      "date": "2026-07-07",
+      "case": "PHOSPHATE department day 2026-07-07",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-08",
+      "case": "PHOSPHATE department day 2026-07-08",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-11",
+      "case": "PHOSPHATE department day 2026-07-11",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-19",
+      "case": "PHOSPHATE department day 2026-07-19",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-21",
+      "case": "PHOSPHATE department day 2026-07-21",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-24",
+      "case": "PHOSPHATE department day 2026-07-24",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-26",
+      "case": "PHOSPHATE department day 2026-07-26",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-09",
+      "case": "PHOSPHATE department day 2026-07-09",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-20",
+      "case": "PHOSPHATE department day 2026-07-20",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-25",
+      "case": "PHOSPHATE department day 2026-07-25",
+      "e20_in_scope": true,
+      "stages": [
+        {
+          "stage": "preparer_sign_send",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "department_head_to_hr",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "hr_to_client",
+          "http_status": 200,
+          "verdict": "PASS"
+        },
+        {
+          "stage": "client_final",
+          "http_status": 200,
+          "verdict": "PASS"
+        }
+      ],
+      "readiness": {
+        "ready": true,
+        "blocker_count": 0
+      },
+      "final_readback": {
+        "locked": true,
+        "status": "مقفل",
+        "client_complete": false
+      },
+      "verdict": "PASS"
+    }
+  ]
+}

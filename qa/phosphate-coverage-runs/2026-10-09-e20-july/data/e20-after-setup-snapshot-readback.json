@@ -1,0 +1,73 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "source_database": "tajwal_qa_e20jul",
+  "snapshot_database": "tajwal_qa_e20jul_after_setup",
+  "query": "sql/14-e20-setup-snapshot-readback.sql",
+  "balance_note": "Each leave_balance row is an individual movement, not the aggregate. P-5's verified balance is in system/e20-leave-balance.json.",
+  "result": [
+    {
+      "kind": "snapshot",
+      "database": "tajwal_qa_e20jul_after_setup"
+    },
+    {
+      "kind": "category",
+      "code": "PHOS-JUL26-OTHER-DED",
+      "label": "استقطاع آخر",
+      "sign": -1
+    },
+    {
+      "kind": "balance",
+      "leaveType": "ANNUAL",
+      "asOf": "2026-07-01",
+      "openingDays": "2.75",
+      "accruedDays": "0.00",
+      "takenDays": "0.00",
+      "adjustedDays": "0.00",
+      "availableDays": "2.75",
+      "contractYearAnchor": "2026-07-01",
+      "source": "opening"
+    },
+    {
+      "kind": "balance",
+      "leaveType": "ANNUAL",
+      "asOf": "2026-10-09",
+      "openingDays": "0.00",
+      "accruedDays": "0.00",
+      "takenDays": "1.00",
+      "adjustedDays": "0.00",
+      "availableDays": "-1.00",
+      "contractYearAnchor": "2026-07-01",
+      "source": "request"
+    },
+    {
+      "kind": "balance",
+      "leaveType": "ANNUAL",
+      "asOf": "2026-10-09",
+      "openingDays": "0.00",
+      "accruedDays": "0.00",
+      "takenDays": "1.00",
+      "adjustedDays": "0.00",
+      "availableDays": "-1.00",
+      "contractYearAnchor": "2026-07-01",
+      "source": "request"
+    },
+    {
+      "kind": "request",
+      "leaveType": "ANNUAL",
+      "from": "2026-07-05",
+      "to": "2026-07-05",
+      "days": "1.00",
+      "status": "approved",
+      "approvedByPresent": true
+    },
+    {
+      "kind": "request",
+      "leaveType": "ANNUAL",
+      "from": "2026-07-06",
+      "to": "2026-07-06",
+      "days": "1.00",
+      "status": "approved",
+      "approvedByPresent": true
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actors": [
+    "U-140",
+    "U-121"
+  ],
+  "decisions": [
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-01",
+      "pair_seconds": 77460,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "T-6 showed this imported cross-midnight span as one existing pair with no clock correction submitted. U-140 acknowledged the review record; raw punches and pairing were left unchanged."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-02",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-02",
+      "pair_seconds": 80280,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "T-6 showed this imported cross-midnight span as one existing pair with no clock correction submitted. U-140 acknowledged the review record; raw punches and pairing were left unchanged."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-03",
+      "pair_seconds": 73560,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "T-6 showed this imported cross-midnight span as one existing pair with no clock correction submitted. U-140 acknowledged the review record; raw punches and pairing were left unchanged."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-28",
+      "pair_seconds": 87300,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "T-6 showed this imported cross-midnight span as one existing pair with no clock correction submitted. U-140 acknowledged the review record; raw punches and pairing were left unchanged."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "kind": "over_20h_span",
+      "queue_alias": "E04-20H-2026-07-30",
+      "pair_seconds": 93120,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "T-6 showed this imported cross-midnight span as one existing pair with no clock correction submitted. U-140 acknowledged the review record; raw punches and pairing were left unchanged."
+    }
+  ],
+  "over24_decisions": [
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "over_24h_person_day",
+      "queue_alias": "E04-24H-2026-07-28",
+      "pair_seconds": 87300,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "T-6 showed the imported pair exceeded 24 hours as captured. U-140 acknowledged the review record; no punch was re-paired or time-corrected."
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "kind": "over_24h_person_day",
+      "queue_alias": "E04-24H-2026-07-30",
+      "pair_seconds": 93120,
+      "decision": "acknowledged",
+      "http_status": 201,
+      "business_reason": "T-6 showed the imported pair exceeded 24 hours as captured. U-140 acknowledged the review record; no punch was re-paired or time-corrected."
+    }
+  ],
+  "readiness_after": [
+    {
+      "date": "2026-07-01",
+      "ready": false,
+      "blocker_count": 3,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "orphan_out"
+        },
+        {
+          "alias": "E37",
+          "kind": "orphan_out"
+        },
+        {
+          "alias": "E39",
+          "kind": "orphan_out"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-02",
+      "ready": true,
+      "blocker_count": 0,
+      "blockers": []
+    },
+    {
+      "date": "2026-07-03",
+      "ready": true,
+      "blocker_count": 0,
+      "blockers": []
+    },
+    {
+      "date": "2026-07-28",
+      "ready": false,
+      "blocker_count": 1,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "orphan_out"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "ready": true,
+      "blocker_count": 0,
+      "blockers": []
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "screen": "P-5",
+  "actor": "U-133/hr",
+  "alias": "E20",
+  "rows": [
+    {
+      "leaveType": "\u0625\u062c\u0627\u0632\u0629 \u0633\u0646\u0648\u064a\u0629",
+      "dateRange": "06/07/202606/07/2026",
+      "status": "requested"
+    },
+    {
+      "leaveType": "\u0625\u062c\u0627\u0632\u0629 \u0633\u0646\u0648\u064a\u0629",
+      "dateRange": "05/07/202605/07/2026",
+      "status": "approved"
+    }
+  ],
+  "run_state": "pre-reset only",
+  "finding_classification": "environment",
+  "disposition": "July 5 was approved; July 6 remained requested after the wrongly anchored opening plan. The clone was restored from the preserved after-setup snapshot; these statuses are not final truth."
+}

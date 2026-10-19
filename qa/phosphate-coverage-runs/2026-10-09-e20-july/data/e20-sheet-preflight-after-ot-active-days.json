@@ -1,0 +1,331 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "department_preparer",
+  "scope": "14 July department days with imported E20 punches",
+  "dates": [
+    {
+      "date": "2026-07-07",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E18",
+            "date": "2026-07-07",
+            "kind": "out_of_roster_not_accepted",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-08",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-08",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-09",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-09",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-10",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 3,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-10",
+            "kind": "out_of_roster_not_accepted",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E04",
+            "date": "2026-07-10",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E20",
+            "date": "2026-07-10",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-11",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-11",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-12",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E20",
+            "date": "2026-07-12",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-19",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-19",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "date": "2026-07-20",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 2,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-20",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E18",
+            "date": "2026-07-20",
+            "kind": "out_of_roster_not_accepted",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-21",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E18",
+            "date": "2026-07-21",
+            "kind": "out_of_roster_not_accepted",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-22",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 4,
+        "blockers": [
+          {
+            "alias": "E05",
+            "date": "2026-07-22",
+            "kind": "manual_attendance_missing",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E05",
+            "date": "2026-07-22",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E04",
+            "date": "2026-07-22",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E04",
+            "date": "2026-07-22",
+            "kind": "over_24h_person_day",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-23",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 2,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-23",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          },
+          {
+            "alias": "E20",
+            "date": "2026-07-23",
+            "kind": "unpaired_punch",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-24",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-24",
+            "kind": "out_of_roster_not_accepted",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-25",
+      "readiness": {
+        "ready": false,
+        "signDisabled": true,
+        "signReasonPresent": true,
+        "blockerCount": 1,
+        "blockers": [
+          {
+            "alias": "E04",
+            "date": "2026-07-25",
+            "kind": "over_20h_span",
+            "hasResolutionLink": true
+          }
+        ]
+      },
+      "sheetRowCount": 11,
+      "verdict": "BLOCKED",
+      "failureClass": "product",
+      "note": "Normal T-2 readiness blockers disable sign/send until their queue routes are resolved."
+    },
+    {
+      "date": "2026-07-26",
+      "readiness": {
+        "ready": true,
+        "signDisabled": false,
+        "signReasonPresent": false,
+        "blockerCount": 0,
+        "blockers": []
+      },
+      "sheetRowCount": 11,
+      "materialise": {
+        "date": "2026-07-26",
+        "status": "open",
+        "rowCount": 1,
+        "signEnabled": true
+      },
+      "verdict": "PASS"
+    }
+  ]
+}

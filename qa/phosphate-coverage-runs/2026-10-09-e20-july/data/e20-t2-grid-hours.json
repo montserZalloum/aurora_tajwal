@@ -1,0 +1,342 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "screen": "T-2 monthly attendance grid via t2.readDailySheetGridCell",
+  "actor_role": "project_manager_read_only",
+  "month": "2026-07",
+  "subject_alias": "E20",
+  "days": [
+    {
+      "date": "2026-07-01",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    },
+    {
+      "date": "2026-07-02",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    },
+    {
+      "date": "2026-07-03",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    },
+    {
+      "date": "2026-07-04",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-05",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-06",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-07",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "11.8",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-07T03:05:00.000Z",
+          "out_at": "2026-07-07T14:52:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "11.8",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-08T03:04:00.000Z",
+          "out_at": "2026-07-08T14:51:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-09",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "11.9",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-09T03:05:00.000Z",
+          "out_at": "2026-07-09T14:59:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "12",
+      "locked": false,
+      "segments": [
+        {
+          "in_at": "2026-07-10T02:54:00.000Z",
+          "out_at": "2026-07-10T14:56:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-11",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "12",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-11T02:50:00.000Z",
+          "out_at": "2026-07-11T14:51:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-12",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "2.6",
+      "locked": false,
+      "segments": [
+        {
+          "in_at": "2026-07-12T02:35:00.000Z",
+          "out_at": "2026-07-12T05:13:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-13",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-14",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-15",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    },
+    {
+      "date": "2026-07-16",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-17",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-18",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-19",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "5.2",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-19T09:39:00.000Z",
+          "out_at": "2026-07-19T14:51:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-20",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "12",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-20T02:57:00.000Z",
+          "out_at": "2026-07-20T14:54:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-21",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "12.4",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-21T02:31:00.000Z",
+          "out_at": "2026-07-21T14:53:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "11.8",
+      "locked": false,
+      "segments": [
+        {
+          "in_at": "2026-07-22T03:08:00.000Z",
+          "out_at": "2026-07-22T14:53:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "12.2",
+      "locked": false,
+      "segments": [
+        {
+          "in_at": "2026-07-23T02:53:00.000Z",
+          "out_at": "2026-07-23T15:02:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-24",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "11.8",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-24T02:37:00.000Z",
+          "out_at": "2026-07-24T14:26:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "11.9",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-25T03:03:00.000Z",
+          "out_at": "2026-07-25T14:59:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-26",
+      "status": "read",
+      "record_present": true,
+      "displayed_hours": "2.7",
+      "locked": true,
+      "segments": [
+        {
+          "in_at": "2026-07-26T02:32:00.000Z",
+          "out_at": "2026-07-26T05:12:00.000Z",
+          "crosses_midnight": false
+        }
+      ]
+    },
+    {
+      "date": "2026-07-27",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    },
+    {
+      "date": "2026-07-28",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    },
+    {
+      "date": "2026-07-29",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": true,
+      "segments": []
+    },
+    {
+      "date": "2026-07-30",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    },
+    {
+      "date": "2026-07-31",
+      "status": "read",
+      "record_present": false,
+      "displayed_hours": null,
+      "locked": false,
+      "segments": []
+    }
+  ]
+}

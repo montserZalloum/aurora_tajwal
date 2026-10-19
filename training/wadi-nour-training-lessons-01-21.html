@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>رحلة وادي النور التدريبية — الدروس 01–21</title>
+  <style>
+    :root{
+      --bg:#f6f7fb;
+      --card:#ffffff;
+      --text:#18212f;
+      --muted:#667085;
+      --line:#e6e8ee;
+      --accent:#2457d6;
+      --accent-soft:#eef3ff;
+      --ok:#067647;
+      --warn:#b54708;
+      --warn-bg:#fff7ed;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      line-height:1.8;
+    }
+    .wrap{max-width:1050px;margin:auto;padding:32px 20px 80px}
+    header{
+      background:linear-gradient(135deg,#173b91,#2d66e5);
+      color:white;border-radius:22px;padding:34px 28px;margin-bottom:24px;
+      box-shadow:0 16px 40px rgba(36,87,214,.18)
+    }
+    header h1{margin:0 0 8px;font-size:34px}
+    header p{margin:0;color:#e8efff}
+    .toc,.lesson,.note{
+      background:var(--card);border:1px solid var(--line);border-radius:18px;
+      padding:24px;margin:18px 0;
+    }
+    .toc h2,.lesson h2{margin-top:0}
+    .toc-grid{
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px
+    }
+    .toc a{
+      display:block;text-decoration:none;color:var(--text);
+      border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff
+    }
+    .toc a:hover{border-color:#b8c8f8;background:var(--accent-soft)}
+    .eyebrow{
+      color:var(--accent);font-weight:800;font-size:14px;margin-bottom:4px
+    }
+    .account{
+      background:var(--accent-soft);color:#183b8f;border-radius:10px;
+      padding:8px 12px;display:inline-block;margin:6px 0 14px;font-weight:700
+    }
+    h3{margin:22px 0 8px;font-size:19px}
+    ul{padding-right:22px}
+    .steps{counter-reset:step;list-style:none;padding:0;margin:12px 0}
+    .steps li{
+      counter-increment:step;position:relative;padding:10px 48px 10px 10px;
+      border-bottom:1px dashed var(--line)
+    }
+    .steps li:last-child{border-bottom:0}
+    .steps li::before{
+      content:counter(step);position:absolute;right:0;top:9px;width:30px;height:30px;
+      border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;
+      font-weight:800;font-size:14px
+    }
+    .key{
+      border-right:4px solid var(--accent);background:var(--accent-soft);
+      padding:12px 14px;border-radius:10px;margin:12px 0
+    }
+    .done{
+      border-right:4px solid var(--ok);background:#ecfdf3;
+      padding:12px 14px;border-radius:10px;margin-top:14px
+    }
+    .warn{
+      border-right:4px solid var(--warn);background:var(--warn-bg);
+      padding:12px 14px;border-radius:10px
+    }
+    table{width:100%;border-collapse:collapse;margin:12px 0}
+    th,td{border:1px solid var(--line);padding:9px 10px;text-align:right;vertical-align:top}
+    th{background:#f8fafc}
+    code{
+      direction:ltr;unicode-bidi:embed;background:#f1f4f9;padding:2px 6px;
+      border-radius:6px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace
+    }
+    .flow{
+      background:#0f172a;color:#f8fafc;padding:14px;border-radius:12px;
+      text-align:center;font-weight:800;overflow:auto
+    }
+    .missing{border:1px dashed #f0a35e;background:#fffaf5}
+    .back{display:inline-block;margin-top:10px;color:var(--accent);text-decoration:none}
+    footer{text-align:center;color:var(--muted);margin-top:40px;font-size:14px}
+    @media print{
+      body{background:white}.wrap{max-width:none;padding:0}.toc{display:none}
+      .lesson,.note,header{box-shadow:none;break-inside:avoid}
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header id="top">
+    <h1>رحلة وادي النور التدريبية</h1>
+    <p>الدروس من 01 إلى 21 — بصياغة عملية ومبسطة: شو بنعمل، ليش بنعمله، ومتى نعتبر الدرس خلص.</p>
+  </header>
+
+  <section class="toc">
+    <h2>فهرس الدروس</h2>
+    <div class="toc-grid">
+      <a href="#l01">01 — العميل والعقد التجاري</a>
+      <a href="#l02">02 — الموقع والقسم وحزمة العمل</a>
+      <a href="#l03">03 — المسمى والدرجة</a>
+      <a href="#l04">04 — نطاقات البيانات وسلسلة الاعتماد</a>
+      <a href="#l05">05 — دعوة ممثل العميل</a>
+      <a href="#l06">06 — أنواع الشفتات</a>
+      <a href="#l07">07 — دورة الأربعة عشر يوم</a>
+      <a href="#l08">08 — توليد نمط أيلول</a>
+      <a href="#l09">09 — تسجيل الموظف واعتماده</a>
+      <a href="#l10">10 — الضمان الاجتماعي وعقد العمل</a>
+      <a href="#l11">11 — غير موجود نصه في المحادثة</a>
+      <a href="#l12">12 — جهاز البصمة وربط البطاقة</a>
+      <a href="#l13">13 — استيراد ملف الحضور</a>
+      <a href="#l14">14 — إرسال كشوف أيلول اليومية</a>
+      <a href="#l15">15 — اعتماد رئيس القسم والموارد البشرية</a>
+      <a href="#l16">16 — اعتماد ممثل العميل</a>
+      <a href="#l17">17 — مراجعة الطوابير وتصنيف الشهر</a>
+      <a href="#l18">18 — مراجعة حد الضمان الاجتماعي</a>
+      <a href="#l19">19 — تشغيل رواتب أيلول</a>
+      <a href="#l20">20 — تقدير الضمان وقسيمة الراتب</a>
+      <a href="#l21">21 — إقفال فترة أيلول</a>
+    </div>
+  </section>
+
+  <section class="lesson" id="l01">
+    <div class="eyebrow">الدرس 01</div>
+    <h2>العميل والعقد التجاري</h2>
+    <div class="account">الحساب: U-152 — مدير النظام</div>
+    <div class="key"><strong>الفكرة:</strong> العميل هو الجهة اللي بنشتغل معها، والعقد التجاري يحدد فترة العلاقة التجارية معها.</div>
+    <ol class="steps">
+      <li>افتح <strong>العملاء والعقود التجارية</strong> وأنشئ العميل: الرمز <code>GP-CLIENT-01</code> والاسم <strong>شركة أفق الوادي للتدريب</strong>.</li>
+      <li>احفظ العميل، ثم افتح صفه واضغط <strong>إنشاء عقد</strong>.</li>
+      <li>أدخل رقم العقد <code>GP-CC-2026</code>، البداية <code>01/09/2026</code>، والنهاية <code>01/01/2027</code>.</li>
+      <li>راجع الرقم والتواريخ قبل الحفظ، لأن العقد بعد بدء سريانه يصير سجلًا مؤرخًا.</li>
+    </ol>
+    <div class="key"><strong>احفظها:</strong> العميل = مين الشركة؟ العقد التجاري = بأي فترة إحنا شغالين معها؟</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> ظهر العميل والعقد، وآخر يوم مغطى فعليًا هو 31/12/2026.</div>
+    <a class="back" href="#top">↑ الفهرس</a>
+  </section>
+
+  <section class="lesson" id="l02">
+    <div class="eyebrow">الدرس 02</div>
+    <h2>الموقع والقسم وحزمة العمل</h2>
+    <div class="account">الحساب: U-152 — مدير النظام</div>
+    <div class="key"><strong>الفكرة:</strong> الموقع = وين الشغل، القسم = الوحدة التشغيلية داخل الموقع، حزمة العمل = الشغل/المشروع المرتبط بالعقد التجاري.</div>
+    <ol class="steps">
+      <li>في <strong>المواقع والأقسام</strong> أنشئ موقعًا: <code>GP-SITE-01</code> — <strong>موقع وادي النور التدريبي</strong>. اترك اسم المكان والإحداثيات فارغة.</li>
+      <li>حدد الموقع وأنشئ القسم: <code>GP-OPS-01</code> — <strong>قسم التشغيل التدريبي</strong>، تاريخ الفتح <code>01/09/2026</code>.</li>
+      <li>في <strong>حزم العمل وأوامر الشراء</strong> أنشئ حزمة باسم <strong>حزمة تشغيل وادي النور</strong>، أمر شراء <code>GP-PO-01</code>، والفترة <code>01/09/2026</code> إلى <code>01/01/2027</code>.</li>
+    </ol>
+    <div class="key"><strong>احفظها:</strong> العميل = لمين؟ الموقع = وين؟ القسم = أي وحدة؟ الحزمة = أي شغل ضمن العقد؟</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الموقع والقسم ظاهرين، وحزمة العمل مرتبطة بالعقد الصحيح.</div>
+  </section>
+
+  <section class="lesson" id="l03">
+    <div class="eyebrow">الدرس 03</div>
+    <h2>المسمى والدرجة</h2>
+    <div class="account">الحساب: U-133 — الموارد البشرية</div>
+    <div class="key"><strong>الفكرة:</strong> المسمى يصف نوع الوظيفة، والدرجة تصف مستواها. راتب هذا المثال رح ندخله لاحقًا بعقد الموظف.</div>
+    <ol class="steps">
+      <li>افتح <strong>المسميات الوظيفية والدرجات</strong>.</li>
+      <li>أضف المسمى <code>GP-OP-01</code> — <strong>مشغّل مرافق تدريبية</strong>. اترك الاسم الإنجليزي فارغًا.</li>
+      <li>احفظ المسمى، ثم أضف الدرجة <code>GP-G1</code> — <strong>الدرجة التدريبية الأولى</strong>.</li>
+      <li>لا تدخل سعرًا افتراضيًا في هذا السيناريو.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> المسمى <code>GP-OP-01</code> ظاهر وتحته الدرجة <code>GP-G1</code>.</div>
+  </section>
+
+  <section class="lesson" id="l04">
+    <div class="eyebrow">الدرس 04</div>
+    <h2>نطاقات البيانات وسلسلة الاعتماد</h2>
+    <div class="account">الحساب: U-152 — مدير النظام</div>
+    <div class="key"><strong>الفكرة:</strong> الدور يحدد شو المستخدم بقدر يعمل، والنطاق يحدد على أي بيانات بقدر يعمله. سلسلة الاعتماد تحدد مين يراجع بعد مين.</div>
+    <ol class="steps">
+      <li>في <strong>المستخدمون والأدوار والصلاحيات</strong>: أعطِ <code>U-140</code> نطاق العميل <code>GP-CLIENT-01</code> من <code>01/09/2026</code> بدون نهاية.</li>
+      <li>أعطِ <code>U-112</code> و<code>U-121</code> نطاق الموقع <code>GP-SITE-01</code> من نفس التاريخ. السبب: <strong>تدريب وادي النور</strong>.</li>
+      <li>في <strong>سلاسل الاعتماد</strong> أنشئ سلسلة باسم <code>GP-WN-2026</code> من <code>01/09/2026</code>.</li>
+      <li>عبّي المحطات بالترتيب التالي:</li>
+    </ol>
+    <table>
+      <thead><tr><th>المحطة</th><th>نوع المحطة</th><th>الدور</th><th>مطلوبة</th><th>عدد الاعتمادات</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>المُعِدّ</td><td>مشرف الموقع</td><td>نعم</td><td>1</td></tr>
+        <tr><td>2</td><td>مشرف</td><td>رئيس القسم</td><td>نعم</td><td>1</td></tr>
+        <tr><td>3</td><td>محطة مخصّصة</td><td>الموارد البشرية</td><td>نعم</td><td>1</td></tr>
+        <tr><td>4</td><td>محطة مخصّصة</td><td>ممثل العميل</td><td>نعم</td><td>1</td></tr>
+      </tbody>
+    </table>
+    <div class="warn"><strong>مهم:</strong> اختَر نوع المحطة أولًا ثم الدور، لأن تغيير النوع يمسح الدور المحدد.</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> U-140 يرى العميل، U-112/U-121 يرون الموقع، والسلسلة تنتهي بممثل العميل.</div>
+  </section>
+
+  <section class="lesson" id="l05">
+    <div class="eyebrow">الدرس 05</div>
+    <h2>دعوة ممثل العميل</h2>
+    <div class="account">الحساب: U-152 — مدير النظام، ثم gp.rep — ممثل العميل</div>
+    <div class="key"><strong>الفكرة:</strong> ننشئ مستخدمًا خارجيًا مربوطًا بالعميل حتى يستخدم بوابة العميل ويكون آخر محطة بالاعتماد.</div>
+    <ol class="steps">
+      <li>افتح <strong>المستخدمون الخارجيون والتفويضات</strong> واضغط <strong>دعوة ممثل جديد</strong>.</li>
+      <li>أدخل الاسم <strong>ممثل وادي النور</strong>، البريد <code>gp.rep@wadi-nour.example</code>، والعميل <strong>شركة أفق الوادي للتدريب</strong>.</li>
+      <li>أرسل الدعوة وانسخ الرابط.</li>
+      <li>افتح الرابط، عيّن كلمة مرور من 12 حرفًا على الأقل، وفعّل الحساب.</li>
+      <li>سجّل الدخول مع اختيار النطاق <strong>ممثل عميل</strong> أولًا، ثم اسم المستخدم <code>gp.rep</code>.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الحساب صار <strong>نشط</strong> وقدرت تدخل فيه كنطاق ممثل عميل.</div>
+  </section>
+
+  <section class="lesson" id="l06">
+    <div class="eyebrow">الدرس 06</div>
+    <h2>أنواع الشفتات</h2>
+    <div class="account">الحساب: U-140 — مدير المشروع</div>
+    <div class="key"><strong>الفكرة:</strong> الشفت هو فترة دوام واحدة، مش جدول الموظف كامل.</div>
+    <table>
+      <thead><tr><th>الكود</th><th>الاسم</th><th>الوقت</th><th>المدة</th></tr></thead>
+      <tbody>
+        <tr><td><code>DY</code></td><td>نهاري كامل</td><td>06:00–18:00</td><td>12 ساعة</td></tr>
+        <tr><td><code>HP</code></td><td>نصف نهاري مسائي</td><td>12:00–18:00</td><td>6 ساعات</td></tr>
+        <tr><td><code>HM</code></td><td>نصف نهاري صباحي</td><td>06:00–12:00</td><td>6 ساعات</td></tr>
+      </tbody>
+    </table>
+    <ol class="steps">
+      <li>افتح <strong>أنواع الشفتات</strong>.</li>
+      <li>أنشئ الأنواع الثلاثة بالقيم أعلاه.</li>
+      <li>اترك <strong>لحظة التسليم</strong> فارغة في الثلاثة.</li>
+    </ol>
+    <div class="key"><strong>احفظها:</strong> الشفت = متى وكم ساعة؟ الدورة = بأي ترتيب تتكرر الشفتات والراحة؟</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> ظهرت DY وHP وHM بالمدد الصحيحة وبدون لحظة تسليم.</div>
+  </section>
+
+  <section class="lesson" id="l07">
+    <div class="eyebrow">الدرس 07</div>
+    <h2>دورة الأربعة عشر يوم</h2>
+    <div class="account">الحساب: U-140 — مدير المشروع</div>
+    <div class="key"><strong>الفكرة:</strong> الدورة ترتب الشفتات والراحة كتسلسل يتكرر.</div>
+    <ol class="steps">
+      <li>افتح <strong>تعريفات الدورات</strong> وأنشئ دورة <code>GP-A1</code> باسم <strong>دورة وادي النور 14 يوم</strong>.</li>
+      <li>الموقع: <strong>موقع وادي النور التدريبي</strong>، النطاق: <strong>قسم التشغيل التدريبي</strong>.</li>
+      <li>طول الدورة: <strong>14</strong>، تاريخ البداية: <code>06/09/2026</code>.</li>
+      <li>أنشئ 4 قطع بهذا الترتيب: HP×1 → DY×6 → HM×1 → راحة×6.</li>
+    </ol>
+    <div class="flow">HP × 1 → DY × 6 → HM × 1 → راحة × 6 → ثم تتكرر</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> مجموع الأيام 14 والترتيب محفوظ كما هو.</div>
+  </section>
+
+  <section class="lesson" id="l08">
+    <div class="eyebrow">الدرس 08</div>
+    <h2>توليد نمط أيلول</h2>
+    <div class="account">الحساب: U-140 — مدير المشروع</div>
+    <div class="key"><strong>الفكرة:</strong> الدورة هي قاعدة التكرار، أما النمط فهو النتيجة المؤرخة الفعلية لأيام الشهر.</div>
+    <ol class="steps">
+      <li>افتح دورة <code>GP-A1</code> واضغط <strong>توليد</strong>.</li>
+      <li>من <code>01/09/2026</code> إلى <code>30/09/2026</code>، النوع <strong>شريحة شهرية</strong>، والرمز <code>GP-A1-2026-09</code>.</li>
+      <li>بعد التوليد افتح <strong>سجل الأنماط</strong> وافتح النمط الناتج.</li>
+      <li>راجع أيام الدوام والراحة والساعات المطلوبة.</li>
+    </ol>
+    <table>
+      <tbody>
+        <tr><th>أيام الراحة</th><td>01–05، 14–19، 28–30 أيلول</td></tr>
+        <tr><th>أيام الدوام</th><td>06–13، 20–27 أيلول</td></tr>
+        <tr><th>الساعات المطلوبة</th><td>168 ساعة</td></tr>
+      </tbody>
+    </table>
+    <div class="warn"><strong>مهم:</strong> لاحقًا في الإسناد اختَر <code>GP-A1-2026-09</code>، مش الدورة الخام <code>GP-A1</code>.</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> ظهر النمط المؤرخ وطلع المطلوب 168 ساعة.</div>
+  </section>
+
+  <section class="lesson" id="l09">
+    <div class="eyebrow">الدرس 09</div>
+    <h2>تسجيل الموظف واعتماده</h2>
+    <div class="account">الحساب: U-121 — مشرف الموقع، ثم U-133 — الموارد البشرية</div>
+    <div class="key"><strong>الفكرة:</strong> هون بننشئ الشخص نفسه. العقد والراتب والروستر لسه بعدين.</div>
+    <ol class="steps">
+      <li>بحساب U-121 افتح <strong>التسجيل الميداني</strong> وأدخل: رائد الوادي، مباشرة <code>01/09/2026</code>، موقع وادي النور.</li>
+      <li>ارفع ملف الهوية التدريبي والصورة التدريبية.</li>
+      <li>راجع OCR: صحح الاسم إلى <strong>رائد الوادي</strong>، وامسح الرقم الوطني وتاريخ الميلاد واتركهما فارغين.</li>
+      <li>أرسل للاعتماد.</li>
+      <li>بدّل إلى U-133، افتح <strong>بانتظار الاعتماد</strong>، واعتمد الطلب مع منح الرقم الوظيفي.</li>
+      <li>تأكد أن رائد ظهر في <strong>سجل الموظفين</strong>.</li>
+    </ol>
+    <div class="key"><strong>احفظها:</strong> OCR اقتراح فقط، والموظف هنا هو الشخص؛ عقده التشغيلي رح يأتي بالدرس التالي.</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الحالة <strong>اعتُمدت</strong> وظهر رقم وظيفي صادر من النظام.</div>
+  </section>
+
+  <section class="lesson" id="l10">
+    <div class="eyebrow">الدرس 10</div>
+    <h2>الضمان الاجتماعي وعقد العمل</h2>
+    <div class="account">الحساب: U-133 — الموارد البشرية</div>
+    <div class="key"><strong>الفكرة:</strong> ملف الموظف = بيانات الشخص. الضمان = بيانات اشتراكه. عقد العمل = وين شغال، شو وظيفته، كم أجره، ولفترة متى.</div>
+    <ol class="steps">
+      <li>افتح ملف رائد الوادي، ثم <strong>الضمان والامتثال</strong>.</li>
+      <li>فعّل خاضع للضمان، راتب الاشتراك <code>780.1000</code>، تاريخ الاشتراك <code>01/09/2026</code>، السبب <strong>تحديث اشتراك التدريب</strong>.</li>
+      <li>من ملف الموظف اضغط <strong>إدارة العقود</strong> ثم <strong>إضافة عقد جديد</strong>.</li>
+      <li>الموقع: وادي النور، القسم: التشغيل التدريبي، المسمى: مشغّل مرافق تدريبية، الدرجة: <code>GP-G1</code>.</li>
+      <li>ساري من <code>01/09/2026</code>، الحزمة <strong>حزمة تشغيل وادي النور</strong>، نوع الدوام <strong>شفتات</strong>، الأجر <code>780.1000 JOD/شهر</code>، النهاية <code>01/10/2026</code>.</li>
+      <li>اتركه مؤهلًا للإضافي وعيّنه كعقد أساسي، ثم ثبّت العقد.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> ظهر عقد أساسي واحد يغطي أيلول بأجر 780.1000.</div>
+  </section>
+
+  <section class="lesson missing" id="l11">
+    <div class="eyebrow">الدرس 11</div>
+    <h2>النص غير موجود في هذه المحادثة</h2>
+    <p>ما تم تزويدي بنص الدرس 11 ضمن هذه المحادثة، لذلك ما أضفت محتوى من عندي حتى ما أختلق خطوات غير موجودة في مواد التدريب.</p>
+    <p>واضح من تسلسل الدروس أن هناك خطوة بين عقد الموظف وتجهيز البصمة، لكن تفاصيلها غير مذكورة هنا.</p>
+  </section>
+
+  <section class="lesson" id="l12">
+    <div class="eyebrow">الدرس 12</div>
+    <h2>جهاز البصمة وربط البطاقة</h2>
+    <div class="account">الحساب: U-140 — مدير المشروع، ثم U-133 — الموارد البشرية</div>
+    <div class="key"><strong>الفكرة:</strong> الجهاز يحدد مصدر الحركة والموقع، والبطاقة تربط الحركة بالشخص.</div>
+    <ol class="steps">
+      <li>بحساب U-140 افتح <strong>أجهزة البصمة والتسجيل</strong> وأنشئ الجهاز:</li>
+    </ol>
+    <table>
+      <tbody>
+        <tr><th>الرقم التسلسلي</th><td><code>GPBIO001</code></td></tr>
+        <tr><th>الاسم</th><td>قارئ وادي النور</td></tr>
+        <tr><th>الموديل</th><td><code>GP-Reader-01</code></td></tr>
+        <tr><th>الموقع</th><td>موقع وادي النور التدريبي</td></tr>
+        <tr><th>الموضع</th><td>بوابة الموقع</td></tr>
+        <tr><th>مصدر إسناد البطاقة</th><td>نظام الموارد البشرية</td></tr>
+      </tbody>
+    </table>
+    <ol class="steps" start="2">
+      <li>بدّل إلى U-133 وافتح <strong>ربط معرّفات البصمة</strong>.</li>
+      <li>اختر رائد الوادي، نوع المعرّف <strong>بطاقة دخول على جهاز محدد</strong>.</li>
+      <li>القيمة <code>88888888</code>، الجهاز <code>GPBIO001</code>، من <code>01/09/2026</code> حتى <code>01/10/2026</code>.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الجهاز ظاهر على الموقع والبطاقة 88888888 مرتبطة برائد على نفس الجهاز.</div>
+  </section>
+
+  <section class="lesson" id="l13">
+    <div class="eyebrow">الدرس 13</div>
+    <h2>استيراد ملف الحضور</h2>
+    <div class="account">الحساب: U-140 — مدير المشروع</div>
+    <div class="key"><strong>الفكرة:</strong> الروستر هو المخطط، ملف البصمة هو اللي صار فعليًا.</div>
+    <ol class="steps">
+      <li>افتح <strong>وحدة استيراد البصمة</strong> وارفع <code>wadi-nour-september-2026-biotime.xlsx</code>.</li>
+      <li>القالب: <strong>BioTime export — نظامي · XLSX</strong>.</li>
+      <li>الجهاز المصدر: <strong>قارئ وادي النور — GPBIO001</strong>. اختَره بنفسك ولا تعتمد على الافتراضي.</li>
+      <li>اضغط <strong>معاينة</strong> وراجع: 32 صف، 32 صالح، 0 غير صالح، 0 حقول مفقودة.</li>
+      <li>راجع أول حركة 06/09 12:00 دخول وآخر حركة 27/09 12:00 خروج.</li>
+      <li>إذا كله صحيح اضغط <strong>تأكيد وبدء الاستيراد</strong>.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> المعاينة صحيحة وتم تأكيد الاستيراد مرة واحدة.</div>
+  </section>
+
+  <section class="lesson" id="l14">
+    <div class="eyebrow">الدرس 14</div>
+    <h2>إرسال كشوف أيلول اليومية</h2>
+    <div class="account">الحساب: U-121 — مشرف الموقع</div>
+    <div class="key"><strong>الفكرة:</strong> لكل يوم فيه حضور، مشرف الموقع يفتح كشف اليوم ويراجعه ويرسله للمحطة التالية.</div>
+    <ol class="steps">
+      <li>افتح <strong>كشف الدوام اليومي للقسم</strong>، وحدد الموقع والقسم.</li>
+      <li>ابدأ بـ <code>06/09/2026</code> وراجع 6 ساعات.</li>
+      <li>أرسل الكشف إلى <strong>رئيس القسم</strong>.</li>
+      <li>كرر للأيام: 06، 07، 08، 09، 10، 11، 12، 13، 20، 21، 22، 23، 24، 25، 26، 27.</li>
+    </ol>
+    <table>
+      <tbody>
+        <tr><th>HP</th><td>06 و20 أيلول — 6 ساعات</td></tr>
+        <tr><th>DY</th><td>07–12 و21–26 أيلول — 12 ساعة</td></tr>
+        <tr><th>HM</th><td>13 و27 أيلول — 6 ساعات</td></tr>
+      </tbody>
+    </table>
+    <div class="warn"><strong>إذا ظهر "خارج الروستر":</strong> لا تستخدم "قبول خارج الروستر" مباشرة. أولًا تأكد أن عقد رائد مسند للنمط المؤرخ الصحيح <code>GP-A1-2026-09</code> وأن الإسناد يغطي التاريخ.</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> أرسلت 16 كشفًا إلى رئيس القسم.</div>
+  </section>
+
+  <section class="lesson" id="l15">
+    <div class="eyebrow">الدرس 15</div>
+    <h2>اعتماد رئيس القسم والموارد البشرية</h2>
+    <div class="account">الحساب: U-112 — رئيس القسم، ثم U-133 — الموارد البشرية</div>
+    <div class="key"><strong>الفكرة:</strong> نفس 16 كشفًا تمر بمحطتين داخليتين قبل ممثل العميل.</div>
+    <ol class="steps">
+      <li>بحساب U-112 افتح <strong>صندوق الاعتماد</strong>.</li>
+      <li>حدد العميل، الموقع، القسم، الفترة 06/09 إلى 27/09، والمحطة <strong>رئيس القسم</strong>.</li>
+      <li>تأكد أن العدد <strong>16</strong>، واعتمد الدفعة بسبب <strong>مطابقة روستر أيلول التدريبي</strong>، وأرسل إلى <strong>الموارد البشرية</strong>.</li>
+      <li>بدّل إلى U-133 وحدد نفس النطاق والفترة، والمحطة <strong>الموارد البشرية</strong>.</li>
+      <li>تأكد أن العدد 16، واعتمد الدفعة وأرسلها إلى <strong>المحطة النهائية — ممثل العميل</strong>.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الـ16 كشف انتقلوا من رئيس القسم إلى HR ثم إلى ممثل العميل.</div>
+  </section>
+
+  <section class="lesson" id="l16">
+    <div class="eyebrow">الدرس 16</div>
+    <h2>اعتماد ممثل العميل</h2>
+    <div class="account">الحساب: gp.rep — ممثل وادي النور</div>
+    <div class="key"><strong>الفكرة:</strong> هذه آخر محطة في سلسلة الاعتماد.</div>
+    <ol class="steps">
+      <li>سجّل الدخول بنطاق <strong>ممثل عميل</strong> وحساب <code>gp.rep</code>.</li>
+      <li>افتح <strong>بوابة العميل — الكشف الشهري</strong>.</li>
+      <li>حرّك الشهر إلى <strong>أيلول 2026</strong> واختر <strong>قسم التشغيل التدريبي</strong>.</li>
+      <li>اضغط اعتماد الكشوف غير المؤشرة: 16.</li>
+      <li>المحطة: <strong>ممثل العميل — 16</strong>، السبب: <strong>مطابقة أيام الدوام التدريبية</strong>.</li>
+      <li>اعتمد 16 كشفًا وتأكد أن الحالة صارت <strong>مكتمل</strong>.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الـ16 كشف صاروا مكتملين عند المحطة النهائية.</div>
+  </section>
+
+  <section class="lesson" id="l17">
+    <div class="eyebrow">الدرس 17</div>
+    <h2>مراجعة الطوابير وتصنيف الشهر</h2>
+    <div class="account">الحساب: U-140 — مدير المشروع</div>
+    <div class="key"><strong>الفكرة:</strong> نتاكد ما في مشاكل معلقة، وبعدها نشوف كيف تحولت البصمات إلى ساعات مصنفة.</div>
+    <ol class="steps">
+      <li>افتح <strong>إجراءات تحت التحقق</strong> واختر الموقع <strong>موقع وادي النور التدريبي</strong>.</li>
+      <li>راجع: <strong>إجمالي المفتوح = 0</strong> و<strong>يحجب إقفال الشهر = 0</strong>.</li>
+      <li>افتح <strong>شهر الموظف الواحد</strong> واختر رائد الوادي وأيلول 2026.</li>
+      <li>راجع الأرقام التالية:</li>
+    </ol>
+    <table>
+      <tbody>
+        <tr><th>الحضور حسب البصمات</th><td>168</td></tr>
+        <tr><th>المطلوب حسب الروستر</th><td>168</td></tr>
+        <tr><th>الساعات الأساسية المستحقة</th><td>168</td></tr>
+        <tr><th>الإضافي المفوض / غير المفوض</th><td>0 / 0</td></tr>
+        <tr><th>أيام مسجلة / حضور / غياب</th><td>16 / 16 / 0</td></tr>
+      </tbody>
+    </table>
+    <div class="key"><strong>احفظها:</strong> البصمة تقول كم حضر، الروستر يقول كم كان مطلوب، التصنيف يوزع الساعات على عادي/إضافي/راحة/عطلة…</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الطوابير 0/0 وشهر رائد 168/168/168 مع 16 يوم حضور و0 غياب.</div>
+  </section>
+
+  <section class="lesson" id="l18">
+    <div class="eyebrow">الدرس 18</div>
+    <h2>مراجعة حد الضمان الاجتماعي</h2>
+    <div class="account">الحساب: U-104 — محاسب رواتب</div>
+    <div class="key"><strong>الفكرة:</strong> قبل التشغيل نراجع سقف الأجر الساري، وليس تقدير الموظف بعد.</div>
+    <ol class="steps">
+      <li>افتح <strong>تقدير الضمان الاجتماعي</strong> ثم <strong>حدود الأجر</strong>.</li>
+      <li>راجع الفترة 2026.</li>
+      <li>تأكد أن الحد الأعلى الساري = <strong>3,733.0000 دينار</strong>.</li>
+      <li>لا تعدل أو تضف أي حدود.</li>
+    </ol>
+    <div class="key"><strong>المقارنة:</strong> أجر رائد 780.1000 أقل من السقف 3,733.0000، إذن ما في تقليص بسبب الحد الأعلى.</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> راجعت حد 2026 ورجعت بدون حفظ أي تغيير.</div>
+  </section>
+
+  <section class="lesson" id="l19">
+    <div class="eyebrow">الدرس 19</div>
+    <h2>تشغيل رواتب أيلول</h2>
+    <div class="account">الحساب: U-104 — محاسب رواتب</div>
+    <div class="key"><strong>الفكرة:</strong> هون تتحول كل المدخلات السابقة إلى نسخة راتب فعلية للشهر.</div>
+    <ol class="steps">
+      <li>قبل التشغيل تأكد: 168 مطلوب، 168 حضور، 168 أساسي، الاعتمادات مكتملة، والتصنيف جاهز.</li>
+      <li>افتح <strong>تشغيل الرواتب</strong>.</li>
+      <li>الشهر: <strong>أيلول 2026</strong>.</li>
+      <li>نوع الإصدار: <strong>الصرف</strong>.</li>
+      <li>القسم × الشهر: <strong>موقع وادي النور التدريبي / قسم التشغيل التدريبي · 2026-09</strong>.</li>
+      <li>اضغط <strong>احتساب الرواتب</strong> مرة واحدة فقط.</li>
+    </ol>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الحالة صارت <strong>مكتمل</strong> والفترة 2026-09.</div>
+  </section>
+
+  <section class="lesson" id="l20">
+    <div class="eyebrow">الدرس 20</div>
+    <h2>تقدير الضمان وقسيمة الراتب</h2>
+    <div class="account">الحساب: U-104 — محاسب رواتب</div>
+    <div class="key"><strong>الفكرة:</strong> القسيمة تفصل الاستحقاقات عن استقطاعات الموظف. حصة صاحب العمل معلومة منفصلة ولا تُخصم من صافي الموظف.</div>
+    <ol class="steps">
+      <li>في <strong>تقدير الضمان الاجتماعي</strong> اختر أيلول 2026.</li>
+      <li>راجع: الأيام المجمعة 16، الوعاء 780.1000، وحصة صاحب العمل 111.1643.</li>
+      <li>افتح <strong>قسيمة الراتب</strong> واختر رائد الوادي وأيلول 2026.</li>
+      <li>راجع البنود والحسابات التالية:</li>
+    </ol>
+    <table>
+      <thead><tr><th>البند</th><th>القيمة</th><th>الحساب</th></tr></thead>
+      <tbody>
+        <tr><td>الأجر الأساسي</td><td>780.1000</td><td>168 ÷ 168 × 780.1000</td></tr>
+        <tr><td>العمل الإضافي</td><td>لا يوجد بند</td><td>كمية الإضافي = 0</td></tr>
+        <tr><td>ضمان الموظف</td><td>−58.5075</td><td>780.1000 × 7.5%</td></tr>
+        <tr><td>ضريبة الدخل</td><td>−1.5050</td><td>(780.1000 × 12 − 9,000) × 5% ÷ 12</td></tr>
+        <tr><td>إجمالي الاستحقاقات</td><td>780.1000</td><td>الأجر الأساسي فقط</td></tr>
+        <tr><td>إجمالي الاستقطاعات</td><td>60.0125</td><td>58.5075 + 1.5050</td></tr>
+        <tr><td>الصافي</td><td><strong>720.0875</strong></td><td>780.1000 − 60.0125</td></tr>
+        <tr><td>حصة صاحب العمل</td><td>111.1642 بالقسيمة</td><td>780.1000 × 14.25% = 111.16425، للعرض فقط</td></tr>
+      </tbody>
+    </table>
+    <div class="key"><strong>الخلاصة:</strong> 780.1000 − 58.5075 − 1.5050 = <strong>720.0875</strong>.</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> القسيمة لرائد عن أيلول وصافيها 720.0875.</div>
+  </section>
+
+  <section class="lesson" id="l21">
+    <div class="eyebrow">الدرس 21</div>
+    <h2>إقفال فترة أيلول</h2>
+    <div class="account">الحساب: U-104 — محاسب رواتب، ثم U-133 — الموارد البشرية</div>
+    <div class="key"><strong>الفكرة:</strong> الإقفال يثبت لقطة الشهر ويجمّد نسخة الصرف، ولازم شخص يقترح وشخص مختلف يعتمد.</div>
+    <ol class="steps">
+      <li>بحساب U-104 افتح <strong>إقفال الفترة</strong> واختر خلية قسم التشغيل / موقع وادي النور — <code>2026-09</code>.</li>
+      <li>راجع قائمة التحقق قبل الاقتراح.</li>
+      <li>اضغط <strong>اقتراح الإقفال</strong>. الحالة تصير <strong>مقترح للإقفال</strong>.</li>
+      <li>سجّل خروج وادخل بحساب U-133.</li>
+      <li>افتح نفس الخلية واضغط <strong>اعتماد الإقفال</strong>.</li>
+    </ol>
+    <div class="flow">مفتوح → مقترح للإقفال → مقفل</div>
+    <div class="key"><strong>بعد الإقفال:</strong> نسخة الصرف تتجمد، وأي تصحيح لاحق يصير من مسارات التصحيح بعد الإقفال، مش تعديل مباشر طبيعي.</div>
+    <div class="done"><strong>الدرس خلص إذا:</strong> الحالة <strong>مقفل</strong> وظهرت نسخة الصرف المجمّدة.</div>
+  </section>
+
+  <footer>
+    ملف تدريبي مبني فقط على الدروس والملاحظات التي ظهرت في هذه المحادثة.
+  </footer>
+</div>
+</body>
+</html>

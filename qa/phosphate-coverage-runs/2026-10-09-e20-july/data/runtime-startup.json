@@ -1,0 +1,17 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "stack": {
+    "api_port": 3540,
+    "app_port": 4713,
+    "timezone": "Asia/Amman",
+    "database": "tajwal_qa_e20jul"
+  },
+  "startup_attempts": [
+    {
+      "class": "harness",
+      "result": "the first nohup background attempt exited before its guarded PID file appeared; no listener or database write remained",
+      "resolution": "started the guarded API in a tracked foreground session; guard-db api passed"
+    }
+  ],
+  "source_code_changed": false
+}

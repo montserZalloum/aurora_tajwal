@@ -1,0 +1,20 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor": "U-133/HR",
+  "screen": "A-7",
+  "leave_type": "ANNUAL",
+  "prior_tiers": [],
+  "save_status": 200,
+  "tier_count": 1,
+  "current_tiers": [
+    {
+      "fromDay": 1,
+      "toDay": null,
+      "percentage": "100.00",
+      "conditionKind": "none",
+      "evidenceRequired": false
+    }
+  ],
+  "verified": true,
+  "written_rule": "PD-698: empty schedule is incomplete; PRD §5.5.4 and annual-tier gate specify the normal paid annual tier at 100.00%."
+}

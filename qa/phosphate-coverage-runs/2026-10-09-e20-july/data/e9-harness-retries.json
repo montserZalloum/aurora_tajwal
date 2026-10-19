@@ -1,0 +1,47 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "classification": "harness",
+  "attempts": [
+    {
+      "action": "openBatch",
+      "status": "NON_PASS",
+      "failure": "The shared action waited for the batchless create button while E-9 auto-selected the existing non-void batch.",
+      "businessWrite": false,
+      "resolution": "Shared openBatch now checks the active-batch state and fails fast; active-batch smoke passes."
+    },
+    {
+      "action": "updateLeaveBalancePlan",
+      "status": "NON_PASS",
+      "failure": "The table does not render source_ref, so matching the row by table text timed out.",
+      "businessWrite": false,
+      "resolution": "Shared plan lookup now reads source_ref from each visible edit form; E-9 update smoke passes."
+    },
+    {
+      "action": "updateLeaveBalancePlan",
+      "status": "NON_PASS",
+      "failure": "The plan-form test id is a zero-size wrapper; the visible Modal card was not targeted.",
+      "businessWrite": false,
+      "resolution": "Shared plan-form locator now targets the visible Modal card; E-9 update smoke passes."
+    },
+    {
+      "action": "verifyPlan",
+      "status": "NON_PASS",
+      "failure": "The verify-dialog test id is a zero-size wrapper; the visible Modal card was not targeted.",
+      "businessWrite": false,
+      "resolution": "Shared verify-dialog locator now targets the visible Modal card; U-104 verification later returned HTTP 200."
+    },
+    {
+      "action": "supplyControlTotals",
+      "status": "NON_PASS",
+      "failure": "The supply-dialog test id is a zero-size wrapper; the visible Modal card was not targeted.",
+      "businessWrite": false,
+      "resolution": "Shared control-totals locator now targets the visible Modal card; the later UI save returned HTTP 200 for twelve rows."
+    }
+  ],
+  "finalActionSmoke": {
+    "openBatchActive": "data/action-smoke-e9-open-batch-active.json",
+    "updateLeaveBalancePlan": "data/action-smoke-e9-update-leave-plan.json"
+  },
+  "screenDiagnostic": "data/e20-e9-ui-diagnostic.json"
+}

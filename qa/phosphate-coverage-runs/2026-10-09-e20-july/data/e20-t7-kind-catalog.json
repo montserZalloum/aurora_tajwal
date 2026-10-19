@@ -1,0 +1,504 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "project_manager_reviewer",
+  "source": "T-7 listQueueByKind(unpaired_punch).kinds",
+  "unpaired_queue_row_count": 9,
+  "available_kinds": [
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "unpaired_punch",
+      "open_count": 9,
+      "overdue_count": 9
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "orphan_out",
+      "open_count": 5,
+      "overdue_count": 5
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "over_20h_span",
+      "open_count": 5,
+      "overdue_count": 5
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "over_16h_person_day",
+      "open_count": 21,
+      "overdue_count": 19
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "over_24h_person_day",
+      "open_count": 2,
+      "overdue_count": 2
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "attribution_ambiguous",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "unknown_badge",
+      "open_count": 2,
+      "overdue_count": 2
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "ambiguous_badge",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "foreign_candidate",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "department_string_mismatch",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "roster_mismatch",
+      "open_count": 19,
+      "overdue_count": 18
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "punch_state_breach",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "geographic_implausibility",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "sync_conflict",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "stale_reference_disagreement",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "midnight_ph_choice",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "unauthorised_overtime",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "cross_statement_duplicate",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "negative_rest_gap",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "advance_recovery",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "negative_net",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "tax_brackets_missing",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "roster_exceeds_nominal",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "cycle_window_breach",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "ss_pot_divergence",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "advance_reconciliation_gap",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "billing_no_rate",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "billing_correction_choice",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "classification_missing",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "cross_contract_overlap",
+      "open_count": 0,
+      "overdue_count": 0
+    },
+    {
+      "fields": [
+        "blocks_close",
+        "detector_shipped",
+        "due_after_hours",
+        "escalates_to_role_id",
+        "escalates_to_role_name_ar",
+        "kind",
+        "open_count",
+        "overdue_count",
+        "queue_sla_rule_id"
+      ],
+      "kind": "segment_conflict",
+      "open_count": 0,
+      "overdue_count": 0
+    }
+  ]
+}

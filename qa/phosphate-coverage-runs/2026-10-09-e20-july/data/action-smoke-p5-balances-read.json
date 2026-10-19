@@ -1,0 +1,19 @@
+{
+  "buildCommit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actorRole": "HR",
+  "token": "p5-balances-read",
+  "status": "PASS",
+  "result": {
+    "alias": "E20",
+    "asOf": "2026-10-09",
+    "balanceRows": 2,
+    "annual": {
+      "contractYearAnchor": "01/07/2026",
+      "openingDays": "2.75",
+      "takenDays": "2.00",
+      "availableDays": "0.75",
+      "source": "تراكم"
+    }
+  }
+}

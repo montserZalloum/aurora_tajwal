@@ -1,0 +1,40 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "state": "pre-reset only",
+  "classification": "environment",
+  "reason": "The posted source opening plan had anchor 2026-01-01 while the current E20 contract begins 2026-07-01; the opening balance expired for the July 2026 contract year.",
+  "balanceRows": [
+    {
+      "as_of": "2026-07-01",
+      "opening_days": "2.75",
+      "taken_days": "0.00",
+      "available_days": "2.75",
+      "contract_year_anchor": "2026-01-01",
+      "source": "opening"
+    },
+    {
+      "as_of": "2026-10-09",
+      "opening_days": "0.00",
+      "taken_days": "1.00",
+      "available_days": "-1.00",
+      "contract_year_anchor": "2026-07-01",
+      "source": "request"
+    }
+  ],
+  "requests": [
+    {
+      "alias": "E20",
+      "date": "2026-07-05",
+      "requested_days": "1.00",
+      "status": "approved"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-06",
+      "requested_days": "1.00",
+      "status": "requested"
+    }
+  ],
+  "disposition": "The full clone was restored from snapshots/after_setup; replay leave on the fresh clone with contractYearAnchor 2026-07-01."
+}

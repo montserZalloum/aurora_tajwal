@@ -1,0 +1,249 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "project_manager_reviewer",
+  "screen": "T-2",
+  "decision": "accept_out_of_roster",
+  "business_reason": "T-2 out-of-roster acceptance credited existing imported work from zero hours to the measured grid hours; the raw punch and segment data were not edited.",
+  "items": [
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "20.4",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 20.4 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "12.1",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 12.1 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "6.3",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 6.3 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "23.6",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 23.6 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "13",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 13 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "11.8",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 11.8 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "8.1",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 8.1 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "13.2",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 13.2 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "13",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 13 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "13.1",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 13.1 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "13.1",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 13.1 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "kind": "out_of_roster_not_accepted",
+      "decision": "accept_out_of_roster",
+      "httpStatus": 200,
+      "acceptedVisible": true,
+      "before": {
+        "hours": "0",
+        "segmentCount": 1
+      },
+      "after": {
+        "hours": "13.1",
+        "segmentCount": 1
+      },
+      "hoursUnchanged": false,
+      "businessReason": "T-2 accepted the captured out-of-roster work; grid hours changed from 0 to 13.1 while the raw segment count stayed 1.",
+      "rawSegmentCountUnchanged": true,
+      "creditedHoursChanged": true
+    }
+  ]
+}

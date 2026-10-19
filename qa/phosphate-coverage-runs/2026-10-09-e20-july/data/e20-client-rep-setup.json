@@ -1,0 +1,26 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "screen": "A-18 → A-13 → C-1",
+  "seeded_actor_alias": "U-171",
+  "seeded_actor_readback": {
+    "active": true,
+    "external": true,
+    "linkedClient": null,
+    "clientScope": true,
+    "clientRole": true
+  },
+  "verdict": "PASS",
+  "actor_role": "external_client_rep",
+  "client_alias": "CR-E20-1",
+  "invite_status": 201,
+  "activation_status": 201,
+  "link_readback": {
+    "active": true,
+    "external": true,
+    "linkedClient": true,
+    "clientScope": true,
+    "clientRole": true
+  },
+  "login_verified": true
+}

@@ -1,0 +1,33 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "date": "2026-07-14",
+  "screen": "T-16/T-2 read-only follow-up after U-133 selector failure",
+  "inboxes": [
+    {
+      "actor": "U-112",
+      "role": "department_head",
+      "returned_count": 0,
+      "pending_count": 0,
+      "matching_rows": []
+    },
+    {
+      "actor": "U-133",
+      "role": "hr",
+      "returned_count": 0,
+      "pending_count": 0,
+      "matching_rows": []
+    },
+    {
+      "actor": "U-121",
+      "role": "department_preparer",
+      "returned_count": 0,
+      "pending_count": 0,
+      "matching_rows": []
+    }
+  ],
+  "t2_approval_strip": {
+    "status": "مقفل",
+    "completed": ""
+  }
+}

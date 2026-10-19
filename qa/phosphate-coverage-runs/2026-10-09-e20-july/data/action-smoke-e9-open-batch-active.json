@@ -1,0 +1,13 @@
+{
+  "buildCommit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actorRole": "HR",
+  "token": "e9-open-batch-active",
+  "status": "PASS",
+  "result": {
+    "hasBatchPicker": true,
+    "canOpenBatch": false,
+    "expectedRefusal": "CONFIGURATION",
+    "writeAttempted": false
+  }
+}

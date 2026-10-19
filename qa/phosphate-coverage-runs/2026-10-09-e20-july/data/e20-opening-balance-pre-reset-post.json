@@ -1,0 +1,18 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "batch": "PHOS-JUL26-OPENING-01",
+  "asOf": "2026-07-01",
+  "actor": "U-104/payroll",
+  "scopeBeforePost": {
+    "plans": 14,
+    "statusBadgeShown": true,
+    "controlTotalsMatched": 12,
+    "people": 5
+  },
+  "uiPostStatus": 201,
+  "reason": "Existing customer-source batch: 14 independently verified plans, 12 matched control totals; includes E20 annual balance 2.75 days and related cohort opening balances.",
+  "inputBasis": "Annual!AJ21 opening balance 21.9978 hours converted at 8 hours/day to 2.75 days per the existing Phosphate opening-balance procedure; anchor 2026-01-01.",
+  "run_state": "pre-reset only",
+  "finding_classification": "environment",
+  "disposition": "The successful post used the preloaded plan with anchor 2026-01-01. A later readback showed this mismatched the E20 contract start on 2026-07-01, so this clone was restored from the preserved after-setup snapshot and this result is not final system truth."
+}

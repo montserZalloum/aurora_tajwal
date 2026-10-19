@@ -1,0 +1,10 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "api_session_exit_code": 130,
+  "app_session_exit_code": 130,
+  "api_port_3540_listener_after_shutdown": false,
+  "app_port_4713_listener_after_shutdown": false,
+  "auth_states_removed": true,
+  "pid_files_removed": true
+}

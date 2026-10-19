@@ -1,0 +1,14 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "actor": "U-104",
+  "action": "@tajwal/e2e/actions p8.readAssessment",
+  "command": "pnpm -C tools/e2e actions:smoke -- --only p8",
+  "verdict": "PASS",
+  "summary": "1/1 PASS",
+  "initial_attempt": {
+    "verdict": "FAIL",
+    "class": "harness",
+    "cause": "The generic smoke runner tried to resolve its unrelated C1 August-payroll fixture, which is absent in this July-only clone; it failed before the P-8 action ran. The P-8 smoke was changed to read the visible first row or empty-list state without that fixture dependency."
+  }
+}

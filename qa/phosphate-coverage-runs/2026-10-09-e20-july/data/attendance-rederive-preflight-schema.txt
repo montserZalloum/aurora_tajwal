@@ -1,0 +1,182 @@
+Build commit: 5faacc3e6f0d9153f991ae3331cb99560105f2ea
+BEGIN
+             table_name             
+------------------------------------
+ attendance_adjustment
+ attendance_import_preview
+ attendance_import_template
+ attendance_import_template_version
+ attendance_record
+ attendance_segment_cutover
+ billing_classification
+ classification_request
+ classification_run
+ daily_sheet
+ day_classification
+ person_day_classification
+ punch_pair
+(13 rows)
+
+        table_name         |          column_name          |        data_type         
+---------------------------+-------------------------------+--------------------------
+ attendance_record         | id                            | text
+ attendance_record         | legal_entity_id               | text
+ attendance_record         | person_id                     | text
+ attendance_record         | employment_contract_id        | text
+ attendance_record         | site_id                       | text
+ attendance_record         | department_id                 | text
+ attendance_record         | work_package_id               | text
+ attendance_record         | entry_date                    | date
+ attendance_record         | device_seconds                | integer
+ attendance_record         | payable_seconds               | integer
+ attendance_record         | source_flag                   | text
+ attendance_record         | billable                      | boolean
+ attendance_record         | cost_charged_to_department_id | text
+ attendance_record         | out_of_roster                 | boolean
+ attendance_record         | out_of_roster_accepted_by     | text
+ attendance_record         | out_of_roster_accepted_at     | timestamp with time zone
+ attendance_record         | punch_pair_id                 | text
+ attendance_record         | captured_at                   | timestamp with time zone
+ attendance_record         | synced_at                     | timestamp with time zone
+ attendance_record         | captured_offline              | boolean
+ attendance_record         | reference_slice_id            | text
+ attendance_record         | stale_reference               | boolean
+ attendance_record         | version                       | integer
+ attendance_record         | trace_id                      | text
+ attendance_record         | created_by                    | text
+ attendance_record         | created_at                    | timestamp with time zone
+ attendance_record         | updated_at                    | timestamp with time zone
+ attendance_record         | voided_by_reattribution       | boolean
+ classification_request    | id                            | text
+ classification_request    | legal_entity_id               | text
+ classification_request    | scope_kind                    | text
+ classification_request    | scope_ref                     | text
+ classification_request    | period                        | character
+ classification_request    | status                        | text
+ classification_request    | source_kind                   | text
+ classification_request    | source_ref                    | text
+ classification_request    | source_refs                   | ARRAY
+ classification_request    | attempts                      | integer
+ classification_request    | not_before                    | timestamp with time zone
+ classification_request    | last_error_code               | text
+ classification_request    | last_error                    | text
+ classification_request    | run_id                        | text
+ classification_request    | requested_by                  | text
+ classification_request    | requested_at                  | timestamp with time zone
+ classification_request    | started_at                    | timestamp with time zone
+ classification_request    | finished_at                   | timestamp with time zone
+ classification_request    | source_kinds                  | ARRAY
+ classification_run        | id                            | text
+ classification_run        | legal_entity_id               | text
+ classification_run        | scope_kind                    | text
+ classification_run        | scope_ref                     | text
+ classification_run        | period                        | text
+ classification_run        | trigger_kind                  | text
+ classification_run        | triggered_by                  | text
+ classification_run        | started_at                    | timestamp with time zone
+ classification_run        | finished_at                   | timestamp with time zone
+ classification_run        | status                        | text
+ classification_run        | rule_set_id                   | text
+ classification_run        | record_count                  | integer
+ classification_run        | changed_count                 | integer
+ classification_run        | unchanged_count               | integer
+ classification_run        | halted_count                  | integer
+ classification_run        | halts                         | jsonb
+ classification_run        | queue_items_opened            | integer
+ classification_run        | queue_items_closed            | integer
+ classification_run        | locked_skipped                | integer
+ classification_run        | classification_request_id     | text
+ classification_run        | error                         | text
+ classification_run        | client_final_skipped          | integer
+ classification_run        | selection_contract_ids        | ARRAY
+ device                    | id                            | text
+ device                    | legal_entity_id               | text
+ device                    | serial                        | text
+ device                    | name                          | text
+ device                    | model                         | text
+ device                    | site_id                       | text
+ device                    | location                      | text
+ device                    | badge_source                  | text
+ device                    | connection                    | text
+ device                    | ip                            | text
+ device                    | poll_minutes                  | integer
+ device                    | has_credentials               | boolean
+ device                    | enrolled_at                   | timestamp with time zone
+ device                    | retired_at                    | timestamp with time zone
+ device                    | firmware                      | text
+ device                    | notes                         | text
+ device                    | created_by                    | text
+ device                    | created_at                    | timestamp with time zone
+ person_day_classification | id                            | text
+ person_day_classification | legal_entity_id               | text
+ person_day_classification | person_id                     | text
+ person_day_classification | entry_date                    | date
+ person_day_classification | total_actual_seconds          | integer
+ person_day_classification | statutory_basic_seconds       | integer
+ person_day_classification | statutory_overtime_seconds    | integer
+ person_day_classification | contract_count                | integer
+ person_day_classification | contributing_contract_ids     | ARRAY
+ person_day_classification | trace_id                      | text
+ person_day_classification | concurrency_check_kind        | text
+ person_day_classification | over_16h                      | boolean
+ person_day_classification | over_24h                      | boolean
+ person_day_classification | statutory_day_seconds         | integer
+ person_day_classification | computed_at                   | timestamp with time zone
+ person_day_classification | superseded_at                 | timestamp with time zone
+ person_day_classification | superseded_by                 | text
+ person_day_classification | summed_contract_seconds       | integer
+ person_day_classification | interval_union_seconds        | integer
+ person_day_classification | overlap_seconds               | integer
+ punch_event               | id                            | text
+ punch_event               | legal_entity_id               | text
+ punch_event               | import_batch_id               | text
+ punch_event               | source_row_no                 | integer
+ punch_event               | device_serial                 | text
+ punch_event               | device_name                   | text
+ punch_event               | raw_badge                     | text
+ punch_event               | punched_at                    | timestamp with time zone
+ punch_event               | punch_state                   | text
+ punch_event               | work_code                     | text
+ punch_event               | work_code_alias               | text
+ punch_event               | temperature                   | text
+ punch_event               | mask                          | text
+ punch_event               | data_source                   | text
+ punch_event               | person_id                     | text
+ punch_event               | resolution_status             | text
+ punch_event               | resolution_reason             | text
+ punch_event               | foreign_evidence              | jsonb
+ punch_event               | entry_date_provisional        | date
+ punch_event               | cleaning_state                | text
+ punch_event               | created_at                    | timestamp with time zone
+ punch_pair                | id                            | text
+ punch_pair                | legal_entity_id               | text
+ punch_pair                | in_event_id                   | text
+ punch_pair                | in_event_punched_at           | timestamp with time zone
+ punch_pair                | out_event_id                  | text
+ punch_pair                | out_event_punched_at          | timestamp with time zone
+ punch_pair                | in_at                         | timestamp with time zone
+ punch_pair                | out_at                        | timestamp with time zone
+ punch_pair                | entry_date                    | date
+ punch_pair                | duration_seconds              | integer
+ punch_pair                | crosses_midnight              | boolean
+ punch_pair                | pairing_method                | text
+ punch_pair                | confidence                    | text
+ punch_pair                | person_id                     | text
+ punch_pair                | employment_contract_id        | text
+ punch_pair                | import_batch_id               | text
+ punch_pair                | review_item_id                | text
+ punch_pair                | reason_code_id                | text
+ punch_pair                | note                          | text
+ punch_pair                | created_by                    | text
+ punch_pair                | created_at                    | timestamp with time zone
+ punch_pair                | superseded_by_pair_id         | text
+ punch_pair                | origin                        | text
+ punch_pair                | accepted_by                   | text
+ punch_pair                | accepted_at                   | timestamp with time zone
+ punch_pair                | suggested_in_at               | timestamp with time zone
+ punch_pair                | suggested_out_at              | timestamp with time zone
+ punch_pair                | held_by_item_id               | text
+ punch_pair                | version                       | integer
+(158 rows)
+
+ROLLBACK

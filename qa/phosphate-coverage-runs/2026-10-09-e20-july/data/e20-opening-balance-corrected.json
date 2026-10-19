@@ -1,0 +1,56 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "batch": "PHOS-JUL26-OPENING-01",
+  "database": "tajwal_qa_e20jul",
+  "asOf": "2026-07-01",
+  "alias": "E20",
+  "source": {
+    "sheet": "Annual",
+    "row": 21,
+    "openingHours": "21.9978",
+    "divisorHoursPerDay": "8",
+    "enteredDays": "2.75",
+    "contractYearAnchor": "2026-07-01"
+  },
+  "controlRows": 12,
+  "stages": [
+    {
+      "stage": "updateLeaveBalancePlan",
+      "actor": "U-133/hr",
+      "status": 200,
+      "planStatus": "entered",
+      "days": "2.75",
+      "contractYearAnchor": "2026-07-01"
+    },
+    {
+      "stage": "verifyPlan",
+      "actor": "U-104/payroll",
+      "status": 200,
+      "planStatus": "verified",
+      "readback": "sql/13-e20-opening-balance-after-verify.sql"
+    },
+    {
+      "stage": "supplyControlTotals",
+      "actor": "U-104/payroll",
+      "status": 200,
+      "controlRows": 12
+    },
+    {
+      "stage": "reconcileBatch",
+      "actor": "U-104/payroll",
+      "status": 201,
+      "controlRows": 12
+    },
+    {
+      "stage": "postBatch",
+      "actor": "U-104/payroll",
+      "status": 201
+    }
+  ],
+  "reusedBatch": {
+    "label": "PHOS-JUL26-OPENING-01",
+    "planCountBeforeUpdate": 14,
+    "disposition": "The existing source batch was reused. Only E20 annual plan anchor was corrected through E-9; other plan values remain unchanged."
+  },
+  "uiActions": "Shared @tajwal/e2e/actions e9.updateLeaveBalancePlan/readWorkbench/verifyPlan/supplyControlTotals/reconcileBatch/postBatch"
+}

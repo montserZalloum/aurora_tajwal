@@ -1,0 +1,8 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "source_database": "tajwal_qa_e20jul",
+  "stale_snapshot": "tajwal_qa_e20jul_after_sheets",
+  "preserved_as": "tajwal_qa_e20jul_sheets_pre_final_approvals",
+  "reason": "The earlier snapshot predated the final three client-locked sheets; it was retained under a distinct name before refreshing the required after_sheets snapshot.",
+  "source_snapshot_mutated": false
+}

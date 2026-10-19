@@ -1,0 +1,135 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "requests": [
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T16:42:44.357355+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 19,
+      "changed_count": 19
+    },
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T16:47:49.71125+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 49,
+      "changed_count": 30
+    },
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T16:47:51.115676+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 67,
+      "changed_count": 18
+    },
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T16:47:52.387454+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 81,
+      "changed_count": 14
+    },
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T16:47:53.586484+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 92,
+      "changed_count": 11
+    },
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T16:47:54.862885+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 105,
+      "changed_count": 13
+    },
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T16:47:56.658299+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 134,
+      "changed_count": 29
+    },
+    {
+      "period": "2026-07",
+      "status": "complete",
+      "has_run": true,
+      "attempts": 1,
+      "run_status": "complete",
+      "scope_kind": "department",
+      "finished_at": "2026-10-04T17:02:15.604096+00:00",
+      "source_kind": "badge_reprocess",
+      "halted_count": 0,
+      "record_count": 155,
+      "changed_count": 21
+    },
+    {
+      "period": "2026-07",
+      "status": "pending",
+      "has_run": false,
+      "attempts": 0,
+      "run_status": null,
+      "scope_kind": "department",
+      "finished_at": null,
+      "source_kind": "rule_activation",
+      "halted_count": null,
+      "record_count": null,
+      "changed_count": null
+    }
+  ],
+  "counts_by_state": [
+    {
+      "count": 8,
+      "status": "complete",
+      "source_kind": "badge_reprocess"
+    },
+    {
+      "count": 1,
+      "status": "pending",
+      "source_kind": "rule_activation"
+    }
+  ]
+}

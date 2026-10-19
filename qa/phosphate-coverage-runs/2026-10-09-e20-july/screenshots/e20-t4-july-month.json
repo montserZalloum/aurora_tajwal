@@ -1,0 +1,9 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "screen": "T-4",
+  "actor_role": "project_manager_read_only",
+  "subject_alias": "E20",
+  "month": "2026-07",
+  "capture": "shared t4.readEmployeeMonth shot, attendance strip crop"
+}

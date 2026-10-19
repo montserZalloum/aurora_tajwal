@@ -1,0 +1,123 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "alias": "E20",
+  "current_classifier_version": 2,
+  "pre_refresh_mismatched_days": 13,
+  "post_refresh_exact_pair_checks": 14,
+  "post_refresh_checks": 14,
+  "days": [
+    {
+      "date": "2026-07-07",
+      "raw_pair_seconds": 42420,
+      "payable_seconds_before": 42300,
+      "payable_seconds_after": 42420,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-08",
+      "raw_pair_seconds": 42420,
+      "payable_seconds_before": 42300,
+      "payable_seconds_after": 42420,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-09",
+      "raw_pair_seconds": 42840,
+      "payable_seconds_before": 43200,
+      "payable_seconds_after": 42840,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-10",
+      "raw_pair_seconds": 43320,
+      "payable_seconds_before": 43200,
+      "payable_seconds_after": 43320,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-11",
+      "raw_pair_seconds": 43260,
+      "payable_seconds_before": 43200,
+      "payable_seconds_after": 43260,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-12",
+      "raw_pair_seconds": 9480,
+      "payable_seconds_before": 9900,
+      "payable_seconds_after": 9480,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-19",
+      "raw_pair_seconds": 18720,
+      "payable_seconds_before": 18900,
+      "payable_seconds_after": 18720,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-20",
+      "raw_pair_seconds": 43020,
+      "payable_seconds_before": 43200,
+      "payable_seconds_after": 43020,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-21",
+      "raw_pair_seconds": 44520,
+      "payable_seconds_before": 44100,
+      "payable_seconds_after": 44520,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-22",
+      "raw_pair_seconds": 42300,
+      "payable_seconds_before": 42300,
+      "payable_seconds_after": 42300,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-23",
+      "raw_pair_seconds": 43740,
+      "payable_seconds_before": 44100,
+      "payable_seconds_after": 43740,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-24",
+      "raw_pair_seconds": 42540,
+      "payable_seconds_before": 42300,
+      "payable_seconds_after": 42540,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-25",
+      "raw_pair_seconds": 42960,
+      "payable_seconds_before": 43200,
+      "payable_seconds_after": 42960,
+      "exact_after": true
+    },
+    {
+      "date": "2026-07-26",
+      "raw_pair_seconds": 9600,
+      "payable_seconds_before": 9900,
+      "payable_seconds_after": 9600,
+      "exact_after": true
+    }
+  ],
+  "refresh_path": "Migration 1185 inserted an open-period rule_activation classification_request; the API started the normal pay-then-classify request drainer. No SQL write or import re-upload was used.",
+  "request": {
+    "period": "2026-07",
+    "status": "complete",
+    "has_run": true,
+    "attempts": 1,
+    "run_status": "complete",
+    "scope_kind": "department",
+    "finished_at": "2026-10-09T06:20:09.209693+00:00",
+    "source_kind": "rule_activation",
+    "halted_count": 0,
+    "record_count": 155,
+    "changed_count": 127
+  }
+}

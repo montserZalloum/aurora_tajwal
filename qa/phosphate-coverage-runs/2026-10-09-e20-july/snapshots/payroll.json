@@ -1,0 +1,9 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "stage": "payroll",
+  "database": "tajwal_qa_e20jul_after_payroll",
+  "cloned_from": "tajwal_qa_e20jul",
+  "created": true,
+  "verification": "Created by scripts/snapshot-db.py after all API/app sessions were stopped and zero source connections were present.",
+  "scope": "After U-104 P-2 returned BlockingItems HTTP 409; no July run was created, no July payslip or SS row exists, and July remains open."
+}

@@ -1,0 +1,68 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "database": "tajwal_qa_e20jul",
+  "finding": "A-6 initially had no settlement category or allowance-type rows; a generic negative settlement category was created through A-6. P-2 July was inspected read-only and exposes run controls only. PD-716 reserves P-7 for end-of-service items.",
+  "actors": {
+    "admin": "U-152/admin",
+    "payroll": "U-104/payroll"
+  },
+  "a6": {
+    "settlementCategoryCountBeforeSetup": 0,
+    "countBeforeEvidence": "screenshots/a6-settlement-categories-before-entry.png",
+    "settlementCategoryCountAtVerificationStart": 1,
+    "settlementCategoryCountAfter": 1,
+    "categoryCode": "PHOS-JUL26-OTHER-DED",
+    "categoryLabel": "استقطاع آخر",
+    "sign": -1,
+    "creationAction": "a6.createLookup returned successfully on the preceding attempt; the evidence collector then failed, so the numeric HTTP status was not retained.",
+    "categoryTableAtVerificationStart": "الرمز\tالفئة\tاتجاه السطر\tعدد مرات الاستخدام\nصفوف حيّة تشير إليه\n\t\nPHOS-JUL26-OTHER-DED\t\nاستقطاع آخر\n\t\nيُخصم\t0\t",
+    "categoryTableAfter": "الرمز\tالفئة\tاتجاه السطر\tعدد مرات الاستخدام\nصفوف حيّة تشير إليه\n\t\nPHOS-JUL26-OTHER-DED\t\nاستقطاع آخر\n\t\nيُخصم\t0\t",
+    "allowanceTypeCount": 0,
+    "allowanceTableText": "الرمز\tالبند\tطبيعة البند\tالمعالجة الضريبية\tالتناسب مع المدة\tعدد مرات الاستخدام\nصفوف حيّة تشير إليه\n\t\nلا توجد عناصر في هذه القائمة"
+  },
+  "p2": {
+    "month": "2026-07",
+    "uniquePeriodOptionMatched": true,
+    "visible": {
+      "screenTitle": "تشغيل الرواتب",
+      "actionTestIds": [
+        "p2-start-run",
+        "p2-month",
+        "p2-version-kind",
+        "p2-period"
+      ],
+      "controls": [
+        {
+          "type": "select",
+          "testId": "p2-month"
+        },
+        {
+          "type": "select",
+          "testId": "p2-version-kind"
+        },
+        {
+          "type": "select",
+          "testId": "p2-period"
+        }
+      ],
+      "actions": [
+        "احتساب الرواتب"
+      ]
+    },
+    "screenshot": "screenshots/p2-run-entry-controls-july.png"
+  },
+  "p7": {
+    "inspectedReadOnly": true,
+    "formFields": [
+      "الموظف",
+      "الفئة",
+      "الإشارة",
+      "المبلغ",
+      "الفترة المستهدفة",
+      "السبب *"
+    ],
+    "submitLabel": "حفظ كمسوّدة",
+    "disposition": "Not used for C16: PD-716 reserves P-7 settlement components for end-of-service items."
+  },
+  "p7Constraint": "PD-716 reserves P-7 settlement components for end-of-service items."
+}

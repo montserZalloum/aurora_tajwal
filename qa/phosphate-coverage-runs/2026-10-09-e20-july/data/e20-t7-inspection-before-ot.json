@@ -1,0 +1,82 @@
+{
+  "build_commit": "5faacc3e6f0d9153f991ae3331cb99560105f2ea",
+  "actor_role": "project_manager_reviewer",
+  "items": [
+    {
+      "alias": "E20",
+      "date": "2026-07-11",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "policy": "required",
+      "policyNote": "no_authorisation",
+      "unauthorisedSeconds": 60,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "evidenceFieldNames": [
+        "authorised_seconds",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-10",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "policy": "required",
+      "policyNote": "no_authorisation",
+      "unauthorisedSeconds": 120,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "evidenceFieldNames": [
+        "authorised_seconds",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-21",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "policy": "required",
+      "policyNote": "no_authorisation",
+      "unauthorisedSeconds": 900,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "evidenceFieldNames": [
+        "authorised_seconds",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-23",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "policy": "required",
+      "policyNote": "no_authorisation",
+      "unauthorisedSeconds": 900,
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "evidenceFieldNames": [
+        "authorised_seconds",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    }
+  ]
+}
