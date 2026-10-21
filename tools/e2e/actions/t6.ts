@@ -1,5 +1,41 @@
 import { clickAndWaitForApi, gotoScreen, HarnessError, loadConfig, ProductError, step } from '../index.js'
 import type { ActionOptions,ActionPage } from './types.js'
+import { withEvidence } from './_ui.js'
+
+/** Complete one reviewed, unpaired source event through the audited T-6 form. */
+export async function completeMissingPunch(page: ActionPage, input: {
+    alias: string;
+    date: string;
+    side: 'complete-in' | 'complete-out';
+    existingPunchTime: string;
+    missingTime: string;
+    reasonName: string;
+    note: string;
+}, opts: ActionOptions = {}) {
+    return withEvidence(page, opts, { name: 'completeMissingPunch', screen: 'T-6', expected: 'One missing clock is completed with the supplied evidence and reason.' }, async () => {
+        const read = await readPunchesForPersonDay(page, { alias: input.alias, date: input.date, repairMode: input.side }, { config: opts.config });
+        const state = input.side === 'complete-out' ? 'check_in' : 'check_out';
+        const available = input.side === 'complete-out' ? read.availableIn : read.availableOut;
+        const rows = read.rows as Array<{
+            id: string;
+            punched_at: string;
+            punch_state: string;
+        }>;
+        const matches = rows.filter(row => row.punch_state === state && available.includes(row.id) && new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(row.punched_at)) === input.existingPunchTime);
+        if (matches.length !== 1)
+            throw new HarnessError('SELECTOR_NOT_FOUND', `T-6 needs one available ${state} at ${input.existingPunchTime}; found ${matches.length}.`);
+        const select = page.getByTestId(input.side === 'complete-out' ? 't6-in-punch' : 't6-out-punch').or(page.getByLabel(input.side === 'complete-out' ? 'بصمة الدخول' : 'بصمة الخروج', { exact: true })).first();
+        await select.selectOption(matches[0]!.id);
+        await page.getByTestId('t6-typed-time').or(page.getByLabel(input.side === 'complete-out' ? 'وقت الخروج' : 'وقت الدخول', { exact: true })).first().fill(input.missingTime);
+        const reason = page.getByTestId('t6-reason').or(page.getByLabel('السبب', { exact: true })).first();
+        const value = await reason.locator('option').evaluateAll((options, name) => options.find(option => (option.textContent ?? '').includes(name as string))?.getAttribute('value') ?? null, input.reasonName);
+        if (!value)
+            throw new HarnessError('SELECTOR_NOT_FOUND', `T-6 reason ${input.reasonName} is absent.`);
+        await reason.selectOption(value);
+        await page.getByTestId('t6-note').or(page.getByLabel('ملاحظة', { exact: true })).first().fill(input.note);
+        return clickAndWaitForApi(page.getByTestId('t6-submit').or(page.getByRole('button', { name: 'حفظ الإصلاح', exact: true })).first(), { page, method: 'POST', urlPattern: '/api/punches/pair' });
+    });
+}
 
 export async function readPunchesForPersonDay(page:ActionPage,input:{alias:string;date:string;repairMode?:'existing'|'complete-out'|'complete-in'},opts:ActionOptions={}):Promise<{alias:string;date:string;rows:unknown[];pairs:unknown[];totals:Record<string,unknown>;availableIn:string[];availableOut:string[];repairModes:string[];repairMode:string;formFields:string[];pairRowButtons:string[];unpairReplaceControls:string[]}> {
   const run=async()=>{

@@ -1,0 +1,388 @@
+{
+  "alias": "E39",
+  "expected": {
+    "required_hours": "204.0000",
+    "basic_hours": "164.5500",
+    "basic_seconds": "592380",
+    "basic_pay": "804.0364",
+    "annual_leave_pay": "58.6352",
+    "sick_leave_pay": "117.2705",
+    "personal_allowance": "0.0000",
+    "social_security": "74.7600",
+    "income_tax": "11.4971",
+    "other_deduction": "0.0000",
+    "advance_recovery": "0.0000",
+    "net": "893.6850"
+  },
+  "tax_workaround": {
+    "label": "G-28 / TAX-JO2026 workaround under R-INCOME-TAX; unconfirmed Phosphate statutory data",
+    "source": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/data/workaround-tax-brackets.json",
+    "oracle_source": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/build_expected.py#tax_from_monthly_base; taxable_base (lines 432-436)",
+    "taxable_monthly_base": "979.94235294117647058823529411764705882352941176471",
+    "annual_exemption": "9000.0000",
+    "annual_taxable": "2759.308235294117647058823529411764705882352941177",
+    "annual_tax": "137.96541176470588235294117647058823529411764705885",
+    "monthly_tax_untruncated": "11.497117647058823529411764705882352941176470588238",
+    "monthly_tax": "11.4971",
+    "written_rule_net_before_tax": "905.1821"
+  },
+  "provenance": {
+    "required_hours": "derive-expected.py: required_hours; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "basic_hours": "derive-expected.py: basic_hours; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "basic_seconds": "derive-expected.py: basic_seconds; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "basic_pay": "derive-expected.py: basic_pay; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "annual_leave_pay": "derive-expected.py: annual_leave_pay; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "sick_leave_pay": "derive-expected.py: sick_leave_pay; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "personal_allowance": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/expected.json#employees[alias=E39].lines[line_id=personal_allowance].system_by_written_rule.value",
+    "social_security": "derive-expected.py: social_security; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "income_tax": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/build_expected.py#tax_from_monthly_base; taxable_base (lines 432-436); tax-workaround.json (G-28 / TAX-JO2026 under R-INCOME-TAX); PD-20 line TRUNC4",
+    "other_deduction": "derive-expected.py: other_deduction; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "advance_recovery": "derive-expected.py: advance_recovery; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "net": "derive-expected.py: net; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs"
+  },
+  "daily": [
+    {
+      "date": "2026-07-01",
+      "device_seconds": 40020,
+      "required_seconds": 43200,
+      "basic_seconds": 40020
+    },
+    {
+      "date": "2026-07-02",
+      "device_seconds": 43200,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-03",
+      "device_seconds": 46200,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-04",
+      "device_seconds": 43440,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-05",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-06",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-07",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-08",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-09",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-10",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-11",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-12",
+      "device_seconds": 0,
+      "required_seconds": 43200,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-13",
+      "device_seconds": 0,
+      "required_seconds": 43200,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-14",
+      "device_seconds": 0,
+      "required_seconds": 43200,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-15",
+      "device_seconds": 35760,
+      "required_seconds": 43200,
+      "basic_seconds": 35760
+    },
+    {
+      "date": "2026-07-16",
+      "device_seconds": 41400,
+      "required_seconds": 43200,
+      "basic_seconds": 41400
+    },
+    {
+      "date": "2026-07-17",
+      "device_seconds": 44940,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-18",
+      "device_seconds": 44640,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-19",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-20",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-21",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-22",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-23",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-24",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-25",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-26",
+      "device_seconds": 45180,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-27",
+      "device_seconds": 43200,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-28",
+      "device_seconds": 45060,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-29",
+      "device_seconds": 44220,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-30",
+      "device_seconds": 44520,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-31",
+      "device_seconds": 43620,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    }
+  ],
+  "pairs": [
+    {
+      "date": "2026-07-01",
+      "in_row": 1378,
+      "out_row": 1377,
+      "seconds": 40020
+    },
+    {
+      "date": "2026-07-02",
+      "in_row": 1376,
+      "out_row": 1375,
+      "seconds": 43200
+    },
+    {
+      "date": "2026-07-03",
+      "in_row": 1374,
+      "out_row": 1373,
+      "seconds": 46200
+    },
+    {
+      "date": "2026-07-04",
+      "in_row": 1372,
+      "out_row": 1371,
+      "seconds": 43440
+    },
+    {
+      "date": "2026-07-15",
+      "in_row": 1370,
+      "out_row": 1369,
+      "seconds": 35760
+    },
+    {
+      "date": "2026-07-16",
+      "in_row": 1368,
+      "out_row": 1367,
+      "seconds": 41400
+    },
+    {
+      "date": "2026-07-17",
+      "in_row": 1366,
+      "out_row": 1365,
+      "seconds": 44940
+    },
+    {
+      "date": "2026-07-18",
+      "in_row": 1364,
+      "out_row": 1363,
+      "seconds": 44640
+    },
+    {
+      "date": "2026-07-26",
+      "in_row": 1362,
+      "out_row": 1361,
+      "seconds": 45180
+    },
+    {
+      "date": "2026-07-27",
+      "in_row": 1360,
+      "out_row": 1359,
+      "seconds": 43200
+    },
+    {
+      "date": "2026-07-28",
+      "in_row": 1358,
+      "out_row": 1357,
+      "seconds": 45060
+    },
+    {
+      "date": "2026-07-29",
+      "in_row": 1356,
+      "out_row": 1355,
+      "seconds": 44220
+    },
+    {
+      "date": "2026-07-30",
+      "in_row": 1354,
+      "out_row": 1353,
+      "seconds": 44520
+    },
+    {
+      "date": "2026-07-31",
+      "in_row": 1352,
+      "out_row": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t6-source-backed-completions.json#results[alias=E39]",
+      "seconds": 43620
+    }
+  ],
+  "duplicate_source_rows": [],
+  "historical_system_calculation": {
+    "source_actual_hours": "165.0000",
+    "system_payable_hours": "165.0000",
+    "basic_hours": "165.0000",
+    "overtime_hours": "0.0000",
+    "rest_day_hours": "0.0000",
+    "public_holiday_hours": "0.0000",
+    "roster_hours": "204.0000",
+    "required_hours": "204.0000",
+    "source_worked_days_positive_hours": "14.0000",
+    "system_basic_days": "14.0000",
+    "scheduled_days": "17.0000"
+  },
+  "historical_written_lines": {
+    "basic_pay": "806.2352",
+    "overtime_pay": "0.0000",
+    "public_holiday_work_pay": null,
+    "rest_day_work_pay": "0.0000",
+    "sick_leave_pay": null,
+    "annual_leave_pay": null,
+    "site_allowance": null,
+    "personal_allowance": "0.0000",
+    "allowance_total": null,
+    "salary_difference": "0.0000",
+    "other_deduction": "0.0000",
+    "advance_repayment_current": "0.0000",
+    "advance_repayment_old": "0.0000",
+    "advance_repayment_total": "0.0000",
+    "advance_balance_remaining": "0.0000",
+    "ss_employee": null,
+    "ss_employer_display": null,
+    "income_tax": null,
+    "unworked_public_holiday_billing": null,
+    "gross": null,
+    "total_deductions": null,
+    "net": null,
+    "bank_net": null
+  },
+  "workbook_comparison_only": {
+    "basic_pay": "806.2353",
+    "overtime_pay": "0.0000",
+    "public_holiday_work_pay": "0.0000",
+    "rest_day_work_pay": "0.0000",
+    "sick_leave_pay": "99.6800",
+    "annual_leave_pay": "49.8400",
+    "site_allowance": "0.0000",
+    "personal_allowance": "0.0000",
+    "allowance_total": "0.0000",
+    "salary_difference": "0.0000",
+    "other_deduction": "0.0000",
+    "advance_repayment_current": "0.0000",
+    "advance_repayment_old": "0.0000",
+    "advance_repayment_total": "0.0000",
+    "advance_balance_remaining": "0.0000",
+    "ss_employee": "74.7600",
+    "ss_employer_display": "0.0000",
+    "income_tax": "0.0000",
+    "unworked_public_holiday_billing": "0.0000",
+    "gross": "955.7553",
+    "total_deductions": "74.7600",
+    "net": "880.9953",
+    "bank_net": "880.9900"
+  },
+  "source_inconsistency_ids": [
+    "SI-030",
+    "SI-031",
+    "SI-032",
+    "SI-033"
+  ],
+  "conditions": "E39 SI-033: conditional on reproducing BOTH run-01 UI-approved requests; source overlap is not adjudicated by this QA fixture."
+}

@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دليل تجوال التشغيلي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --ink: #18212d; --ink-2: #4b5565; --ink-3: #7b8594;
+    --line: #e2e6ec; --brand: #0f6e5c; --brand-soft: #e4f2ee;
+    --ui-bg: #eef1fb; --ui-ink: #2b3a86; --val-bg: #fff5dc; --val-ink: #684600;
+    --ok-bg: #eaf6ee; --ok-ink: #17532f; --warn-bg: #fff4e2; --warn-ink: #6b4304;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.8 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 16px 72px; }
+  h1, h2, h3 { line-height: 1.4; margin: 0; }
+  p { margin: 0 0 10px; }
+  code, .n { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em;
+    direction: ltr; unicode-bidi: isolate; }
+
+  /* cover */
+  .cover { background: var(--brand); color: #fff; padding: 40px 0 32px; margin-bottom: 28px; }
+  .cover .kicker { opacity: .8; font-size: 14px; letter-spacing: .02em; }
+  .cover h1 { font-size: 30px; margin: 6px 0 8px; }
+  .cover p { opacity: .9; margin: 0; max-width: 620px; }
+
+  /* sections */
+  section { margin: 0 0 28px; }
+  .part-head { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 14px;
+    padding-bottom: 8px; border-bottom: 2px solid var(--brand); }
+  .part-head .tag { color: var(--brand); font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .part-head h2 { font-size: 22px; }
+  h2.plain { font-size: 20px; margin: 32px 0 12px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 20px; margin-bottom: 16px; }
+
+  /* step card */
+  .step h3 { font-size: 18px; display: flex; gap: 10px; align-items: baseline; }
+  .step h3 .no { color: var(--brand); font-weight: 700; }
+  .step .purpose { color: var(--ink-2); margin: 4px 0 12px; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px;
+    background: var(--bg); border-radius: 8px; padding: 10px 14px; font-size: 15px; margin-bottom: 12px; }
+  .meta dt { color: var(--ink-3); }
+  .meta dd { margin: 0; font-weight: 500; }
+  ol.do { margin: 0 0 12px; padding-inline-start: 22px; }
+  ol.do li { margin-bottom: 4px; }
+  .ui { background: var(--ui-bg); color: var(--ui-ink); border-radius: 5px; padding: 0 6px;
+    font-weight: 600; white-space: nowrap; }
+  .val { background: var(--val-bg); color: var(--val-ink); border-radius: 5px; padding: 0 6px; font-weight: 600; }
+  .result { background: var(--ok-bg); color: var(--ok-ink); border-radius: 8px; padding: 10px 14px; font-size: 15px; }
+  .result b { display: block; margin-bottom: 2px; }
+  .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 14px;
+    font-size: 15px; margin-top: 10px; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: start; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-3); font-weight: 600; font-size: 14px; }
+  tr:last-child td { border-bottom: 0; }
+
+  /* cycle map */
+  ol.map { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  ol.map li { counter-increment: s; display: flex; gap: 12px; align-items: baseline; padding: 8px 0;
+    border-bottom: 1px dashed var(--line); }
+  ol.map li:last-child { border-bottom: 0; }
+  ol.map li::before { content: counter(s); flex: 0 0 26px; height: 26px; border-radius: 50%;
+    background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 14px;
+    display: inline-flex; align-items: center; justify-content: center; }
+  ol.map li.now::before { background: var(--brand); color: #fff; }
+  ol.map .who { color: var(--ink-3); font-size: 14px; margin-inline-start: auto; white-space: nowrap; }
+
+  .pending { color: var(--ink-3); text-align: center; border: 1px dashed var(--line); border-radius: var(--radius);
+    padding: 22px; margin-top: 32px; }
+
+  @media (max-width: 560px) {
+    .cover h1 { font-size: 24px; }
+    .meta { grid-template-columns: 1fr; }
+    .meta dt { margin-top: 4px; }
+    ol.map li { flex-wrap: wrap; }
+    ol.map .who { margin-inline-start: 38px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .cover { background: none; color: var(--ink); border-bottom: 2px solid var(--brand); }
+    .card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="wrap">
+    <div class="kicker">نظام تجوال</div>
+    <h1>دليل تشغيلي للمستخدم النهائي</h1>
+    <p>دورة شهرية كاملة خطوة بخطوة: من إعداد العميل حتى إقفال الرواتب، بمثال واحد يمتد من أول الدليل إلى آخره.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <h2 class="plain">كيف تستخدم هذا الدليل</h2>
+    <div class="card">
+      <p>نفّذ الخطوات بالترتيب؛ كل خطوة تعتمد على ما قبلها. في كل خطوة تجد:</p>
+      <ul style="margin:0 0 10px;padding-inline-start:22px">
+        <li><b>الدور</b> الذي ينفّذها، و<b>الشاشة</b> ومكانها في القائمة الجانبية.</li>
+        <li><b>الخطوات</b>: الأزرار والحقول كما تظهر على الشاشة <span class="ui">بهذا الشكل</span>، والقيم التي تكتبها <span class="val">بهذا الشكل</span>.</li>
+        <li><b>النتيجة المتوقعة</b>: ما يجب أن تراه قبل الانتقال إلى الخطوة التالية.</li>
+      </ul>
+      <p>الحقول التي لا يذكرها الدليل اتركها على قيمتها الافتراضية.</p>
+      <p style="margin:0">ملفات التدريب المستخدمة في الدليل: <a href="files/wadi-nour-september-2026-biotime.xlsx">ملف بصمة أيلول</a> · <a href="files/training-id-sample.pdf">نموذج الهوية</a> · <a href="files/training-photo-sample.pdf">نموذج الصورة الشخصية</a>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="plain">المثال المتّبع في الدليل</h2>
+    <div class="card">
+      <p>موظف واحد يعمل بنظام الشفتات في موقع تدريبي، ونحتسب راتبه عن شهر أيلول 2026.</p>
+      <table>
+        <tr><th>العميل</th><td>شركة أفق الوادي للتدريب</td></tr>
+        <tr><th>الموقع والقسم</th><td>موقع وادي النور التدريبي — قسم التشغيل التدريبي</td></tr>
+        <tr><th>الموظف</th><td>رائد الوادي — مشغّل مرافق تدريبية</td></tr>
+        <tr><th>الشهر</th><td>أيلول 2026</td></tr>
+        <tr><th>الراتب الشهري</th><td><span class="n">780.1000</span> دينار</td></tr>
+        <tr><th>الساعات المطلوبة</th><td><span class="n">168</span> ساعة (16 يوم عمل)</td></tr>
+        <tr><th>صافي الراتب المتوقع</th><td><b><span class="n">720.0875</span> دينار</b></td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="plain">الأدوار</h2>
+    <div class="card">
+      <p>كل مرحلة ينفّذها دور محدد، ليُسجِّل النظام من أعدّ ومن راجع ومن اعتمد. عند تغيّر الدور سجّل الخروج وادخل بحساب الدور الجديد.</p>
+      <table>
+        <tr><th>الدور</th><th>حساب بيئة التدريب</th><th>مسؤوليته في الدورة</th></tr>
+        <tr><td>مدير النظام</td><td><code>U-152</code></td><td>إعداد العميل والموقع والصلاحيات وسلسلة الاعتماد</td></tr>
+        <tr><td>الموارد البشرية</td><td><code>U-133</code></td><td>المسميات، اعتماد الموظف وعقده، اعتماد الكشوف، اعتماد الإقفال</td></tr>
+        <tr><td>مدير المشروع</td><td><code>U-140</code></td><td>الروستر، استيراد البصمة، مراجعة الشهر</td></tr>
+        <tr><td>مشرف الموقع</td><td><code>U-121</code></td><td>تسجيل الموظف ميدانياً، إرسال الكشف اليومي</td></tr>
+        <tr><td>رئيس القسم</td><td><code>U-112</code></td><td>اعتماد كشوف القسم</td></tr>
+        <tr><td>ممثل العميل</td><td><code>gp.rep</code></td><td>الاعتماد النهائي للكشوف من جهة العميل</td></tr>
+        <tr><td>محاسب الرواتب</td><td><code>U-104</code></td><td>تشغيل الرواتب، القسيمة، التسوية وملف الدفع، اقتراح الإقفال</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="plain">مراحل الدورة الشهرية</h2>
+    <div class="card">
+      <ol class="map">
+        <li>إعداد العميل والموقع<span class="who">مدير النظام · الموارد البشرية</span></li>
+        <li>الصلاحيات وسلسلة الاعتماد<span class="who">مدير النظام</span></li>
+        <li>الروستر: الشفتات والدورة والنمط<span class="who">مدير المشروع</span></li>
+        <li>الموظف وعقده<span class="who">مشرف الموقع · الموارد البشرية</span></li>
+        <li>إسناد الروستر وربط البصمة<span class="who">مدير المشروع · الموارد البشرية</span></li>
+        <li>استيراد البصمة والكشوف اليومية<span class="who">مدير المشروع · مشرف الموقع</span></li>
+        <li>اعتماد الكشوف<span class="who">رئيس القسم · الموارد البشرية · العميل</span></li>
+        <li>مراجعة الشهر<span class="who">مدير المشروع</span></li>
+        <li>تشغيل الرواتب وقراءة القسيمة<span class="who">محاسب الرواتب</span></li>
+        <li>الصرف وإقفال الفترة<span class="who">محاسب الرواتب · الموارد البشرية</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ═══════════════ Part 1 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 1</span><h2>إعداد العميل والموقع</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">1.1</span>تسجيل الدخول</h3>
+    <p class="purpose">الدخول بالحساب المناسب للدور المطلوب في كل خطوة.</p>
+    <dl class="meta">
+      <dt>الشاشة</dt><dd>صفحة تسجيل الدخول</dd>
+    </dl>
+    <ol class="do">
+      <li>في <span class="ui">النطاق</span> اترك <span class="ui">طاقم تجوال</span> للموظفين الداخليين. ممثل العميل يختار <span class="ui">ممثل عميل</span>.</li>
+      <li>اكتب <span class="ui">اسم المستخدم</span> و<span class="ui">كلمة المرور</span>، ثم اضغط <span class="ui">دخول</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر الشاشة الرئيسية والقائمة الجانبية الخاصة بدورك.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">1.2</span>العميل والعقد التجاري</h3>
+    <p class="purpose">تعريف الجهة التي نعمل لديها، والعقد الذي يغطي فترة العمل.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير النظام</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← العملاء والمواقع ← العملاء والعقود التجارية</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">عميل جديد</span>، واكتب في <span class="ui">الاسم بالعربية</span>: <span class="val">شركة أفق الوادي للتدريب</span>، ثم <span class="ui">حفظ العميل</span>.</li>
+      <li>اختر العميل من القائمة، ثم اضغط <span class="ui">إنشاء عقد</span>.</li>
+      <li>في <span class="ui">ساري من تاريخ</span> اختر <span class="val n">01/09/2026</span>، واترك <span class="ui">حتى تاريخ</span> فارغاً (عقد مفتوح).</li>
+      <li>راجع التاريخ ثم اضغط <span class="ui">حفظ العقد</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>يظهر العميل وتحته عقد ساري من <span class="n">01/09/2026</span>، وحقل «ينتهي في» يظهر «مفتوح».</div>
+    <div class="note">بعد أن يبدأ سريان العقد يُقفل عن التعديل، وأي تغيير لاحق يكون بإصدار جديد. لذلك راجع التاريخ قبل الحفظ.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">1.3</span>الموقع والقسم</h3>
+    <p class="purpose">الموقع هو مكان العمل. القسم هو الوحدة التي يُبنى عليها الروستر والاعتماد والرواتب.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير النظام</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← العملاء والمواقع ← المواقع والأقسام</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">موقع جديد</span>، واختر <span class="ui">العميل</span>: <span class="val">شركة أفق الوادي للتدريب</span>.</li>
+      <li>في <span class="ui">اسم الموقع بالعربية</span> اكتب <span class="val">موقع وادي النور التدريبي</span>، ثم <span class="ui">حفظ الموقع</span>.</li>
+      <li>اختر الموقع من القائمة، ثم اضغط <span class="ui">قسم جديد</span>.</li>
+      <li>في <span class="ui">اسم القسم</span> اكتب <span class="val">قسم التشغيل التدريبي</span>، وفي <span class="ui">تاريخ الفتح</span> اختر <span class="val n">01/09/2026</span>.</li>
+      <li>اترك <span class="ui">خارج العقد الأساسي</span> غير مفعّل، ثم اضغط <span class="ui">حفظ القسم</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>يظهر الموقع تحت العميل، وفي جدول أقسامه «قسم التشغيل التدريبي» بتاريخ فتح <span class="n">01/09/2026</span>.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">1.4</span>حزمة العمل</h3>
+    <p class="purpose">حزمة العمل تربط عقد الموظف بالعقد التجاري للعميل.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير النظام</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← العملاء والمواقع ← حزم العمل وأوامر الشراء</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">حزمة عمل جديدة</span>.</li>
+      <li>اختر <span class="ui">العميل</span>: <span class="val">شركة أفق الوادي للتدريب</span>، ثم <span class="ui">العقد التجاري</span>: العقد الذي أنشأته في الخطوة 1.2.</li>
+      <li>في <span class="ui">اسم حزمة العمل</span> اكتب <span class="val">حزمة تشغيل وادي النور</span>.</li>
+      <li>في <span class="ui">تاريخ البداية</span> اختر <span class="val n">01/09/2026</span>، واترك <span class="ui">تاريخ النهاية</span> و<span class="ui">سقف الميزانية</span> فارغين.</li>
+      <li>اضغط <span class="ui">حفظ الحزمة</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر «حزمة تشغيل وادي النور» في الجدول بحالة نشطة، مرتبطة بعقد العميل.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">1.5</span>المسمى الوظيفي والدرجة</h3>
+    <p class="purpose">المسمى والدرجة يصفان وظيفة الموظف في عقده. الأجر لا يُدخل هنا، بل في عقد الموظف.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>الموارد البشرية</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← المرجعيات ← المسميات الوظيفية والدرجات</dd>
+    </dl>
+    <ol class="do">
+      <li>سجّل الدخول بحساب الموارد البشرية.</li>
+      <li>اضغط <span class="ui">إضافة مسمى</span>، واكتب في <span class="ui">الاسم بالعربية</span>: <span class="val">مشغّل مرافق تدريبية</span>، ثم <span class="ui">حفظ المسمى</span>.</li>
+      <li>اختر المسمى من الجدول، ثم اضغط <span class="ui">إضافة درجة</span>.</li>
+      <li>في <span class="ui">رمز الدرجة</span> اكتب <span class="val n">GP-G1</span>، وفي <span class="ui">اسم الدرجة</span>: <span class="val">الدرجة التدريبية الأولى</span>، ثم <span class="ui">حفظ الدرجة</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>يظهر المسمى «مشغّل مرافق تدريبية» وتحته الدرجة <span class="n">GP-G1</span>.</div>
+  </article>
+
+  <!-- ═══════════════ Part 2 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 2</span><h2>الصلاحيات وسلسلة الاعتماد</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">2.1</span>نطاقات البيانات</h3>
+    <p class="purpose">النطاق يحدّد البيانات التي يراها المستخدم. من لا يملك نطاقاً على الموقع لا تصله كشوفه للاعتماد.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير النظام</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← الوصول والحوكمة ← المستخدمون والأدوار والصلاحيات</dd>
+    </dl>
+    <ol class="do">
+      <li>في تبويب <span class="ui">المستخدمون</span> اضغط <span class="ui">الأدوار</span> في صف المستخدم، ثم اختر <span class="ui">نطاقات البيانات</span>.</li>
+      <li>اختر <span class="ui">نوع النطاق</span> و<span class="ui">مرجع الصف</span> حسب الجدول أدناه.</li>
+      <li>في <span class="ui">من تاريخ</span> اختر <span class="val n">01/09/2026</span>، واترك <span class="ui">حتى تاريخ</span> فارغاً.</li>
+      <li>اكتب <span class="ui">سبب التغيير</span>، مثلاً <span class="val">تشغيل موقع وادي النور</span>، ثم اضغط <span class="ui">حفظ</span>.</li>
+    </ol>
+    <table style="margin-bottom:12px">
+      <tr><th>المستخدم</th><th>نوع النطاق</th><th>مرجع الصف</th></tr>
+      <tr><td>مشرف الموقع <code>U-121</code></td><td>موقع</td><td>موقع وادي النور التدريبي</td></tr>
+      <tr><td>رئيس القسم <code>U-112</code></td><td>موقع</td><td>موقع وادي النور التدريبي</td></tr>
+      <tr><td>مدير المشروع <code>U-140</code></td><td>عميل</td><td>شركة أفق الوادي للتدريب</td></tr>
+    </table>
+    <div class="result"><b>النتيجة المتوقعة</b>يظهر النطاق الجديد في عمود «نطاق البيانات» لكل مستخدم من الثلاثة.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">2.2</span>سلسلة الاعتماد</h3>
+    <p class="purpose">السلسلة تحدّد مسار الكشف اليومي: من يُعدّه، ومن يعتمده، وبأي ترتيب.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير النظام</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← الوصول والحوكمة ← سلاسل الاعتماد</dd>
+    </dl>
+    <ol class="do">
+      <li>في <span class="ui">العميل</span> اختر <span class="val">شركة أفق الوادي للتدريب</span>، ثم اضغط <span class="ui">إنشاء سلسلة</span>.</li>
+      <li>غيّر <span class="ui">تاريخ السريان</span> إلى <span class="val n">01/09/2026</span>؛ فهو يظهر افتراضياً بتاريخ اليوم.</li>
+      <li>اضغط <span class="ui">إضافة محطة</span> مرتين لتصبح المحطات أربعاً.</li>
+      <li>في كل محطة اختر <span class="ui">نوع المحطة</span> أولاً ثم <span class="ui">الدور</span>، حسب الجدول أدناه.</li>
+      <li>اضغط <span class="ui">إنشاء سلسلة من تاريخ 01/09/2026</span>.</li>
+    </ol>
+    <table style="margin-bottom:12px">
+      <tr><th>المحطة</th><th>نوع المحطة</th><th>الدور</th></tr>
+      <tr><td>1</td><td>المُعِدّ</td><td>مشرف الموقع</td></tr>
+      <tr><td>2</td><td>مشرف</td><td>رئيس القسم</td></tr>
+      <tr><td>3</td><td>الموارد البشرية</td><td>الموارد البشرية</td></tr>
+      <tr><td>4</td><td>ممثل العميل</td><td>ممثل العميل</td></tr>
+    </table>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر رسالة «حُفظت سلسلة العميل.» وتظهر المحطات الأربع بالترتيب.</div>
+    <div class="note">يظهر تنبيه بعدم وجود حساب لممثل العميل. هذا متوقع، ويختفي بعد الخطوة التالية.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">2.3</span>دعوة ممثل العميل</h3>
+    <p class="purpose">ممثل العميل يعتمد الكشوف من جهة العميل في المحطة الأخيرة.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير النظام، ثم ممثل العميل</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← الوصول والحوكمة ← المستخدمون الخارجيون والتفويضات</dd>
+    </dl>
+    <ol class="do">
+      <li>في تبويب <span class="ui">ممثلو العميل</span> اضغط <span class="ui">دعوة ممثل جديد</span>.</li>
+      <li>املأ <span class="ui">الاسم</span>: <span class="val">ممثل وادي النور</span>، و<span class="ui">العميل</span>: <span class="val">شركة أفق الوادي للتدريب</span>، و<span class="ui">البريد الإلكتروني</span>: <span class="val n">gp.rep@wadi-nour.example</span>.</li>
+      <li>اضغط <span class="ui">إرسال الدعوة</span>، ثم <span class="ui">نسخ</span> لنسخ الرابط، ثم <span class="ui">تم</span>.</li>
+      <li>يفتح ممثل العميل الرابط، ويكتب <span class="ui">كلمة المرور الجديدة</span> (12 حرفاً على الأقل) و<span class="ui">تأكيد كلمة المرور</span>، ثم يضغط <span class="ui">تفعيل الحساب</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تتحوّل حالة الممثل من «مدعو» إلى «نشط». يدخل الممثل بالنطاق «ممثل عميل» واسم المستخدم <span class="n">gp.rep</span>.</div>
+    <div class="note">الرابط يُعرض مرة واحدة ويصلح 72 ساعة. إن ضاع، استخدم «توليد رابط دعوة جديد» من صف الممثل.</div>
+  </article>
+
+  <!-- ═══════════════ Part 3 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 3</span><h2>الروستر: الشفتات والدورة والنمط</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">3.1</span>أنواع الشفتات</h3>
+    <p class="purpose">الشفت يحدّد ساعات العمل في اليوم. نحتاج ثلاثة شفتات لهذا الموقع.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير المشروع</dd>
+      <dt>الشاشة</dt><dd>الروستر والمطلوب ← تعريف الروستر ← أنواع الشفتات</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">إضافة نوع شفت</span>.</li>
+      <li>املأ <span class="ui">الاسم</span> و<span class="ui">بداية النافذة</span> و<span class="ui">نهاية النافذة</span> حسب الجدول، ثم اضغط <span class="ui">حفظ</span>.</li>
+      <li>كرّر للشفتات الثلاثة.</li>
+    </ol>
+    <table style="margin-bottom:12px">
+      <tr><th>الاسم</th><th>البداية</th><th>النهاية</th><th>الساعات</th></tr>
+      <tr><td>نهاري كامل</td><td class="n">06:00</td><td class="n">18:00</td><td>12</td></tr>
+      <tr><td>نصف نهاري مسائي</td><td class="n">12:00</td><td class="n">18:00</td><td>6</td></tr>
+      <tr><td>نصف نهاري صباحي</td><td class="n">06:00</td><td class="n">12:00</td><td>6</td></tr>
+    </table>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر الشفتات الثلاثة في القائمة، وتظهر الساعات الاسمية لكل منها كما في الجدول.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">3.2</span>الدورة</h3>
+    <p class="purpose">الدورة تسلسل يتكرّر من الشفتات وأيام الراحة. هنا: 14 يوماً تبدأ يوم الأحد 6 أيلول.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير المشروع</dd>
+      <dt>الشاشة</dt><dd>الروستر والمطلوب ← تعريف الروستر ← تعريفات الدورات</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">دورة جديدة</span>.</li>
+      <li>املأ <span class="ui">الرمز</span>: <span class="val n">GP-A1</span>، و<span class="ui">الاسم بالعربية</span>: <span class="val">دورة وادي النور 14 يوم</span>.</li>
+      <li>اختر <span class="ui">الموقع</span>: <span class="val">موقع وادي النور التدريبي</span>، و<span class="ui">النطاق</span>: <span class="val">قسم التشغيل التدريبي</span>.</li>
+      <li>في <span class="ui">طول الدورة</span> اكتب <span class="val n">14</span>، وفي <span class="ui">تاريخ بداية الدورة</span> اختر <span class="val n">06/09/2026</span>.</li>
+      <li>في <span class="ui">تسلسل الدورة</span> أدخل القطع الأربع بالترتيب (اضغط <span class="ui">إضافة قطعة</span> لكل قطعة جديدة):
+        <span class="val">نصف نهاري مسائي × 1</span> ← <span class="val">نهاري كامل × 6</span> ← <span class="val">نصف نهاري صباحي × 1</span> ← <span class="val">راحة × 6</span>.</li>
+      <li>تأكد أن العدّاد يقول «تم تغطية 14 من 14 يوماً»، ثم اضغط <span class="ui">حفظ</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر الدورة <span class="n">GP-A1</span> في القائمة.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">3.3</span>توليد النمط</h3>
+    <p class="purpose">التوليد يحوّل الدورة إلى أيام فعلية على التقويم، ولا يمكن إسناد الدورة لموظف قبل توليدها مرة واحدة على الأقل.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير المشروع</dd>
+      <dt>الشاشة</dt><dd>الروستر والمطلوب ← تعريف الروستر ← تعريفات الدورات</dd>
+    </dl>
+    <ol class="do">
+      <li>اختر الدورة <span class="n">GP-A1</span>، ثم اضغط <span class="ui">توليد</span>.</li>
+      <li>في <span class="ui">من تاريخ</span> اختر <span class="val n">01/09/2026</span>، وفي <span class="ui">إلى تاريخ</span> <span class="val n">30/09/2026</span>.</li>
+      <li>في <span class="ui">رمز النمط</span> اكتب <span class="val n">GP-A1-2026-09</span>، ثم اضغط <span class="ui">توليد</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر رسالة «تم التوليد»، والمطلوب لشهر أيلول <span class="n">168</span> ساعة. يظهر النمط في شاشة «سجل الأنماط» بمنشأ «مولَّد».</div>
+    <div class="note">لا حاجة لتوليد نمط جديد كل شهر؛ الموظف المُسنَد يتبع الدورة طوال مدة إسناده.</div>
+  </article>
+
+  <!-- ═══════════════ Part 4 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 4</span><h2>الموظف وعقده</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">4.1</span>التسجيل الميداني</h3>
+    <p class="purpose">مشرف الموقع يسجّل الموظف الجديد بوثائقه، ثم يرسله للموارد البشرية للاعتماد.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مشرف الموقع</dd>
+      <dt>الشاشة</dt><dd>الموظفون والعقود ← الحشد والميدان ← التسجيل الميداني</dd>
+    </dl>
+    <ol class="do">
+      <li>املأ <span class="ui">الاسم الكامل</span>: <span class="val">رائد الوادي</span>، و<span class="ui">تاريخ المباشرة</span>: <span class="val n">01/09/2026</span>، و<span class="ui">الموقع</span>: <span class="val">موقع وادي النور التدريبي</span>.</li>
+      <li>إن ظهر «أشخاص بالاسم نفسه»، راجعهم ثم اضغط <span class="ui">متابعة كشخص جديد</span>.</li>
+      <li>في <span class="ui">التقاط صور الوثائق</span> ارفع نموذج الهوية في <span class="ui">الهوية / الجواز</span>، ونموذج الصورة في <span class="ui">صورة شخصية</span>.</li>
+      <li>اضغط <span class="ui">التالي</span>. في خطوة «مساعدة OCR» راجع الاسم وصحّحه إن لزم بـ<span class="ui">تصحيح</span> ثم <span class="ui">تأكيد</span>.</li>
+      <li>تابع بـ<span class="ui">التالي</span> حتى تصل إلى <span class="ui">إرسال للاعتماد</span>، واضغطه.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>يصبح التسجيل بانتظار اعتماد الموارد البشرية.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">4.2</span>اعتماد التسجيل</h3>
+    <p class="purpose">اعتماد الموارد البشرية هو ما يمنح الموظف رقمه الوظيفي.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>الموارد البشرية</dd>
+      <dt>الشاشة</dt><dd>الموظفون والعقود ← الحشد والميدان ← التسجيل الميداني</dd>
+    </dl>
+    <ol class="do">
+      <li>في بطاقة <span class="ui">بانتظار الاعتماد</span> اضغط صف «رائد الوادي».</li>
+      <li>راجع البيانات والوثائق، ثم اضغط <span class="ui">اعتماد ومنح الرقم الوظيفي</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تصبح الحالة «اعتُمدت» ويظهر الرقم الوظيفي الجديد. يظهر الموظف في شاشة «سجل الموظفين».</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">4.3</span>الضمان الاجتماعي</h3>
+    <p class="purpose">بيانات الضمان تُسجَّل في ملف الموظف، ومنها يُحسب اقتطاع الضمان في الراتب.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>الموارد البشرية</dd>
+      <dt>الشاشة</dt><dd>الموظفون والعقود ← ملفات الموظفين ← سجل الموظفين ← <span class="ui">فتح الملف الكامل</span></dd>
+    </dl>
+    <ol class="do">
+      <li>ابحث عن «رائد الوادي» واضغط صفه، ثم <span class="ui">فتح الملف الكامل</span>.</li>
+      <li>في تبويب <span class="ui">الضمان والامتثال</span> فعّل <span class="ui">خاضع للضمان الاجتماعي</span>.</li>
+      <li>في <span class="ui">راتب الاشتراك المعتمد (JOD)</span> اكتب <span class="val n">780.1000</span>، وفي <span class="ui">تاريخ الاشتراك في الضمان</span> اختر <span class="val n">01/09/2026</span>.</li>
+      <li>اكتب <span class="ui">سبب التعديل</span>: <span class="val">اشتراك الموظف في الضمان</span>، ثم اضغط <span class="ui">حفظ</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر رسالة «تم الحفظ بنجاح».</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">4.4</span>عقد العمل</h3>
+    <p class="purpose">العقد يربط الموظف بالموقع والقسم والمسمى، ويحدّد نوع الدوام والراتب.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>الموارد البشرية</dd>
+      <dt>الشاشة</dt><dd>من ملف الموظف: <span class="ui">إدارة العقود</span> (ربط وإدارة العقود المتعددة)</dd>
+    </dl>
+    <ol class="do">
+      <li>في تبويب <span class="ui">البيانات الأساسية</span> اضغط <span class="ui">إدارة العقود</span>، ثم <span class="ui">إضافة عقد جديد</span>.</li>
+      <li>اختر <span class="ui">الموقع</span> و<span class="ui">القسم</span> و<span class="ui">المسمى الوظيفي</span>: <span class="val">مشغّل مرافق تدريبية</span>، و<span class="ui">الدرجة</span>: <span class="val n">GP-G1</span>.</li>
+      <li>في <span class="ui">ساري من تاريخ</span> اختر <span class="val n">01/09/2026</span>، وفي <span class="ui">ساري إلى تاريخ</span> <span class="val n">01/10/2026</span> (آخر يوم مغطّى 30/09).</li>
+      <li>اختر <span class="ui">حزمة العمل</span>: <span class="val">حزمة تشغيل وادي النور</span>.</li>
+      <li>في <span class="ui">نوع الدوام</span> اختر <span class="val">شفتات</span>، وفي <span class="ui">ريت أجر الموظف (JOD/شهر)</span> اكتب <span class="val n">780.1000</span>.</li>
+      <li>فعّل <span class="ui">تعيين كعقد أساسي</span>، ثم اضغط <span class="ui">تثبيت العقد</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>يظهر العقد ساري المفعول لشهر أيلول، بنوع دوام «شفتات» وراتب <span class="n">780.1000</span>.</div>
+    <div class="note">اختر التاريخ قبل حزمة العمل؛ القائمة تعرض الحزم السارية في تاريخ بداية العقد فقط.</div>
+  </article>
+
+  <!-- ═══════════════ Part 5 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 5</span><h2>إسناد الروستر وربط البصمة</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">5.1</span>إسناد النمط للموظف</h3>
+    <p class="purpose">الإسناد يحدّد روستر الموظف، ومنه تُحسب ساعاته المطلوبة.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير المشروع</dd>
+      <dt>الشاشة</dt><dd>الروستر والمطلوب ← التخطيط والإسناد ← خط زمن الإسنادات</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">إسناد جديد</span>، واختر <span class="ui">الموظف</span>: <span class="val">رائد الوادي</span>.</li>
+      <li>تأكد أن <span class="ui">تاريخ البدء</span> هو <span class="val n">01/09/2026</span> وأن <span class="ui">العقد</span> هو عقد أيلول (يُعبّآن تلقائياً من العقد).</li>
+      <li>في <span class="ui">النمط</span> اختر نمط «دورة وادي النور 14 يوم» (<span class="n">GP-A1-2026-09</span>).</li>
+      <li>اضغط <span class="ui">إنشاء الإسناد</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>يظهر شريط الإسناد على خط زمن الموظف بدءاً من 1 أيلول، باسم الدورة «— مستمر».</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">5.2</span>جهاز البصمة</h3>
+    <p class="purpose">تسجيل الجهاز وربطه بالموقع، حتى تُنسب بصماته إلى هذا الموقع.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير المشروع</dd>
+      <dt>الشاشة</dt><dd>الإدارة والإعدادات ← الأجهزة والدوام ← أجهزة البصمة والتسجيل</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">إضافة جهاز</span>.</li>
+      <li>املأ <span class="ui">الرقم التسلسلي</span>: <span class="val n">GPBIO001</span>، و<span class="ui">اسم الجهاز</span>: <span class="val">قارئ وادي النور</span>، و<span class="ui">الموديل</span>: <span class="val n">GP-Reader-01</span>.</li>
+      <li>تأكد أن <span class="ui">الموقع</span> هو <span class="val">موقع وادي النور التدريبي</span> (يظهر افتراضياً أول موقع في القائمة).</li>
+      <li>في <span class="ui">الموضع الفعلي</span> اكتب <span class="val">بوابة الموقع</span>، ثم اضغط <span class="ui">حفظ وربط بالموقع</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>يظهر الجهاز <span class="n">GPBIO001</span> في القائمة مربوطاً بموقع وادي النور.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">5.3</span>ربط بطاقة البصمة بالموظف</h3>
+    <p class="purpose">الربط يخبر النظام أن البطاقة <span class="n">88888888</span> تعود لرائد الوادي.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>الموارد البشرية</dd>
+      <dt>الشاشة</dt><dd>الموظفون والعقود ← الهوية والربط ← ربط معرّفات البصمة</dd>
+    </dl>
+    <ol class="do">
+      <li>اضغط <span class="ui">ربط بطاقة بموظف</span>، وابحث عن <span class="val">رائد الوادي</span> واختره.</li>
+      <li>اترك <span class="ui">نوع المعرّف</span> على الافتراضي، واكتب في <span class="ui">قيمة البطاقة أو معرّف البصمة</span>: <span class="val n">88888888</span>.</li>
+      <li>اترك <span class="ui">نطاق بطاقة العميل</span> على «كل أجهزة الموقع»، واختر <span class="ui">الموقع</span>: <span class="val">موقع وادي النور التدريبي</span>.</li>
+      <li>في <span class="ui">سريان من</span> اختر <span class="val n">01/09/2026</span>، ثم اضغط <span class="ui">حفظ الربط</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر البطاقة <span class="n">88888888</span> مربوطة برائد الوادي اعتباراً من 01/09/2026.</div>
+  </article>
+
+  <!-- ═══════════════ Part 6 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 6</span><h2>استيراد البصمة والكشوف اليومية</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">6.1</span>استيراد ملف البصمة</h3>
+    <p class="purpose">إدخال حركات الدخول والخروج من ملف جهاز BioTime إلى النظام.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير المشروع</dd>
+      <dt>الشاشة</dt><dd>الدوام والحضور ← البصمة والتنظيف ← وحدة استيراد البصمة</dd>
+    </dl>
+    <ol class="do">
+      <li>في تبويب <span class="ui">استيراد البصمة</span> اضغط <span class="ui">رفع ملف</span>.</li>
+      <li>اختر <span class="ui">القالب</span>: <span class="val">BioTime export</span>، وفي <span class="ui">الملف</span> اختر <a href="files/wadi-nour-september-2026-biotime.xlsx">ملف بصمة أيلول</a>.</li>
+      <li>في <span class="ui">الجهاز المصدر</span> اختر الجهاز المنتهي بـ <span class="val n">GPBIO001</span>، ثم اضغط <span class="ui">معاينة</span>.</li>
+      <li>راجع المعاينة، ثم اضغط <span class="ui">تأكيد وبدء الاستيراد</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>في المعاينة: <span class="n">32</span> صفاً كلها صالحة (16 دخولاً و16 خروجاً)، ولا صفوف غير صالحة ولا أخطاء قراءة.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">6.2</span>إرسال الكشوف اليومية</h3>
+    <p class="purpose">مشرف الموقع يراجع دوام كل يوم ويرسله إلى سلسلة الاعتماد.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مشرف الموقع</dd>
+      <dt>الشاشة</dt><dd>الدوام والحضور ← الكشوف ← كشف الدوام اليومي للقسم</dd>
+    </dl>
+    <ol class="do">
+      <li>اختر <span class="ui">الموقع</span> و<span class="ui">القسم</span>، ثم التاريخ <span class="val n">06/09/2026</span>.</li>
+      <li>تأكد أن الكشف «جاهز للإرسال»، ثم اضغط <span class="ui">إرسال الكشف إلى الاعتماد</span>.</li>
+      <li>في <span class="ui">أرسِل إلى</span> اختر محطة رئيس القسم إن لم تُعبّأ تلقائياً، ثم اضغط <span class="ui">إرسال الكشف</span>.</li>
+      <li>انتقل باليوم التالي وكرّر لكل أيام العمل الستة عشر: <span class="val n">6–13</span> و<span class="val n">20–27</span> أيلول.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>بعد كل إرسال تظهر رسالة «تم إرسال الكشف إلى محطة الاعتماد.»</div>
+    <div class="note">أيام الراحة لا تحتاج إرسالاً. يُرسل كل يوم على حدة؛ لا يوجد إرسال لعدة أيام دفعة واحدة.</div>
+  </article>
+
+  <!-- ═══════════════ Part 7 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 7</span><h2>اعتماد الكشوف</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">7.1</span>اعتماد رئيس القسم ثم الموارد البشرية</h3>
+    <p class="purpose">كل محطة تعتمد الكشوف الستة عشر دفعة واحدة وترسلها إلى المحطة التالية.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>رئيس القسم، ثم الموارد البشرية</dd>
+      <dt>الشاشة</dt><dd>الدوام والحضور ← الكشوف ← صندوق الاعتماد</dd>
+    </dl>
+    <ol class="do">
+      <li>ادخل بحساب رئيس القسم. اختر <span class="ui">القسم</span>: <span class="val">قسم التشغيل التدريبي</span>، و<span class="ui">المحطة</span>: محطتك.</li>
+      <li>في <span class="ui">من</span> اختر <span class="val n">06/09/2026</span>، وفي <span class="ui">إلى</span> <span class="val n">27/09/2026</span>.</li>
+      <li>تأكد أن «الكشوف المطابقة» = <span class="n">16</span>، ثم اضغط <span class="ui">اعتماد 16 كشف</span>.</li>
+      <li>في <span class="ui">أرسِل إلى</span> اختر المحطة التالية (الموارد البشرية)، واكتب <span class="ui">سبب الاعتماد الجماعي</span>: <span class="val">مطابق لكشوف الموقع</span>، ثم اضغط <span class="ui">اعتماد 16 كشف</span>.</li>
+      <li>ادخل بحساب الموارد البشرية وكرّر الخطوات نفسها، مع اختيار <span class="val">ممثل العميل</span> في <span class="ui">أرسِل إلى</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تختفي الكشوف من صندوق كل محطة بعد اعتمادها، وتنتقل إلى ممثل العميل.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">7.2</span>اعتماد ممثل العميل</h3>
+    <p class="purpose">الاعتماد الأخير من جهة العميل يُكمل مسار الكشوف.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>ممثل العميل</dd>
+      <dt>الشاشة</dt><dd>البوابات والتقارير ← بوابة العميل ← بوابة العميل — الكشف الشهري</dd>
+    </dl>
+    <ol class="do">
+      <li>ادخل بالنطاق <span class="ui">ممثل عميل</span> واسم المستخدم <span class="val n">gp.rep</span>.</li>
+      <li>في <span class="ui">الشهر</span> اختر أيلول 2026، وفي <span class="ui">القسم</span> اختر <span class="val">قسم التشغيل التدريبي</span>.</li>
+      <li>اضغط <span class="ui">اعتماد الكشوف غير المؤشّرة</span>، واكتب <span class="ui">سبب الاعتماد الجماعي</span>، ثم اضغط <span class="ui">اعتماد 16 كشف</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تصبح حالة الكشوف الستة عشر «مكتمل».</div>
+  </article>
+
+  <!-- ═══════════════ Part 8 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 8</span><h2>مراجعة الشهر</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">8.1</span>الإجراءات المعلّقة وساعات الموظف</h3>
+    <p class="purpose">التأكد قبل الرواتب أنه لا توجد مشكلات مفتوحة، وأن ساعات الموظف صحيحة.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>مدير المشروع</dd>
+      <dt>الشاشة</dt><dd>الدوام والحضور ← البصمة والتنظيف ← إجراءات تحت التحقق، ثم الدوام والحضور ← الكشوف ← شهر الموظف الواحد</dd>
+    </dl>
+    <ol class="do">
+      <li>في «إجراءات تحت التحقق» اختر <span class="ui">الموقع</span>: <span class="val">موقع وادي النور التدريبي</span>، وتأكد أن <span class="ui">إجمالي المفتوح</span> = 0.</li>
+      <li>في «شهر الموظف الواحد» اختر <span class="ui">الموظف</span>: <span class="val">رائد الوادي</span>، و<span class="ui">الشهر</span>: أيلول 2026.</li>
+      <li>قارن المجاميع بالجدول أدناه.</li>
+    </ol>
+    <table style="margin-bottom:12px">
+      <tr><th>الحقل</th><th>القيمة المتوقعة</th></tr>
+      <tr><td>الحضور حسب البصمات</td><td class="n">168</td></tr>
+      <tr><td>المطلوب حسب الروستر</td><td class="n">168</td></tr>
+      <tr><td>الساعات الأساسية المستحقة</td><td class="n">168</td></tr>
+      <tr><td>إضافي مفوَّض / غير مفوَّض</td><td class="n">0 / 0</td></tr>
+      <tr><td>أيام حضور</td><td class="n">16</td></tr>
+    </table>
+    <div class="result"><b>النتيجة المتوقعة</b>لا إجراءات مفتوحة، والمجاميع مطابقة للجدول. الشهر جاهز للرواتب.</div>
+  </article>
+
+  <!-- ═══════════════ Part 9 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 9</span><h2>تشغيل الرواتب وقراءة القسيمة</h2></div>
+
+  <article class="card step">
+    <h3><span class="no">9.1</span>احتساب الرواتب</h3>
+    <p class="purpose">احتساب رواتب القسم عن الشهر بإصدار الصرف.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>محاسب الرواتب</dd>
+      <dt>الشاشة</dt><dd>الرواتب والصرف ← الدورة والاحتساب ← تشغيل الرواتب</dd>
+    </dl>
+    <ol class="do">
+      <li>في <span class="ui">الشهر</span> اختر أيلول 2026.</li>
+      <li>غيّر <span class="ui">نوع الإصدار</span> إلى <span class="val">الصرف</span>؛ القيمة الافتراضية «تدقيق».</li>
+      <li>في <span class="ui">القسم × الشهر</span> اختر <span class="val">قسم التشغيل التدريبي · 2026-09</span>، ثم اضغط <span class="ui">احتساب الرواتب</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تصبح حالة التشغيل «مكتمل».</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">9.2</span>قراءة قسيمة الراتب</h3>
+    <p class="purpose">مراجعة بنود الراتب قبل الصرف.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>محاسب الرواتب</dd>
+      <dt>الشاشة</dt><dd>الرواتب والصرف ← الدورة والاحتساب ← قسيمة الراتب (السلب)</dd>
+    </dl>
+    <ol class="do">
+      <li>اختر <span class="ui">الشخص</span>: <span class="val">رائد الوادي</span>، و<span class="ui">الفترة</span>: أيلول 2026.</li>
+      <li>قارن البنود بالجدول أدناه.</li>
+    </ol>
+    <table style="margin-bottom:12px">
+      <tr><th>البند</th><th>القيمة (دينار)</th></tr>
+      <tr><td>الأجر الأساسي</td><td class="n">780.1000</td></tr>
+      <tr><td>الضمان الاجتماعي — حصة العامل (7.5%)</td><td class="n">58.5075</td></tr>
+      <tr><td>ضريبة الدخل</td><td class="n">1.5050</td></tr>
+      <tr><td>إجمالي الاستحقاقات</td><td class="n">780.1000</td></tr>
+      <tr><td>إجمالي الاستقطاعات</td><td class="n">60.0125</td></tr>
+      <tr><td><b>الصافي المستحق</b></td><td class="n"><b>720.0875</b></td></tr>
+    </table>
+    <div class="result"><b>النتيجة المتوقعة</b>القسيمة مطابقة للجدول.</div>
+    <div class="note">«حصة صاحب العمل» من الضمان (<span class="n">111.1642</span>) تظهر للعلم فقط، ولا تُخصم من الموظف.</div>
+  </article>
+
+  <!-- ═══════════════ Part 10 ═══════════════ -->
+  <div class="part-head"><span class="tag">المرحلة 10</span><h2>الصرف وإقفال الفترة</h2></div>
+  <p style="color:var(--ink-2);margin:-4px 0 14px">الترتيب إلزامي: تجميد نسخة الدفع ← التسوية ← ملف الدفع ← إقفال الشهر. زر الإقفال لا يعمل قبل اكتمال الخطوات الثلاث الأولى.</p>
+
+  <article class="card step">
+    <h3><span class="no">10.1</span>تجميد نسخة الدفع</h3>
+    <p class="purpose">التجميد يثبّت نتيجة الاحتساب التي سيُصرف منها الراتب.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>محاسب الرواتب</dd>
+      <dt>الشاشة</dt><dd>الرواتب والصرف ← الدورة والاحتساب ← تشغيل الرواتب</dd>
+    </dl>
+    <ol class="do">
+      <li>افتح تشغيل الصرف المكتمل من الخطوة 9.1، واضغط <span class="ui">تجميد نسخة الدفع</span>.</li>
+      <li>اكتب <span class="ui">سبب التجميد</span>: <span class="val">رواتب أيلول معتمدة</span>، ثم اضغط <span class="ui">تأكيد التجميد</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تصبح حالة التشغيل «مجمَّد».</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">10.2</span>تجميع التسوية</h3>
+    <p class="purpose">التسوية تجمع قسائم الموظف وتُنشئ تعليمة الصرف الخاصة به.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>محاسب الرواتب</dd>
+      <dt>الشاشة</dt><dd>الرواتب والصرف ← الصرف والإقفال ← تجميع التسوية</dd>
+    </dl>
+    <ol class="do">
+      <li>اختر <span class="ui">الشخص</span>: <span class="val">رائد الوادي</span>، و<span class="ui">الفترة</span>: أيلول 2026.</li>
+      <li>تأكد من ظهور «جاهز للتسوية»، ثم اضغط <span class="ui">تجميع قسائم الشخص</span>.</li>
+      <li>راجع الصافي، ثم اضغط <span class="ui">اعتماد تعليمة الصرف</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر رسالة «تعليمة صرف واحدة أُنشئت لهذه التسوية»، والصافي القابل للصرف هو صافي القسيمة بعد القطع.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">10.3</span>ملف الدفع</h3>
+    <p class="purpose">إكمال بيانات قناة الصرف وتوليد ملف الدفع.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>محاسب الرواتب</dd>
+      <dt>الشاشة</dt><dd>الرواتب والصرف ← الصرف والإقفال ← الصرف وتعليمات الدفع</dd>
+    </dl>
+    <ol class="do">
+      <li>في <span class="ui">نطاق الملف</span> اختر <span class="val n">2026-09</span>، ثم افتح تبويب <span class="ui">نقداً</span> (لم تُسجَّل للموظف قناة صرف أخرى).</li>
+      <li>في صف رائد الوادي اضغط <span class="ui">بيانات القناة</span>، واملأ <span class="ui">رقم السند</span> و<span class="ui">أمين الصندوق</span> و<span class="ui">مفتاح التوقيع</span>، ثم <span class="ui">حفظ البيانات</span>.</li>
+      <li>اضغط <span class="ui">تصدير ملف الدفع</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تظهر شارة «ملف مُنشأ» بعدد تعليمات 1.</div>
+  </article>
+
+  <article class="card step">
+    <h3><span class="no">10.4</span>إقفال الفترة</h3>
+    <p class="purpose">الإقفال يُنهي الشهر ويمنع أي تعديل عليه. يقترحه محاسب الرواتب ويعتمده شخص آخر.</p>
+    <dl class="meta">
+      <dt>الدور</dt><dd>محاسب الرواتب يقترح، ثم الموارد البشرية تعتمد</dd>
+      <dt>الشاشة</dt><dd>الرواتب والصرف ← الصرف والإقفال ← إقفال الفترة</dd>
+    </dl>
+    <ol class="do">
+      <li>في <span class="ui">القسم × الشهر</span> اختر <span class="val">قسم التشغيل التدريبي / موقع وادي النور التدريبي — 2026-09</span>.</li>
+      <li>تأكد من ظهور «اكتملت خطوات الصرف — يمكن إقفال الشهر»، ثم اضغط <span class="ui">اقتراح الإقفال</span>.</li>
+      <li>ادخل بحساب الموارد البشرية، وافتح القسم والشهر نفسيهما، ثم اضغط <span class="ui">اعتماد الإقفال</span>.</li>
+    </ol>
+    <div class="result"><b>النتيجة المتوقعة</b>تنتقل الحالة من «مفتوح» إلى «مقترح للإقفال» ثم «مقفل». انتهت دورة أيلول.</div>
+    <div class="note">لا يستطيع الشخص نفسه اقتراح الإقفال واعتماده.</div>
+  </article>
+
+  <section>
+    <h2 class="plain">ملخص الدورة</h2>
+    <div class="card">
+      <table>
+        <tr><th>المرحلة</th><th>الدور</th><th>الناتج</th></tr>
+        <tr><td>1. إعداد العميل والموقع</td><td>مدير النظام · الموارد البشرية</td><td>عميل وعقد، موقع وقسم، حزمة عمل، مسمى ودرجة</td></tr>
+        <tr><td>2. الصلاحيات والاعتماد</td><td>مدير النظام</td><td>نطاقات المستخدمين، سلسلة من 4 محطات، ممثل عميل نشط</td></tr>
+        <tr><td>3. الروستر</td><td>مدير المشروع</td><td>3 شفتات، دورة 14 يوماً، نمط أيلول (168 ساعة)</td></tr>
+        <tr><td>4. الموظف وعقده</td><td>مشرف الموقع · الموارد البشرية</td><td>موظف برقم وظيفي، ضمان، عقد شفتات 780.1000</td></tr>
+        <tr><td>5. الإسناد والبصمة</td><td>مدير المشروع · الموارد البشرية</td><td>إسناد للدورة، جهاز، بطاقة مربوطة</td></tr>
+        <tr><td>6. البصمة والكشوف</td><td>مدير المشروع · مشرف الموقع</td><td>32 حركة مستوردة، 16 كشفاً مرسلاً</td></tr>
+        <tr><td>7. الاعتماد</td><td>رئيس القسم · الموارد البشرية · العميل</td><td>16 كشفاً مكتملاً</td></tr>
+        <tr><td>8. مراجعة الشهر</td><td>مدير المشروع</td><td>168 ساعة، لا إجراءات مفتوحة</td></tr>
+        <tr><td>9. الرواتب</td><td>محاسب الرواتب</td><td>قسيمة بصافي 720.0875</td></tr>
+        <tr><td>10. الصرف والإقفال</td><td>محاسب الرواتب · الموارد البشرية</td><td>نسخة مجمّدة، تسوية، ملف دفع، شهر مقفل</td></tr>
+      </table>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

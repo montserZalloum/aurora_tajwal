@@ -1,0 +1,256 @@
+{
+  "folder": "c14-advance-recovery",
+  "alias": "E25",
+  "salaryRow": 51,
+  "name": "فادي موسى محمد الشعيبات",
+  "badge": "19",
+  "sourceEmployeeId": "19",
+  "salarySequence": 25,
+  "situation": "سلفة تموز وقسط استردادها",
+  "salary": "955.5000",
+  "pattern": "B3",
+  "days": [
+    12,
+    12,
+    12,
+    12,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    6,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12
+  ],
+  "jobTitle": "كهربائي",
+  "allowance": "50.0000",
+  "advance": {
+    "amount": "1000.0000",
+    "count": 3
+  },
+  "otherDeduction": "0.0000",
+  "leaves": [
+    {
+      "type": "إجازة سنوية",
+      "from": "2026-07-01",
+      "to": "2026-07-04"
+    }
+  ],
+  "repairs": [
+    {
+      "kind": "complete-in",
+      "date": "2026-07-15",
+      "existingTime": "18:11",
+      "missingTime": "06:00",
+      "source": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t6-completion-readback.json#pairs[0]"
+    },
+    {
+      "kind": "complete-out",
+      "date": "2026-07-27",
+      "existingTime": "17:48",
+      "missingTime": "06:00",
+      "source": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t6-source-backed-completions.json#results[alias=E25,date=2026-07-27]"
+    },
+    {
+      "kind": "complete-out",
+      "date": "2026-07-31",
+      "existingTime": "17:44",
+      "missingTime": "06:06",
+      "source": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t6-source-backed-completions.json#results[alias=E25,date=2026-07-31]"
+    }
+  ],
+  "discards": [],
+  "imports": [
+    {
+      "serial": "BRMC225360022",
+      "file": "july-2026-1.xlsx",
+      "rows": 25
+    }
+  ],
+  "sourcePunches": [
+    {
+      "row": 320,
+      "date": "2026-07-31",
+      "time": "17:44",
+      "state": "Check In"
+    },
+    {
+      "row": 321,
+      "date": "2026-07-31",
+      "time": "06:12",
+      "state": "Check Out"
+    },
+    {
+      "row": 322,
+      "date": "2026-07-30",
+      "time": "17:55",
+      "state": "Check In"
+    },
+    {
+      "row": 323,
+      "date": "2026-07-30",
+      "time": "06:33",
+      "state": "Check Out"
+    },
+    {
+      "row": 324,
+      "date": "2026-07-29",
+      "time": "17:52",
+      "state": "Check In"
+    },
+    {
+      "row": 325,
+      "date": "2026-07-29",
+      "time": "06:06",
+      "state": "Check Out"
+    },
+    {
+      "row": 326,
+      "date": "2026-07-28",
+      "time": "17:52",
+      "state": "Check In"
+    },
+    {
+      "row": 327,
+      "date": "2026-07-27",
+      "time": "17:48",
+      "state": "Check In"
+    },
+    {
+      "row": 328,
+      "date": "2026-07-27",
+      "time": "06:08",
+      "state": "Check Out"
+    },
+    {
+      "row": 329,
+      "date": "2026-07-26",
+      "time": "17:46",
+      "state": "Check In"
+    },
+    {
+      "row": 330,
+      "date": "2026-07-19",
+      "time": "12:02",
+      "state": "Check Out"
+    },
+    {
+      "row": 331,
+      "date": "2026-07-19",
+      "time": "05:38",
+      "state": "Check In"
+    },
+    {
+      "row": 332,
+      "date": "2026-07-18",
+      "time": "18:20",
+      "state": "Check Out"
+    },
+    {
+      "row": 333,
+      "date": "2026-07-18",
+      "time": "05:50",
+      "state": "Check In"
+    },
+    {
+      "row": 334,
+      "date": "2026-07-17",
+      "time": "18:19",
+      "state": "Check Out"
+    },
+    {
+      "row": 335,
+      "date": "2026-07-17",
+      "time": "05:51",
+      "state": "Check In"
+    },
+    {
+      "row": 336,
+      "date": "2026-07-16",
+      "time": "18:12",
+      "state": "Check Out"
+    },
+    {
+      "row": 337,
+      "date": "2026-07-16",
+      "time": "05:51",
+      "state": "Check In"
+    },
+    {
+      "row": 338,
+      "date": "2026-07-15",
+      "time": "18:11",
+      "state": "Check Out"
+    },
+    {
+      "row": 339,
+      "date": "2026-07-14",
+      "time": "18:53",
+      "state": "Check Out"
+    },
+    {
+      "row": 340,
+      "date": "2026-07-14",
+      "time": "05:45",
+      "state": "Check In"
+    },
+    {
+      "row": 341,
+      "date": "2026-07-13",
+      "time": "18:18",
+      "state": "Check Out"
+    },
+    {
+      "row": 342,
+      "date": "2026-07-13",
+      "time": "05:38",
+      "state": "Check In"
+    },
+    {
+      "row": 343,
+      "date": "2026-07-12",
+      "time": "18:44",
+      "state": "Check Out"
+    },
+    {
+      "row": 344,
+      "date": "2026-07-12",
+      "time": "15:12",
+      "state": "Check In"
+    }
+  ],
+  "expected": {
+    "required_hours": "204.0000",
+    "basic_hours": "153.5333",
+    "basic_seconds": "552720",
+    "basic_pay": "719.1230",
+    "annual_leave_pay": "112.4117",
+    "sick_leave_pay": "0.0000",
+    "personal_allowance": "50.0000",
+    "social_security": "71.6625",
+    "income_tax": "6.5767",
+    "other_deduction": "0.0000",
+    "advance_recovery": "333.3333",
+    "net": "469.9622"
+  }
+}

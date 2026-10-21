@@ -7,6 +7,18 @@ import path from 'node:path'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type SlipKey = { person: string; month: string; version?: string; slip?: 'primary' | 'sibling' }
+async function waitForDetails(page: ActionPage, input: SlipKey) {
+  await page.getByTestId('p4-status').first().waitFor({ state: 'visible' })
+  await page.waitForFunction(({ month }) => {
+    const ready = document.querySelector('[data-testid="p4-detail-ready"]')
+    if (ready) return ready.getAttribute('data-period') === month
+    // Older builds: this heading is rendered by SlipCards only after the detail
+    // query finishes. It also exists for a legitimate zero-line halted slip.
+    const main = document.querySelector('main')
+    return !!main && !main.textContent?.includes('جارٍ تحميل القسيمة…')
+      && [...main.querySelectorAll('h1,h2,h3,h4,div,span')].some(node => node.textContent?.trim() === 'بنود الاستحقاق')
+  }, { month: input.month }, { timeout: 30_000 })
+}
 async function enter(page: ActionPage, input: SlipKey) {
   await page.getByTestId('p4-person-search-input').or(page.getByTestId('person-picker-input')).first().waitFor({ state: 'visible' })
   await choosePerson(page, input.person, 'p4-person-search-input', 'p4-person-search-option')
@@ -21,11 +33,8 @@ async function enter(page: ActionPage, input: SlipKey) {
       throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 did not render run version ${input.version} for ${input.person} ${input.month}.`, { cause })
     }
     await page.getByTestId('p4-version').selectOption(input.version)
-    await page.waitForLoadState('networkidle')
   }
-  // A valid halted payslip can have zero lines. The status badge is the stable
-  // readiness signal; waiting for a p4-row would time out on exactly that case.
-  await page.getByTestId('p4-status').first().waitFor({ state: 'visible' })
+  await waitForDetails(page, input)
 }
 export async function openPayslip(page: ActionPage, input: SlipKey, opts: ActionOptions = {}) {
   return onScreen(page, 'P-4', 'openPayslip', opts, async () => {
@@ -61,8 +70,7 @@ export async function readPayslip(page: ActionPage, input: SlipKey, opts: Action
         : contractTabs.filter({ hasNotText: 'رئيسي' }).first()
       if (!await tab.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 ${input.slip} slip tab is not available for ${input.person} ${input.month}.`)
       await tab.click()
-      await page.waitForLoadState('networkidle')
-      await page.getByTestId('p4-status').first().waitFor({ state: 'visible' })
+      await waitForDetails(page, input)
     }
     const lines = await page.getByTestId('p4-row').evaluateAll((items) => items.filter((item) => item.querySelector('button[title="لماذا هذا الرقم؟"]')).map((item) => {
       const text = (item.textContent ?? '').replace(/\s+/g, ' ').trim()
@@ -91,8 +99,7 @@ export async function readLineTrace(page: ActionPage, input: SlipKey & { line: s
           : contractTabs.filter({ hasNotText: 'رئيسي' }).first()
         if (!await tab.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 ${input.slip} slip tab is not available for ${input.person} ${input.month}.`)
         await tab.click()
-        await page.waitForLoadState('networkidle')
-        await page.getByTestId('p4-status').first().waitFor({ state: 'visible' })
+        await waitForDetails(page, input)
       }
     }
     const line = await businessRow(page, 'p4-row', input.line)

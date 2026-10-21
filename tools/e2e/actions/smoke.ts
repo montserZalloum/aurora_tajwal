@@ -165,6 +165,24 @@ if (only === 'c1-cross-client-scope') {
   process.exit(0)
 }
 
+if (only === 'p4-delayed-lines') {
+  const { runP4DelayedLinesSmoke } = await import('./smoke-p4-delayed-lines.js')
+  await runP4DelayedLinesSmoke()
+  process.exit(0)
+}
+
+if (only === 't6-complete-missing') {
+  const { runT6CompleteMissingSmoke } = await import('./smoke-t6-complete-missing.js')
+  await runT6CompleteMissingSmoke()
+  process.exit(0)
+}
+
+if (only === 'c1-reuse-open-month') {
+  const { runC1ReuseMonthSmoke } = await import('./smoke-c1-reuse-month.js')
+  await runC1ReuseMonthSmoke()
+  process.exit(0)
+}
+
 if (only === 'c1-completed-in-place') {
   const { runC1CompletedInPlaceSmoke } = await import('./smoke-c1-completed-in-place.js')
   await runC1CompletedInPlaceSmoke()

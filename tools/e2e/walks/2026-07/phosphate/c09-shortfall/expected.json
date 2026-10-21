@@ -1,0 +1,386 @@
+{
+  "alias": "E20",
+  "expected": {
+    "required_hours": "168.0000",
+    "basic_hours": "141.4166",
+    "basic_seconds": "509100",
+    "basic_pay": "656.6615",
+    "annual_leave_pay": "83.5821",
+    "sick_leave_pay": "0.0000",
+    "personal_allowance": "0.0000",
+    "social_security": "58.5075",
+    "income_tax": "0.0000",
+    "other_deduction": "102.0000",
+    "advance_recovery": "0.0000",
+    "net": "579.7361"
+  },
+  "tax_workaround": {
+    "label": "G-28 / TAX-JO2026 workaround under R-INCOME-TAX; unconfirmed Phosphate statutory data",
+    "source": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/data/workaround-tax-brackets.json",
+    "oracle_source": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/build_expected.py#tax_from_monthly_base; taxable_base (lines 432-436)",
+    "taxable_monthly_base": "740.24370039682539682539682539682539682539682539684",
+    "annual_exemption": "9000.0000",
+    "annual_taxable": "0",
+    "annual_tax": "0E-10",
+    "monthly_tax_untruncated": "0E-10",
+    "monthly_tax": "0.0000",
+    "written_rule_net_before_tax": "579.7361"
+  },
+  "provenance": {
+    "required_hours": "derive-expected.py: required_hours; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "basic_hours": "derive-expected.py: basic_hours; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "basic_seconds": "derive-expected.py: basic_seconds; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "basic_pay": "derive-expected.py: basic_pay; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "annual_leave_pay": "derive-expected.py: annual_leave_pay; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "sick_leave_pay": "derive-expected.py: sick_leave_pay; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "personal_allowance": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/calc/expected.json#employees[alias=E20].lines[line_id=personal_allowance].system_by_written_rule.value",
+    "social_security": "derive-expected.py: social_security; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "income_tax": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/build_expected.py#tax_from_monthly_base; taxable_base (lines 432-436); tax-workaround.json (G-28 / TAX-JO2026 under R-INCOME-TAX); PD-20 line TRUNC4",
+    "other_deduction": "derive-expected.py: other_deduction; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "advance_recovery": "derive-expected.py: advance_recovery; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs",
+    "net": "derive-expected.py: net; FR-ATT-3/14, FR-PAY-1/3/6, BR-9, PD-20/697; original clocks and documented reviewer inputs"
+  },
+  "daily": [
+    {
+      "date": "2026-07-01",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-02",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-03",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-04",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-05",
+      "device_seconds": 0,
+      "required_seconds": 21600,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-06",
+      "device_seconds": 0,
+      "required_seconds": 43200,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-07",
+      "device_seconds": 42420,
+      "required_seconds": 43200,
+      "basic_seconds": 42420
+    },
+    {
+      "date": "2026-07-08",
+      "device_seconds": 42420,
+      "required_seconds": 43200,
+      "basic_seconds": 42420
+    },
+    {
+      "date": "2026-07-09",
+      "device_seconds": 42840,
+      "required_seconds": 43200,
+      "basic_seconds": 42840
+    },
+    {
+      "date": "2026-07-10",
+      "device_seconds": 43320,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-11",
+      "device_seconds": 43260,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-12",
+      "device_seconds": 9480,
+      "required_seconds": 21600,
+      "basic_seconds": 9480
+    },
+    {
+      "date": "2026-07-13",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-14",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-15",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-16",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-17",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-18",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-19",
+      "device_seconds": 18720,
+      "required_seconds": 21600,
+      "basic_seconds": 18720
+    },
+    {
+      "date": "2026-07-20",
+      "device_seconds": 43020,
+      "required_seconds": 43200,
+      "basic_seconds": 43020
+    },
+    {
+      "date": "2026-07-21",
+      "device_seconds": 44520,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-22",
+      "device_seconds": 42300,
+      "required_seconds": 43200,
+      "basic_seconds": 42300
+    },
+    {
+      "date": "2026-07-23",
+      "device_seconds": 43740,
+      "required_seconds": 43200,
+      "basic_seconds": 43200
+    },
+    {
+      "date": "2026-07-24",
+      "device_seconds": 42540,
+      "required_seconds": 43200,
+      "basic_seconds": 42540
+    },
+    {
+      "date": "2026-07-25",
+      "device_seconds": 42960,
+      "required_seconds": 43200,
+      "basic_seconds": 42960
+    },
+    {
+      "date": "2026-07-26",
+      "device_seconds": 9600,
+      "required_seconds": 21600,
+      "basic_seconds": 9600
+    },
+    {
+      "date": "2026-07-27",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-28",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-29",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-30",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    },
+    {
+      "date": "2026-07-31",
+      "device_seconds": 0,
+      "required_seconds": 0,
+      "basic_seconds": 0
+    }
+  ],
+  "pairs": [
+    {
+      "date": "2026-07-07",
+      "in_row": 840,
+      "out_row": 839,
+      "seconds": 42420
+    },
+    {
+      "date": "2026-07-08",
+      "in_row": 838,
+      "out_row": 837,
+      "seconds": 42420
+    },
+    {
+      "date": "2026-07-09",
+      "in_row": 836,
+      "out_row": 834,
+      "seconds": 42840
+    },
+    {
+      "date": "2026-07-10",
+      "in_row": 833,
+      "out_row": 831,
+      "seconds": 43320
+    },
+    {
+      "date": "2026-07-11",
+      "in_row": 830,
+      "out_row": 829,
+      "seconds": 43260
+    },
+    {
+      "date": "2026-07-12",
+      "in_row": 828,
+      "out_row": 826,
+      "seconds": 9480
+    },
+    {
+      "date": "2026-07-19",
+      "in_row": 825,
+      "out_row": 824,
+      "seconds": 18720
+    },
+    {
+      "date": "2026-07-20",
+      "in_row": 823,
+      "out_row": 822,
+      "seconds": 43020
+    },
+    {
+      "date": "2026-07-21",
+      "in_row": 821,
+      "out_row": 820,
+      "seconds": 44520
+    },
+    {
+      "date": "2026-07-22",
+      "in_row": 819,
+      "out_row": 817,
+      "seconds": 42300
+    },
+    {
+      "date": "2026-07-23",
+      "in_row": 816,
+      "out_row": 814,
+      "seconds": 43740
+    },
+    {
+      "date": "2026-07-24",
+      "in_row": 813,
+      "out_row": 812,
+      "seconds": 42540
+    },
+    {
+      "date": "2026-07-25",
+      "in_row": 811,
+      "out_row": 810,
+      "seconds": 42960
+    },
+    {
+      "date": "2026-07-26",
+      "in_row": 809,
+      "out_row": 808,
+      "seconds": 9600
+    }
+  ],
+  "duplicate_source_rows": [
+    835,
+    818
+  ],
+  "historical_system_calculation": {
+    "source_actual_hours": "143.5000",
+    "system_payable_hours": "143.5000",
+    "basic_hours": "143.5000",
+    "overtime_hours": "0.0000",
+    "rest_day_hours": "0.0000",
+    "public_holiday_hours": "0.0000",
+    "roster_hours": "168.0000",
+    "required_hours": "168.0000",
+    "source_worked_days_positive_hours": "14.0000",
+    "system_basic_days": "14.0000",
+    "scheduled_days": "16.0000"
+  },
+  "historical_written_lines": {
+    "basic_pay": "666.3354",
+    "overtime_pay": "0.0000",
+    "public_holiday_work_pay": null,
+    "rest_day_work_pay": "0.0000",
+    "sick_leave_pay": "0.0000",
+    "annual_leave_pay": null,
+    "site_allowance": null,
+    "personal_allowance": "0.0000",
+    "allowance_total": null,
+    "salary_difference": "0.0000",
+    "other_deduction": "102.0000",
+    "advance_repayment_current": "0.0000",
+    "advance_repayment_old": "0.0000",
+    "advance_repayment_total": "0.0000",
+    "advance_balance_remaining": "0.0000",
+    "ss_employee": null,
+    "ss_employer_display": null,
+    "income_tax": null,
+    "unworked_public_holiday_billing": null,
+    "gross": null,
+    "total_deductions": null,
+    "net": null,
+    "bank_net": null
+  },
+  "workbook_comparison_only": {
+    "basic_pay": "666.3354",
+    "overtime_pay": "0.0000",
+    "public_holiday_work_pay": "0.0000",
+    "rest_day_work_pay": "0.0000",
+    "sick_leave_pay": "0.0000",
+    "annual_leave_pay": "58.5075",
+    "site_allowance": "0.0000",
+    "personal_allowance": "0.0000",
+    "allowance_total": "0.0000",
+    "salary_difference": "0.0000",
+    "other_deduction": "102.0000",
+    "advance_repayment_current": "0.0000",
+    "advance_repayment_old": "0.0000",
+    "advance_repayment_total": "0.0000",
+    "advance_balance_remaining": "0.0000",
+    "ss_employee": "58.5075",
+    "ss_employer_display": "0.0000",
+    "income_tax": "0.0000",
+    "unworked_public_holiday_billing": "0.0000",
+    "gross": "724.8429",
+    "total_deductions": "160.5075",
+    "net": "564.3354",
+    "bank_net": "564.3300"
+  },
+  "source_inconsistency_ids": [],
+  "conditions": "Includes source annual leave at corrected 100% tier, personal allowance/advance when present, and E20 source deduction."
+}

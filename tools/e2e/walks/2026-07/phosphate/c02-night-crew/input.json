@@ -1,0 +1,282 @@
+{
+  "folder": "c02-night-crew",
+  "alias": "E39",
+  "salaryRow": 65,
+  "name": "هاني ابراهيم  محمد الطراونه",
+  "badge": "57",
+  "sourceEmployeeId": "57",
+  "salarySequence": 39,
+  "situation": "شفتات ليلية تعبر منتصف الليل",
+  "salary": "996.8000",
+  "pattern": "B2",
+  "days": [
+    12,
+    12,
+    12,
+    12,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12
+  ],
+  "jobTitle": "حداد",
+  "allowance": "0.0000",
+  "advance": null,
+  "otherDeduction": "0.0000",
+  "leaves": [
+    {
+      "type": "إجازة مرضية",
+      "from": "2026-07-12",
+      "to": "2026-07-13"
+    },
+    {
+      "type": "إجازة سنوية",
+      "from": "2026-07-13",
+      "to": "2026-07-13"
+    }
+  ],
+  "repairs": [
+    {
+      "kind": "replace",
+      "date": "2026-07-02",
+      "inTime": "17:55",
+      "outTime": "05:55",
+      "source": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/scripts/phos-d6-correct-reversed-pairs.ts#targets[0]"
+    },
+    {
+      "kind": "replace",
+      "date": "2026-07-27",
+      "inTime": "18:00",
+      "outTime": "06:00",
+      "source": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/scripts/phos-d6-correct-reversed-pairs.ts#targets[1]"
+    },
+    {
+      "kind": "complete-out",
+      "date": "2026-07-31",
+      "existingTime": "18:06",
+      "missingTime": "06:13",
+      "source": "qa/coverage/2026-07/phosphate/runs/2026-10-04-run-01/data/t6-source-backed-completions.json#results[alias=E39]"
+    }
+  ],
+  "discards": [
+    {
+      "date": "2026-07-01",
+      "time": "06:09",
+      "kind": "orphan_out"
+    }
+  ],
+  "imports": [
+    {
+      "serial": "BRMC225360022",
+      "file": "july-2026-1.xlsx",
+      "rows": 28
+    }
+  ],
+  "sourcePunches": [
+    {
+      "row": 1352,
+      "date": "2026-07-31",
+      "time": "18:06",
+      "state": "Check In"
+    },
+    {
+      "row": 1353,
+      "date": "2026-07-31",
+      "time": "06:30",
+      "state": "Check Out"
+    },
+    {
+      "row": 1354,
+      "date": "2026-07-30",
+      "time": "18:08",
+      "state": "Check In"
+    },
+    {
+      "row": 1355,
+      "date": "2026-07-30",
+      "time": "06:18",
+      "state": "Check Out"
+    },
+    {
+      "row": 1356,
+      "date": "2026-07-29",
+      "time": "18:01",
+      "state": "Check In"
+    },
+    {
+      "row": 1357,
+      "date": "2026-07-29",
+      "time": "06:34",
+      "state": "Check Out"
+    },
+    {
+      "row": 1358,
+      "date": "2026-07-28",
+      "time": "18:03",
+      "state": "Check In"
+    },
+    {
+      "row": 1359,
+      "date": "2026-07-28",
+      "time": "08:43",
+      "state": "Check Out"
+    },
+    {
+      "row": 1360,
+      "date": "2026-07-27",
+      "time": "18:00",
+      "state": "Check In"
+    },
+    {
+      "row": 1361,
+      "date": "2026-07-27",
+      "time": "06:31",
+      "state": "Check Out"
+    },
+    {
+      "row": 1362,
+      "date": "2026-07-26",
+      "time": "17:58",
+      "state": "Check In"
+    },
+    {
+      "row": 1363,
+      "date": "2026-07-19",
+      "time": "06:18",
+      "state": "Check Out"
+    },
+    {
+      "row": 1364,
+      "date": "2026-07-18",
+      "time": "17:54",
+      "state": "Check In"
+    },
+    {
+      "row": 1365,
+      "date": "2026-07-18",
+      "time": "06:12",
+      "state": "Check Out"
+    },
+    {
+      "row": 1366,
+      "date": "2026-07-17",
+      "time": "17:43",
+      "state": "Check In"
+    },
+    {
+      "row": 1367,
+      "date": "2026-07-17",
+      "time": "06:10",
+      "state": "Check Out"
+    },
+    {
+      "row": 1368,
+      "date": "2026-07-16",
+      "time": "18:40",
+      "state": "Check In"
+    },
+    {
+      "row": 1369,
+      "date": "2026-07-16",
+      "time": "06:43",
+      "state": "Check Out"
+    },
+    {
+      "row": 1370,
+      "date": "2026-07-15",
+      "time": "20:47",
+      "state": "Check In"
+    },
+    {
+      "row": 1371,
+      "date": "2026-07-05",
+      "time": "06:26",
+      "state": "Check Out"
+    },
+    {
+      "row": 1372,
+      "date": "2026-07-04",
+      "time": "18:22",
+      "state": "Check In"
+    },
+    {
+      "row": 1373,
+      "date": "2026-07-04",
+      "time": "06:33",
+      "state": "Check Out"
+    },
+    {
+      "row": 1374,
+      "date": "2026-07-03",
+      "time": "17:43",
+      "state": "Check In"
+    },
+    {
+      "row": 1375,
+      "date": "2026-07-03",
+      "time": "12:24",
+      "state": "Check Out"
+    },
+    {
+      "row": 1376,
+      "date": "2026-07-02",
+      "time": "17:55",
+      "state": "Check In"
+    },
+    {
+      "row": 1377,
+      "date": "2026-07-02",
+      "time": "06:09",
+      "state": "Check Out"
+    },
+    {
+      "row": 1378,
+      "date": "2026-07-01",
+      "time": "19:02",
+      "state": "Check In"
+    },
+    {
+      "row": 1379,
+      "date": "2026-07-01",
+      "time": "06:09",
+      "state": "Check Out"
+    }
+  ],
+  "expected": {
+    "required_hours": "204.0000",
+    "basic_hours": "164.5500",
+    "basic_seconds": "592380",
+    "basic_pay": "804.0364",
+    "annual_leave_pay": "58.6352",
+    "sick_leave_pay": "117.2705",
+    "personal_allowance": "0.0000",
+    "social_security": "74.7600",
+    "income_tax": "11.4971",
+    "other_deduction": "0.0000",
+    "advance_recovery": "0.0000",
+    "net": "893.6850"
+  }
+}

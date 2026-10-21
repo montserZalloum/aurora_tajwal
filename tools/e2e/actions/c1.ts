@@ -126,8 +126,8 @@ export async function probeCrossClientReadScope(page: ActionPage, input: { date:
   }, target.params)
 }
 
-export async function approveSheet(page: ActionPage, input: ClientSheetKey & { route: ClientRoute }, opts: ActionOptions = {}) {
-  return onScreen(page, view(input).screen, 'approveSheet', opts, async () => {
+export async function approveSheet(page: ActionPage, input: ClientSheetKey & { route: ClientRoute; reuseOpenMonth?: boolean }, opts: ActionOptions = {}) {
+  const approve = async () => {
     const { card, token } = await sheetCard(page, input)
     await card.getByTestId(`${token}-approve-open`).click()
     const dialog = page.getByTestId(`dialog-${token}-approve`)
@@ -141,7 +141,38 @@ export async function approveSheet(page: ActionPage, input: ClientSheetKey & { r
       urlPattern: /\/api\/approvals\/[^/]+\/act(?:\?|$)/,
     })
     return { ...response, pageUrlBeforeMutation, documentTimeOriginBeforeMutation }
-  }, view(input).params)
+  }
+  if (input.reuseOpenMonth) {
+    const current = new URL(page.url())
+    if (!input.month || current.searchParams.get('period') !== input.month || !await page.getByTestId('screen-c2').isVisible()) {
+      throw new HarnessError('CONFIGURATION', 'Reusing client approval requires the requested month to be open on C-2.')
+    }
+    return withEvidence(page, opts, { name: 'approveSheet', screen: 'C-2', expected: 'The individually reviewed sheet is approved without reloading the month.' }, approve)
+  }
+  return onScreen(page, view(input).screen, 'approveSheet', opts, approve, view(input).params)
+}
+
+/** Approve every unflagged sheet of one department month on C-2 in a single batch. */
+export async function batchApproveMonth(page: ActionPage, input: { month: string; department: string; departmentId?: string; reason: string; route: ClientRoute }, opts: ActionOptions = {}) {
+  return onScreen(page, 'C-2', 'batchApproveMonth', opts, async () => {
+    await selectDepartment(page, 'c2', input.department, input.departmentId)
+    await waitForSheetResults(page, 'c2')
+    const opener = page.getByTestId('c2-batch')
+    try {
+      await opener.waitFor({ state: 'visible', timeout: 15_000 })
+    } catch {
+      throw new HarnessError('SELECTOR_NOT_FOUND', `C-2 shows no batch approval for ${input.department} in ${input.month}.`)
+    }
+    await opener.click()
+    const dialog = page.getByTestId('dialog-c2-batch')
+    await dialog.waitFor({ state: 'visible' })
+    await chooseApprovalRoute(page, 'c2-batch-route', input.route)
+    await dialog.getByTestId('c2-batch-reason').fill(input.reason)
+    const confirm = dialog.getByTestId('dialog-confirm')
+    const expectedCount = Number(((await confirm.innerText()).match(/\d+/) ?? ['0'])[0])
+    const response = await clickAndWaitForApi(confirm, { page, method: 'POST', urlPattern: /\/api\/approvals\/[^/]+\/batch(?:\?|$)/ })
+    return { ...response, expectedCount }
+  }, { period: input.month })
 }
 
 /** Confirm a client approval refreshed the existing C-1 card without reloading or navigating. */

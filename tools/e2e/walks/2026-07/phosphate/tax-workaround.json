@@ -1,0 +1,69 @@
+{
+  "label": "G-28 / TAX-JO2026 workaround under R-INCOME-TAX; unconfirmed Phosphate statutory data",
+  "source": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/data/workaround-tax-brackets.json",
+  "oracle_source": "qa/coverage/2026-05/golden/runs/2026-10-14-run-01/calc/build_expected.py#tax_from_monthly_base; taxable_base (lines 432-436)",
+  "valid_from": "2026-01-01",
+  "annual_exemption": "9000.0000",
+  "brackets": [
+    {
+      "sequence": 1,
+      "lower": "0.0000",
+      "upper": "5000.0000",
+      "rate": "0.050000"
+    },
+    {
+      "sequence": 2,
+      "lower": "5000.0000",
+      "upper": "10000.0000",
+      "rate": "0.100000"
+    },
+    {
+      "sequence": 3,
+      "lower": "10000.0000",
+      "upper": "15000.0000",
+      "rate": "0.150000"
+    },
+    {
+      "sequence": 4,
+      "lower": "15000.0000",
+      "upper": "20000.0000",
+      "rate": "0.200000"
+    },
+    {
+      "sequence": 5,
+      "lower": "20000.0000",
+      "upper": "1000000.0000",
+      "rate": "0.250000"
+    },
+    {
+      "sequence": 6,
+      "lower": "1000000.0000",
+      "upper": null,
+      "rate": "0.300000"
+    }
+  ],
+  "bracket_ids": [
+    "992adad44ee8ab840cc1c21d76",
+    "f6b5d609ee38e86c6de2658392",
+    "df49883ab89718a157df5c106b",
+    "fb741347e444cb56d6a0c99d3c",
+    "7bd342a0d7c827ffdb30350f9b",
+    "66e59982e0f3af0f75290a954a"
+  ],
+  "taxable_line_types": [
+    "basic",
+    "rest_entitlement",
+    "holiday_allowance",
+    "overtime",
+    "rest_day_work",
+    "holiday_work",
+    "allowance_general",
+    "allowance_personal",
+    "allowance_purpose",
+    "bonus",
+    "leave_pay",
+    "difference_positive",
+    "settlement_component",
+    "transfer_in"
+  ]
+}

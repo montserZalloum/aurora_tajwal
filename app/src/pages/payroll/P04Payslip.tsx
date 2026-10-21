@@ -557,7 +557,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : payslipQuery.isLoading ? (
         <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="جارٍ تحميل القسيمة…" />
       ) : slip ? (
-        <SlipCards slip={slip} lines={lines} stepsByLine={stepsByLine} onOverride={setOverrideLine} leaveTypeNames={leaveTypeNames} readOnly={viewingHistory} />
+        <div data-testid="p4-detail-ready" data-period={period} data-slip-id={slip.id} className="shrink-0">
+          <SlipCards slip={slip} lines={lines} stepsByLine={stepsByLine} onOverride={setOverrideLine} leaveTypeNames={leaveTypeNames} readOnly={viewingHistory} />
+        </div>
       ) : (
         <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="لا توجد قسيمة لهذا الشخص في هذه الفترة" />
       )}
