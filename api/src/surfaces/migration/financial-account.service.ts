@@ -27,7 +27,7 @@ function iso(value: Date | string): string {
 }
 
 function scopePersonQuery(text: string, values: unknown[], ctx: ScopeContext) {
-  const personScope = personInScopeClause(ctx, values)
+  const personScope = personInScopeClause(ctx, values, undefined, 'historical')
   const queryText = personScope ? `${text} AND ${personScope}` : text
   return scoped({ text: queryText, values }, ctx, personScopeColumns(ctx))
 }

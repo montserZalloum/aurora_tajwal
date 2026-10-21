@@ -685,6 +685,7 @@ export { createContractCohortSource, createIdentityResolver } from './resolve.fa
 export { createMergeService, moverRegistry } from './merge.factories.js'
 
 export { contractScopeClause, personInScopeClause, personScopeColumns } from './person.repository.js'
+export type { PersonVisibility } from './person.repository.js'
 
 // The runtime targeting subject (attendance-policy review, 24 Sep 2026): every resolution
 // about a contract or a record on a date builds its subject here, from the same derivation

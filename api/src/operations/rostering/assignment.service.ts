@@ -16,6 +16,7 @@ import type { AssignmentService, ListResult } from './index.js'
 import { assignmentOverlapError, withAssignmentWrite, type ConflictingSegment } from './assignment-support.js'
 import {
   assertAssignmentChangeAllowed,
+  assertContractEffectiveOn,
   assertLockedRosterUnchanged,
   closeChangedRange,
   putChangedRange,
@@ -346,6 +347,7 @@ export class PgAssignmentService implements AssignmentService {
     return inTransaction(async (tx) => {
       // 0745 governance (`assignment-governance.ts`): not under a coverage exception, and a
       // locked month's effective roster may not move.
+      await assertContractEffectiveOn(tx, input.employment_contract_id, input.valid_from)
       const changed = await putChangedRange(tx, input)
       await assertAssignmentChangeAllowed(tx, changed)
       const locked = await snapshotLockedRoster(tx, changed)

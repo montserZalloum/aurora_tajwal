@@ -127,6 +127,21 @@ export function contractScopeClause(
 }
 
 /**
+ * Which of a person's in-scope contracts make him visible.
+ *
+ * - `live` — a contract live on `ctx.asOf` (§2.7 as first written). The default, and
+ *   what every WRITE path keeps: editing, archiving or merging a person needs a contract
+ *   in the caller's scope today.
+ * - `historical` — a contract that has STARTED by `ctx.asOf`, live or since ended
+ *   (PD-776). For read and discovery paths only: an ex-employee of a site stays findable
+ *   by that site's manager, who still reviews his past months, approves his old sheets
+ *   and answers for his payroll. It never reaches a contract outside the caller's scope
+ *   (the scope test is the same `contractScopeClause`), and it grants no new action —
+ *   every operational write still checks a contract valid on ITS own date.
+ */
+export type PersonVisibility = 'live' | 'historical'
+
+/**
  * "This person holds a live contract the caller may see" — the §2.7 sentence itself,
  * as a WHERE clause over a query that aliases `person` as `p`. `undefined` when the
  * context grants nothing at contract level, so a legal-entity-scoped account keeps
@@ -135,12 +150,14 @@ export function contractScopeClause(
  *
  * `asOfIndex` names an existing `$n` holding `ctx.asOf`; without one the date is
  * appended here. Liveness is the contract's own `[effective_from, effective_to)`, the
- * same half-open window every other predicate in this module uses.
+ * same half-open window every other predicate in this module uses; `historical` keeps
+ * only its lower bound (see `PersonVisibility`).
  */
 export function personInScopeClause(
   ctx: ScopeContext,
   values: unknown[],
   asOfIndex?: number,
+  visibility: PersonVisibility = 'live',
 ): string | undefined {
   const inScope = contractScopeClause(ctx, values, 'visible_ec')
   if (!inScope) return undefined
@@ -150,11 +167,14 @@ export function personInScopeClause(
     values.push(ctx.asOf)
     asOf = values.length
   }
+  const notEnded = visibility === 'live'
+    ? `
+                     AND (visible_ec.effective_to IS NULL OR $${asOf}::date < visible_ec.effective_to)`
+    : ''
   return `EXISTS (SELECT 1
                     FROM employment_contract visible_ec
                    WHERE visible_ec.person_id = p.id
-                     AND visible_ec.effective_from <= $${asOf}::date
-                     AND (visible_ec.effective_to IS NULL OR $${asOf}::date < visible_ec.effective_to)
+                     AND visible_ec.effective_from <= $${asOf}::date${notEnded}
                      AND ${inScope})`
 }
 
@@ -241,10 +261,11 @@ export async function readScopedPersonRow(
   queryable: Queryable,
   id: string,
   ctx: ScopeContext,
+  visibility: PersonVisibility = 'live',
 ): Promise<PersonDbRow | undefined> {
   const values: unknown[] = [id]
   const conditions = ['p.id = $1']
-  const inScope = personInScopeClause(ctx, values)
+  const inScope = personInScopeClause(ctx, values, undefined, visibility)
   if (inScope) conditions.push(inScope)
 
   const query = scoped(
@@ -263,8 +284,9 @@ export async function readScopedPersonRowOrThrow(
   queryable: Queryable,
   id: string,
   ctx: ScopeContext,
+  visibility: PersonVisibility = 'live',
 ): Promise<PersonDbRow> {
-  const row = await readScopedPersonRow(queryable, id, ctx)
+  const row = await readScopedPersonRow(queryable, id, ctx, visibility)
   if (!row) throw new Error(`person ${id} does not exist`)
   return row
 }

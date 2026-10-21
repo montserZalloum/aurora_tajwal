@@ -827,7 +827,9 @@ export function createAdvanceService(): AdvanceService {
         values.push(query.person)
         conditions.push(`a.person_id = $${values.length}`)
       }
-      const personScope = personInScopeClause(ctx, values)
+      // A read: an ex-employee's past advances stay listed for the site that employed
+      // him (PD-776).
+      const personScope = personInScopeClause(ctx, values, undefined, 'historical')
       if (personScope) conditions.push(personScope)
       const scopedQuery = scoped(
         {

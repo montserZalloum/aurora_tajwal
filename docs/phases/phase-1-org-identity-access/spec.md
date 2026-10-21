@@ -305,7 +305,7 @@ Registered as the default `CohortSource`; phase 0's `SeedCohortSource` remains f
 ### 2.7 Audited reads and scoping (§7.3)
 
 - `GET /persons/{id}`, `/persons/{id}/contracts`, `/persons/{id}/disbursement`, `/persons/{id}/documents` and the E-1 list emit `audit_event(action = read, entity_type = person)` for any actor who is not the person and not `super_admin`; list reads are one event per request with the id set in `after`.
-- `scoped()` now resolves `data_scope` rows of kind `client`, `site`, `department`, `work_package` into a predicate over `employment_contract` (a person is visible if any live contract is in scope; the person's *other* contracts outside scope are not returned — E-3 shows a «خارج نطاقك» placeholder row count instead, so `total_row_count` stays honest).
+- `scoped()` now resolves `data_scope` rows of kind `client`, `site`, `department`, `work_package` into a predicate over `employment_contract` (a person is visible if any live contract is in scope — for reads, any in-scope contract that has started, ended or not, PD-776; the person's *other* contracts outside scope are not returned — E-3 shows a «خارج نطاقك» placeholder row count instead, so `total_row_count` stays honest).
 - `site_profile.apply(profile, site)` (phase 0 deferred): copies the profile's rules into a successor draft of the active system rule set with `targeting = {all: [{attr: site, op: eq, value: <site>}]}`; the normal completeness → dry run → activate path follows. Sensitive, audited.
 
 ## 3. Rules engine touch points

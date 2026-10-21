@@ -212,7 +212,7 @@ function scopedPickerQuery(
     const start = values.length
     const query = scoped({ text: sql, values: [...values] }, ctx, personScopeColumns(ctx))
     values.push(...query.values.slice(start))
-    const personScope = personInScopeClause(ctx, values)
+    const personScope = personInScopeClause(ctx, values, undefined, 'historical')
     return personScope ? appendWhere(query.text, personScope) : query.text
   }
 
@@ -237,7 +237,7 @@ function scopedPickerQuery(
       personScopeColumns(ctx),
     )
     values.push(...query.values.slice(start))
-    const personScope = personInScopeClause(ctx, values)
+    const personScope = personInScopeClause(ctx, values, undefined, 'historical')
     let text = personScope ? appendWhere(query.text, personScope) : query.text
     const contractScope = contractScopeClause(ctx, values, 'row_contract')
     if (contractScope) {

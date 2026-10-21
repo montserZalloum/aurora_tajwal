@@ -210,6 +210,37 @@ export async function assertAssignmentChangeAllowed(tx: Tx, range: ChangedRange)
   }
 }
 
+/**
+ * A NEW SEGMENT STARTS ON A DAY ITS CONTRACT IS VALID (PD-776). `PUT /assignments` opens
+ * or splits at `valid_from`; a contract that has not started or has already ended on that
+ * day cannot take a new roster from it. The R-5 form only offers contracts live on the
+ * start date, but the person list now also shows ex-employees, so the rule is the
+ * server's. Closing and shortening an existing segment are not opens and stay allowed.
+ */
+export async function assertContractEffectiveOn(tx: Tx, contractId: string, date: string): Promise<void> {
+  const { rows } = await tx.query<{ effective_from: string; effective_to: string | null }>(
+    `SELECT effective_from::text AS effective_from, effective_to::text AS effective_to
+       FROM employment_contract WHERE id = $1`,
+    [contractId],
+  )
+  const contract = rows[0]
+  // A missing contract is the trigger's own 'does not exist' error, unchanged.
+  if (!contract) return
+  if (contract.effective_from <= date && (contract.effective_to === null || date < contract.effective_to)) return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ContractNotEffective,
+    status: 422,
+    messageAr: 'العقد غير ساري في تاريخ بدء الإسناد — اختر تاريخاً ضمن مدة العقد',
+    messageEn: `contract ${contractId} is not effective on ${date}`,
+    details: {
+      contract_id: contractId,
+      valid_from: date,
+      effective_from: contract.effective_from,
+      effective_to: contract.effective_to,
+    },
+  })
+}
+
 /** Refusal-free half 4: reopen the approved attendance days the edit touched. */
 export async function reopenTouchedDays(tx: Tx, range: ChangedRange, ctx: WriteContext): Promise<void> {
   const { rows } = await tx.query<{ id: string; date: string; legal_entity_id: string; person_id: string }>(

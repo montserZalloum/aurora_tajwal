@@ -92,7 +92,7 @@ async function exceptionPersonNames(rows: readonly ReportRow[], ctx: ScopeContex
     ctx,
     personScopeColumns(ctx),
   )
-  const scope = personInScopeClause(ctx, query.values)
+  const scope = personInScopeClause(ctx, query.values, undefined, 'historical')
   const text = scope ? `${query.text} AND ${scope}` : query.text
   const { rows: people } = await appPool().query<{ id: string; name_ar: string }>(text, query.values)
   return new Map(people.map((person) => [person.id, person.name_ar]))

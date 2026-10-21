@@ -121,8 +121,10 @@ export class PgPersonService implements PersonService {
     return searchPersons(query, ctx)
   }
 
+  // Reads see a person through any in-scope contract that has started, ended or not
+  // (PD-776); update/archive below keep the live predicate.
   async get(id: string, ctx: ScopeContext): Promise<PersonRow> {
-    const row = await readScopedPersonRowOrThrow(appPool(), id, ctx)
+    const row = await readScopedPersonRowOrThrow(appPool(), id, ctx, 'historical')
     return project('person', mapPersonRow(row, false), ctx) as PersonRow
   }
 
@@ -150,7 +152,7 @@ export class PgPersonService implements PersonService {
     for (let hops = 0; hops < 10; hops += 1) {
       const row = await readPersonRowOrThrow(appPool(), id)
       if (!row.merged_into_person_id) {
-        const visible = await readScopedPersonRowOrThrow(appPool(), id, ctx)
+        const visible = await readScopedPersonRowOrThrow(appPool(), id, ctx, 'historical')
         return project('person', mapPersonRow(visible, followed), ctx) as PersonRow
       }
       id = row.merged_into_person_id

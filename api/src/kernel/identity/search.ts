@@ -238,14 +238,17 @@ export async function searchPersons(
 
   // §2.7's own sentence: a `data_scope` row of kind client/site/department/work_package
   // is a predicate over `employment_contract`, and the person is visible when ANY of his
-  // live contracts (or contracts overlapping the supplied window) is in scope. The
+  // contracts that has started by today — live or since ended (PD-776) — is in scope; with
+  // a window, ANY contract overlapping it. An ex-employee stays findable for the months
+  // he worked; whether he may take a NEW roster, sheet or advance is the action's own
+  // check against a contract valid on its date, never this list's. The
   // predicate sits in the WHERE and not in a join, so the aggregate CTE below counts
   // exactly the people this caller may see — INV-9's «the whole set» is the whole SCOPED
   // set, and a rep must never learn the estate's headcount from a number
   // at the bottom of his own list.
   const personInScope = contractWindow
     ? personInContractWindowScopeClause(ctx, values, contractWindow)
-    : personInScopeClause(ctx, values, asOfIdx)
+    : personInScopeClause(ctx, values, asOfIdx, 'historical')
   if (personInScope) conditions.push(personInScope)
 
   // PD-310 / P3-FIX-10: `scoped()` decides WHERE vs AND with a /\bwhere\b/i test over
