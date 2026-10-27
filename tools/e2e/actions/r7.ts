@@ -2,7 +2,7 @@ import { HarnessError, ProductError } from '../errors.js'
 import { chooseMonth, choosePerson, monthPicker, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
-export async function readMatloub(page: ActionPage, input: { month: string; person: string }, opts: ActionOptions = {}) {
+export async function readMatloub(page: ActionPage, input: { month: string; person: string; showDays?: boolean }, opts: ActionOptions = {}) {
   return onScreen(page, 'R-7', 'readMatloub', opts, async () => {
     await chooseMonth(await monthPicker(page, 'r7-month'), input.month)
     const responseFor = (endpoint: string) => page.waitForResponse((response) => {
@@ -43,6 +43,14 @@ export async function readMatloub(page: ActionPage, input: { month: string; pers
     const valueFor = (row: Record<string, string>, exact: string, header: string) => row[exact]
       ?? Object.entries(row).find(([key]) => key.trim().startsWith(header))?.[1]
       ?? ''
-    return { month: input.month, person: input.person, contracts: rows.map((row) => ({ ...row, requiredHours: valueFor(row, 'matloub', 'المطلوب'), rosterHours: valueFor(row, 'roster', 'roster_hours') })) }
+    let dayRows: Record<string, string>[] | undefined
+    if (input.showDays) {
+      const detail = page.getByTestId('r7-day-detail').or(page.getByText(/^تفصيل الأيام — /).locator('..').locator('..')).first()
+      await detail.waitFor({ state: 'visible' })
+      await detail.scrollIntoViewIfNeeded()
+      await detail.locator('tbody tr').first().waitFor({ state: 'visible' })
+      dayRows = await readTable(detail.locator('table'))
+    }
+    return { month: input.month, person: input.person, ...(dayRows ? { dayRows } : {}), contracts: rows.map((row) => ({ ...row, requiredHours: valueFor(row, 'matloub', 'المطلوب'), rosterHours: valueFor(row, 'roster', 'roster_hours') })) }
   })
 }

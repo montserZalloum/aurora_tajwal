@@ -1,3 +1,4 @@
+import { TESTIDS } from '../../testids'
 import { useMemo, useRef, useState } from 'react'
 import { Diff, TrendingDown, TrendingUp, Scale, AlertTriangle, Info, ArrowUpDown, Lock } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
@@ -175,25 +176,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="العميل">
-            <Select value={effectiveClientId} disabled={clients.length === 0} onChange={(e) => pickClient(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select data-testid={TESTIDS.r10.client} value={effectiveClientId} disabled={clients.length === 0} onChange={(e) => pickClient(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               {clients.length === 0 && <option value="">—</option>}
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="الموقع">
-            <Select value={siteId} disabled={!effectiveClientId} onChange={(e) => pickSite(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select data-testid={TESTIDS.r10.site} value={siteId} disabled={!effectiveClientId} onChange={(e) => pickSite(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               <option value="">كل المواقع</option>
               {sitesOfClient.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="القسم">
-            <Select value={department} disabled={!siteId} onChange={(e) => { resetPage(); setDepartment(e.target.value) }} className="text-xs bg-transparent border-0 p-0">
+            <Select data-testid={TESTIDS.r10.department} value={department} disabled={!siteId} onChange={(e) => { resetPage(); setDepartment(e.target.value) }} className="text-xs bg-transparent border-0 p-0">
               <option value="">كل الأقسام</option>
               {departmentsOfSite.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="الفترة">
-            <MonthPicker value={period} onChange={(p) => { resetPage(); setPeriod(p) }} />
+            <MonthPicker data-testid={TESTIDS.r10.month} value={period} onChange={(p) => { resetPage(); setPeriod(p) }} />
           </Control>
           <Control label="ترتيب حسب">
             <Select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className="text-xs bg-transparent border-0 p-0">

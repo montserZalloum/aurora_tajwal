@@ -743,7 +743,12 @@ export const TESTIDS = {
   },
   b2: { template: 'b2-template' },
   r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail', month: 'r7-month', person: 'r7-person', row: 'r7-row' },
-  r9: { previewKeptCodes: 'r9-preview-kept-codes', dialogKeptCodes: 'r9-dialog-kept-codes' },
+  r4: { pattern: 'r4-pattern', month: 'r4-month', planMonth: (month: string) => `r4-plan-month-${month}` },
+  r9: { previewKeptCodes: 'r9-preview-kept-codes', dialogKeptCodes: 'r9-dialog-kept-codes',
+    client: 'r9-client', contract: 'r9-contract', site: 'r9-site', department: 'r9-department', month: 'r9-month',
+    enter: 'r9-enter', editor: 'r9-editor', preview: 'r9-preview', confirm: 'r9-confirm', addRow: 'r9-add-row',
+    code: 'r9-code', duty: 'r9-duty', heads: 'r9-heads', mapping: 'r9-mapping' },
+  r10: { client: 'r10-client', site: 'r10-site', department: 'r10-department', month: 'r10-month' },
   rp1: {
     root: 'rp1-root', tabs: 'rp1-build-tabs', preview: 'rp1-preview', error: 'rp1-error',
     filteredCallout: 'rp1-filtered-totals-callout',

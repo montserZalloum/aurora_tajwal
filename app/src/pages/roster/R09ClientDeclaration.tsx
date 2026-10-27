@@ -296,7 +296,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         const ownOptionNeeded = r.mapped_pattern_id && !options.some((p) => p.id === r.mapped_pattern_id)
         return (
           <div>
-            <Select value={r.mapped_pattern_id ?? ''} onChange={(e) => setMapping(r, e.target.value)} className="max-w-[220px]">
+            <Select data-testid={TESTIDS.r9.mapping} value={r.mapped_pattern_id ?? ''} onChange={(e) => setMapping(r, e.target.value)} className="max-w-[220px]">
               <option value="">— غير مربوط —</option>
               {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_name_ar ?? '—'}{r.mapped_pattern_code && ` — ${r.mapped_pattern_code}`}</option>}
               {options.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
@@ -329,30 +329,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="العميل">
-            <Select value={effectiveClientId} onChange={(e) => pickClient(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select data-testid={TESTIDS.r9.client} value={effectiveClientId} onChange={(e) => pickClient(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               {(clientsQuery.data?.rows ?? []).map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="العقد">
-            <Select value={effectiveContractId} disabled={contractsOfClient.length === 0} onChange={(e) => pickContract(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select data-testid={TESTIDS.r9.contract} value={effectiveContractId} disabled={contractsOfClient.length === 0} onChange={(e) => pickContract(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               {contractsOfClient.length === 0 && <option value="">—</option>}
               {contractsOfClient.map((c) => <option key={c.id} value={c.id}>{commercialContractLabel(c, client?.name_ar ?? 'عقد تجاري', contractsOfClient)}</option>)}
             </Select>
           </Control>
           <Control label="الموقع">
-            <Select value={effectiveSiteId} disabled={sitesOfClient.length === 0} onChange={(e) => pickSite(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select data-testid={TESTIDS.r9.site} value={effectiveSiteId} disabled={sitesOfClient.length === 0} onChange={(e) => pickSite(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               {sitesOfClient.length === 0 && <option value="">—</option>}
               {sitesOfClient.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="القسم">
-            <Select value={effectiveDeptId} disabled={departmentsOfSite.length === 0} onChange={(e) => pickDepartment(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select data-testid={TESTIDS.r9.department} value={effectiveDeptId} disabled={departmentsOfSite.length === 0} onChange={(e) => pickDepartment(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               {departmentsOfSite.length === 0 && <option value="">—</option>}
               {departmentsOfSite.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="الفترة">
-            <MonthPicker value={effectivePeriod} emptyLabel="—" onChange={(p) => { resetPage(); setPeriodOverride(p) }} />
+            <MonthPicker data-testid={TESTIDS.r9.month} value={effectivePeriod} emptyLabel="—" onChange={(p) => { resetPage(); setPeriodOverride(p) }} />
           </Control>
         </>
       }
@@ -377,6 +377,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Card className="shrink-0" title="معلومات الاستيراد" icon={<FileClock className="w-4 h-4" />} actions={
         canImport && (
           <Button
+            data-testid={TESTIDS.r9.enter}
             variant="primary"
             onClick={() => {
               // A refusal from an earlier attempt is not this batch's; an unconfirmed
@@ -457,7 +458,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <span className="text-[11px] text-slate-600">
                 إجمالي عدد الموظفين المعلن: <Num value={preview.declared_headcount_total} kind="int" bold />
               </span>
-              <Button variant="primary" disabled={preview.written || importMutation.isPending} onClick={confirmImport} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
+              <Button data-testid={TESTIDS.r9.confirm} variant="primary" disabled={preview.written || importMutation.isPending} onClick={confirmImport} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
                 تأكيد الاستيراد
               </Button>
             </div>

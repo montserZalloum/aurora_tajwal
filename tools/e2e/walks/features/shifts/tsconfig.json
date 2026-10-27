@@ -1,0 +1,6 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": { "rootDir": "../../..", "noEmit": true, "composite": false, "incremental": false },
+  "include": ["*.ts", "../../_presenter/run.ts", "../../../*.ts", "../../../actions/**/*.ts"],
+  "exclude": ["**/seed-base.ts"]
+}

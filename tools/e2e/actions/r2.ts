@@ -10,12 +10,16 @@ export async function listCycles(page: ActionPage, opts: ActionOptions = {}) {
   })
 }
 /** Selects a saved cycle and reads its 28-day name/window preview without writing. */
-export async function inspectCycleProjection(page: ActionPage, input: { cycle: string }, opts: ActionOptions = {}) {
+export async function inspectCycleProjection(page: ActionPage, input: { cycle: string; from?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'R-2', 'inspectCycleProjection', opts, async () => {
     const rows = page.getByTestId('r2-row').filter({ hasText: input.cycle })
     const count = await rows.count()
     if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one R-2 cycle row for ${input.cycle}.`)
     await rows.first().click()
+    if (input.from) {
+      await page.getByTestId('r2-project-from').or(page.locator('input[type="date"]')).first().fill(input.from)
+      await page.getByTestId('r2-projection-day').first().getByText(`${input.from.slice(8, 10)}/${input.from.slice(5, 7)}`, { exact: true }).waitFor({ state: 'visible' })
+    }
     const days = page.getByTestId('r2-projection-day')
     await days.first().waitFor({ state: 'visible' })
     const projection = await days.allInnerTexts()

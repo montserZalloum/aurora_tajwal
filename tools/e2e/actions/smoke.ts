@@ -56,6 +56,18 @@ import * as c1 from './c1.js'
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
 
+if (only === 'month-picker-ready') {
+  const { runMonthPickerReadySmoke } = await import('./smoke-month-picker-ready.js')
+  await runMonthPickerReadySmoke()
+  process.exit(0)
+}
+
+if (only === 'roster-feature') {
+  const { runRosterFeatureActionsSmoke } = await import('./smoke-roster-feature.js')
+  await runRosterFeatureActionsSmoke()
+  process.exit(0)
+}
+
 if (only === 's1') {
   const { runS1LeaveBalancesSmoke } = await import('./smoke-s1-leave-balances.js')
   await runS1LeaveBalancesSmoke()

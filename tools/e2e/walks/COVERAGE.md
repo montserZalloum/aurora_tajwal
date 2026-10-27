@@ -14,7 +14,15 @@ The Phosphate employees are run-01's UI cohort (E39, E20, E25); expectations are
 
 ## How to add the next case
 
-Pick a situation from [qa/coverage/CASE-CATALOGUE.md](../../../qa/coverage/CASE-CATALOGUE.md), read its run verdict/oracle and later retests, and create `<YYYY-MM>/<client>/<case>/`. Add `README.md` with the source identity and workbook row, independent expected table and assumptions; add `steps.ts`, `walk.ts`, `tsconfig.json` and per-case `files/`. Reuse `_presenter` and the business-action library, run the complete check and rehearsal, then add a table row here with the evidence/date. Never derive expectations from product output.
+Follow the project skill [`tajwal-coverage-walks`](../../../.claude/skills/tajwal-coverage-walks/SKILL.md) (its hard rules record every mistake already made). In short: pick a situation from [qa/coverage/CASE-CATALOGUE.md](../../../qa/coverage/CASE-CATALOGUE.md), read its run verdict/oracle and later retests, and create `<YYYY-MM>/<client>/<case>/`. Add `README.md` with the source identity and workbook row, independent expected table and assumptions; add `steps.ts`, `walk.ts`, `tsconfig.json` and per-case `files/`. Reuse `_presenter` and the business-action library, run the complete check and rehearsal, then add a table row here with the evidence/date. Never derive expectations from product output.
+
+## Feature walks
+
+`features/<feature>/` teaches one setup feature through the same presenter engine. Each stage shows its effect in the application's read screens.
+
+| Feature | Client / month | Walk | Scope | Status |
+|---|---|---|---|---|
+| Shifts | Phosphate / 2026-07 | [Learn the shifts](features/shifts/) | All 14 B-crew employees; derived daily coverage commitment (BR-24), zero headcount gap; crew-offset UI workaround | --check PASS on 2026-10-26 (136 assertions; 434 person-days) |
 
 ## Not yet covered
 

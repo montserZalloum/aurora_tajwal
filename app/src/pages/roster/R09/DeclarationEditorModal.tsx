@@ -90,6 +90,7 @@ export function DeclarationEditorModal({
 
   return (
     <Modal
+      data-testid={TESTIDS.r9.editor}
       open
       onClose={onClose}
       width="max-w-4xl"
@@ -99,7 +100,7 @@ export function DeclarationEditorModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>إلغاء</Button>
-          <Button variant="primary" onClick={preview} disabled={pending} icon={<Eye className="w-3.5 h-3.5" />}>
+          <Button data-testid={TESTIDS.r9.preview} variant="primary" onClick={preview} disabled={pending} icon={<Eye className="w-3.5 h-3.5" />}>
             {pending ? 'جارٍ التحضير…' : 'معاينة'}
           </Button>
         </>
@@ -150,6 +151,7 @@ export function DeclarationEditorModal({
                   <td className="px-2 py-1 text-slate-400 num">{n}</td>
                   <td className="px-2 py-1">
                     <Input
+                      data-testid={TESTIDS.r9.code}
                       aria-label={`رمز العميل — الصف ${n}`}
                       value={row.code}
                       dir="ltr"
@@ -169,6 +171,7 @@ export function DeclarationEditorModal({
                   </td>
                   <td className="px-2 py-1">
                     <Input
+                      data-testid={TESTIDS.r9.duty}
                       aria-label={`سلسلة الدوام — الصف ${n}`}
                       value={row.duty}
                       dir="ltr"
@@ -181,6 +184,7 @@ export function DeclarationEditorModal({
                   <td className="px-2 py-1">
                     <Input
                       numeric
+                      data-testid={TESTIDS.r9.heads}
                       aria-label={`عدد الموظفين المعلن — الصف ${n}`}
                       value={row.heads}
                       inputMode="numeric"
@@ -200,7 +204,7 @@ export function DeclarationEditorModal({
           </tbody>
         </table>
         <div className="flex items-center justify-between px-2 py-1 border-t border-slate-100">
-          <Button variant="secondary" onClick={() => setRows((current) => [...current, blankRow()])} icon={<Plus className="w-3.5 h-3.5" />}>
+          <Button data-testid={TESTIDS.r9.addRow} variant="secondary" onClick={() => setRows((current) => [...current, blankRow()])} icon={<Plus className="w-3.5 h-3.5" />}>
             إضافة صف
           </Button>
           <span className="text-[11px] text-slate-500">{filledRows.length} رمز في الدفعة</span>

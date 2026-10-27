@@ -29,7 +29,9 @@ done
 for port in "$API_PORT" "$APP_PORT"; do [[ "$port" =~ ^[0-9]+$ && "$port" -ge 1024 && "$port" -le 65535 ]] || exit 1; done
 [[ "$API_PORT" != "$APP_PORT" ]] || exit 1
 export WALK_WORK_DB="$WORK_DB" TAJWAL_WALK_DIR="$WALK_DIR"
-RUN_DIR="$WORKTREE/.e2e-artifacts/walks/$SLUG"
+ARTIFACT_NAME="${WALK_ARTIFACT_NAME:-$SLUG}"
+[[ "$ARTIFACT_NAME" =~ ^[a-z0-9_-]+$ ]] || { echo 'Invalid walk artifact name' >&2; exit 1; }
+RUN_DIR="$WORKTREE/.e2e-artifacts/walks/$ARTIFACT_NAME"
 OBJECT_DIR="$WORKTREE/.data/objects-walk-$SLUG"
 PID_DIR="$WORKTREE/.e2e-artifacts/walks/ports-$API_PORT-$APP_PORT/pids"
 mkdir -p "$RUN_DIR/logs" "$PID_DIR"
@@ -82,7 +84,19 @@ stop() {
     if [[ -f "$file" ]]; then kill "$(cat "$file")" 2>/dev/null || true; rm -f "$file"; fi
   done
   for _ in $(seq 1 20); do port_busy "$API_PORT" || port_busy "$APP_PORT" || return 0; sleep 0.5; done
-  echo "Ports $API_PORT/$APP_PORT are still in use by a process this script did not start." >&2
+  # Anything still listening (an older stack, another walk's leftovers) is freed too:
+  # these ports belong to the presentation stack. TERM first, then KILL.
+  local sig pids pid
+  for sig in TERM KILL; do
+    pids="$(lsof -nP -t -iTCP:"$API_PORT" -iTCP:"$APP_PORT" -sTCP:LISTEN 2>/dev/null | sort -u || true)"
+    [[ -n "$pids" ]] || return 0
+    for pid in $pids; do
+      echo "Freeing port $API_PORT/$APP_PORT: SIG$sig $pid $(ps -o command= -p "$pid" 2>/dev/null || true)" >&2
+      kill -"$sig" "$pid" 2>/dev/null || true
+    done
+    for _ in $(seq 1 20); do port_busy "$API_PORT" || port_busy "$APP_PORT" || return 0; sleep 0.5; done
+  done
+  echo "Ports $API_PORT/$APP_PORT are still in use after SIGKILL." >&2
   exit 1
 }
 

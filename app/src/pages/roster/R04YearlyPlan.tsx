@@ -1,3 +1,4 @@
+import { TESTIDS } from '../../testids'
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CalendarRange, Info, Layers, RotateCcw } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -214,6 +215,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="النمط">
             <ControlSelect
+              data-testid={TESTIDS.r4.pattern}
               value={patternId ?? ''}
               onChange={(e) => setPatternId(e.target.value || undefined)}
             >
@@ -222,7 +224,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="شهر ضمن الخطة">
-            <MonthPicker value={period} onChange={(p) => { setPeriod(p); setPatternId(undefined) }} />
+            <MonthPicker data-testid={TESTIDS.r4.month} value={period} onChange={(p) => { setPeriod(p); setPatternId(undefined) }} />
           </Control>
           {(patternsQuery.isFetching || daysQuery.isFetching) && (
             <span className="text-[10px] text-slate-400 mr-auto">جارٍ التحميل…</span>
@@ -327,6 +329,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   return (
                     <button
                       key={g.key}
+                      data-testid={TESTIDS.r4.planMonth(g.key)}
                       onClick={() => setSelectedMonthKey(g.key)}
                       className={cn(
                         'w-full flex items-center gap-1 rounded px-0.5 py-0.5 transition text-right',

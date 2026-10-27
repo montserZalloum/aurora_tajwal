@@ -169,6 +169,9 @@ export async function openPersonScreen(page: Page, key: string, screen: 'E-2' | 
 
 export async function chooseMonth(control: Locator, month: string): Promise<void> {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HarnessError('CONFIGURATION', 'Month must be YYYY-MM.')
+  // A reload can resolve the locator before React mounts its native select.
+  // Inspecting count() before the wrapper exists misidentifies it as a custom picker.
+  await control.waitFor({ state: 'visible' })
   if (await control.locator('select').count()) {
     const select = control.locator('select').first()
     const currentYear = await select.locator('option').first().getAttribute('value').then((value) => value?.slice(0, 4) ?? '')
